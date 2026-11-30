@@ -1006,15 +1006,6 @@ ports:
     exposedPort: 8080
     # -- The port protocol (TCP/UDP)
     protocol: TCP
-  ssh:
-    port: 22
-    expose:
-      default: true
-    exposedPort: 22
-    ## -- Different target traefik port on the cluster, useful for IP type LB
-    targetPort:  # @schema type:[string, integer, null]; minimum:0
-    # The port protocol (TCP/UDP)
-    protocol: TCP
   stun:
       port: 3478
       expose:

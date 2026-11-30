@@ -56,7 +56,7 @@ There is a template at [onedr0p/cluster-template](https://github.com/onedr0p/clu
 - [longhorn](https://longhorn.io/): Distributed block storage for persistent storage.
 - [flannel](https://github.com/flannel-io/flannel): Internal networking for my workloads.
 - [Traefik](https://traefik.io/): Modern reverse proxy and Ingress controller for handling external and internal web traffic.
-- [MetalLB](https://metallb.universe.tf/): Load Balancer to expose only 1 IP to router.
+- [MetalLB](https://metallb.universe.tf/): LAN load balancer IPs: `192.168.1.4` for Traefik (router forwards 80/443) and `192.168.1.6` for the endlessh SSH tarpit (router forwards 22).
 - [CrowdSec](https://www.crowdsec.net/): Collaborative Intrusion Prevention System (IPS) protecting exposed services.
 - [vault](https://www.vaultproject.io/): Manages secrets and protects sensitive data.
 - [wireguard](https://www.wireguard.com/): VPN for remote access & local IP address while roaming.
