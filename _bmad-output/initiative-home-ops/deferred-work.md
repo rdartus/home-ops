@@ -1,16 +1,16 @@
-- source_spec: `/home/jeank/home-ops/_bmad-output/implementation-artifacts/spec-dawarich-gitops-integration.md`
+- source_spec: `_bmad-output/backlog/feature-dawarich-gitops-integration-plan.md`
   summary: Add CI validation that renders bjw-s HelmRelease values and asserts generated workload and Service contracts.
   evidence: Existing repository checks validate Kustomize and Flux objects but do not render remote Helm charts; this requires a Helm repository/chart rendering step.
-- source_spec: `/home/jeank/home-ops/_bmad-output/implementation-artifacts/spec-test-pg-restore-gitsync.md`
+- source_spec: `_bmad-output/backlog/feature-test-pg-restore-gitsync-plan.md`
   summary: Establish verified SSH host keys for all Git LFS synchronization jobs.
   evidence: The isolated test preserves the existing ssh-known-hosts=false configuration; deciding and distributing known_hosts data requires a repository-wide change.
-- source_spec: `/home/jeank/home-ops/_bmad-output/implementation-artifacts/spec-test-pg-restore-gitsync.md`
+- source_spec: `_bmad-output/backlog/feature-test-pg-restore-gitsync-plan.md`
   summary: Reconcile the pre-existing pg-dump-sync CronJob schedule changes.
   evidence: The reviewer finding concerns dirty-tree changes outside the isolated restore test and is not caused by this story.
-- source_spec: `/home/jeank/home-ops/_bmad-output/implementation-artifacts/spec-test-pg-restore-gitsync.md`
+- source_spec: `_bmad-output/backlog/feature-test-pg-restore-gitsync-plan.md`
   summary: Add live-cluster runtime coverage for pg-restore-test success and failure scenarios.
   evidence: The scenarios require the live cluster, Vault-backed SSH secret, Git LFS repository, and real dump data; static repository validation cannot execute them.
-- source_spec: `/home/jeank/home-ops/_bmad-output/implementation-artifacts/spec-test-pg-restore-gitsync.md`
+- source_spec: `_bmad-output/backlog/feature-test-pg-restore-gitsync-plan.md`
   summary: Automate verification of the production pg-restore git-sync image upgrade.
   evidence: The requested test is intentionally opt-in to avoid production mutation, so runtime proof must be run manually against an operator-controlled cluster.
 - source_spec: none
@@ -58,15 +58,15 @@
 - source_spec: none
   summary: Roll out Cilium network policies with default-deny and egress restricted to 80/443.
   evidence: Security audit 2026-11-30 staged remediation; depends on the Cilium migration.
-- source_spec: `/home/coder/home-ops/_bmad-output/implementation-artifacts/spec-endlessh-direct-loadbalancer.md`
+- source_spec: `_bmad-output/backlog/bugfix-endlessh-direct-loadbalancer-plan.md`
   summary: Replace the deprecated linuxserver/endlessh image (unmaintained since 2024-03-20) with a maintained tarpit such as shizunge/endlessh-go and adapt the CrowdSec parser/acquisition.
   evidence: The upstream README states "This image is deprecated"; the switch changes log format and therefore CrowdSec parsing, which is beyond this repair.
-- source_spec: `/home/coder/home-ops/_bmad-output/implementation-artifacts/spec-endlessh-direct-loadbalancer.md`
+- source_spec: `_bmad-output/backlog/bugfix-endlessh-direct-loadbalancer-plan.md`
   summary: Add container securityContext hardening (no privilege escalation, minimal capabilities) to endlessh compatible with its s6-overlay entrypoint.
   evidence: The rendered Deployment has no container securityContext; s6-overlay needs some root capabilities, so the safe set must be tested live.
-- source_spec: `/home/coder/home-ops/_bmad-output/implementation-artifacts/spec-endlessh-direct-loadbalancer.md`
+- source_spec: `_bmad-output/backlog/bugfix-endlessh-direct-loadbalancer-plan.md`
   summary: Reserve fixed MetalLB addresses (dedicated pools with autoAssign false) for router-forwarded services such as endlessh 192.168.1.6, as part of the 192.168.1.5 VIP conflict fix.
   evidence: 192.168.1.6 is pinned only by a Service annotation inside the auto-assign pool 192.168.1.4-192.168.1.7.
-- source_spec: `/home/coder/home-ops/_bmad-output/implementation-artifacts/spec-endlessh-direct-loadbalancer.md`
+- source_spec: `_bmad-output/backlog/bugfix-endlessh-direct-loadbalancer-plan.md`
   summary: Review the unexplained Flux dependencies endlessh -> books and paperless-ngx -> endlessh.
   evidence: Pre-existing dependency edges with no functional link to an SSH tarpit.

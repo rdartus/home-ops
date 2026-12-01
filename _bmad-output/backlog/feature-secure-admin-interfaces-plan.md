@@ -39,7 +39,7 @@ context: []
 - `kubernetes/apps/network/headscale/app/helm-values.yaml` and `kubernetes/apps/network/tailscale/app/helm-values.yaml` -- Source of the tailnet CIDR and LAN subnet route; do not modify.
 - `kubernetes/apps/default/prowlarr/app/helm-values.yaml` -- Existing higher-priority `ClientIP` IngressRoute pattern for local bypass; adapt to the approved CIDRs and target services.
 - `kubernetes/apps/network/traefik/resources/traefik-externalservice.yaml` -- Existing off-cluster Service pattern; Pi-hole's existing `piege` ExternalName route already resolves to the stated server.
-- `_bmad-output/implementation-artifacts/deferred-work.md` -- Source for the staged security remediation scope.
+- `_bmad-output/initiative-home-ops/deferred-work.md` -- Source for the staged security remediation scope.
 
 ## Tasks & Acceptance
 
