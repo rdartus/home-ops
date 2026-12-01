@@ -1,10 +1,11 @@
 ---
+ticket: 1
 title: 'Integrate Dawarich into the default GitOps applications'
 type: 'feature'
 created: '2026-10-10'
-status: 'done'
+status: done
 route: 'dispatch'
-baseline_commit: '0813d2486408a09b8dabebceeebf4a8671f5e116'
+baseline_revision: '0813d2486408a09b8dabebceeebf4a8671f5e116'
 review_loop_iteration: 0
 context:
   - '/home/jeank/home-ops/kubernetes/apps/default/trek'

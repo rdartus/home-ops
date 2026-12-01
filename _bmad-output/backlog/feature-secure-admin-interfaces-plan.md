@@ -1,11 +1,12 @@
 ---
+ticket: 6
 title: 'Restrict administrative interface access'
 type: 'feature'
 created: '2026-11-30'
-status: 'done'
+status: done
 route: 'dispatch'
 review_loop_iteration: 0
-baseline_commit: 'e3ded3cc8c76f6d8609084461b49c9cbdf58f222'
+baseline_revision: 'e3ded3cc8c76f6d8609084461b49c9cbdf58f222'
 context: []
 ---
 

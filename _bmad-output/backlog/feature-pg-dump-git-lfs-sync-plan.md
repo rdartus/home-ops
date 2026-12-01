@@ -1,10 +1,11 @@
 ---
+ticket: 3
 title: 'Publish PostgreSQL dumps to Git LFS'
 type: 'feature'
 created: '2026-11-03'
-status: 'done'
+status: done
 route: 'dispatch'
-baseline_commit: '4f7c19b9cf02b3a4d22c9ff34733592ce711719a'
+baseline_revision: '4f7c19b9cf02b3a4d22c9ff34733592ce711719a'
 review_loop_iteration: 0
 context:
   - '/home/jeank/home-ops/kubernetes/apps/database/pg-dump-sync/app/helm-values.yaml'

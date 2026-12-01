@@ -1,10 +1,11 @@
 ---
+ticket: 7
 title: 'Validate git-sync with temporary PostgreSQL restore'
 type: 'feature'
 created: '2026-11-06'
-status: 'done'
+status: done
 route: 'dispatch'
-baseline_commit: '14de14b440b27b1fd4f08aac87195bebdf5d238d'
+baseline_revision: '14de14b440b27b1fd4f08aac87195bebdf5d238d'
 review_loop_iteration: 0
 context:
   - '/home/jeank/home-ops/AGENTS.md'

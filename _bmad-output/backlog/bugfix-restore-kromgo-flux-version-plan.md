@@ -1,8 +1,9 @@
 ---
+ticket: 5
 title: 'Restore Kromgo Flux version badge'
 type: 'bugfix'
 created: '2026-10-02'
-status: 'done'
+status: done
 route: 'oneshot'
 review_loop_iteration: 0
 context: []

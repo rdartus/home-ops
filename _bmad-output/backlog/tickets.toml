@@ -1,0 +1,76 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Integrate Dawarich into the default GitOps applications"
+description = "Dawarich runs as a Flux-managed Kubernetes app with durable data, Vault-managed secrets, HTTPS access, and required background services."
+verify = "Rendered Kustomize output and Flux preflight succeed for the Dawarich application."
+covers = []
+after = []
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Expose endlessh through a dedicated MetalLB LoadBalancer"
+description = "Expose endlessh directly through MetalLB so CrowdSec receives client IPs; the router forward is changed by the operator."
+verify = "The service exposes port 22 at 192.168.1.6 with Local traffic policy, without a Traefik TCP route."
+covers = []
+after = []
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Publish PostgreSQL dumps to Git LFS"
+description = "Publish daily PostgreSQL dumps and preserve a monthly fallback through Git LFS, with restore consuming the configured main branch."
+verify = "Git LFS sync publishes current dumps and preserves the previous month; restore sync points to main."
+covers = []
+after = []
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Export PostgreSQL dumps to NAS"
+description = "Copy PostgreSQL dumps to a NAS-backed volume with the existing secret flow and 30-day retention."
+verify = "Dumps persist on the NAS volume, old files are pruned, and the restore path remains unchanged."
+covers = []
+after = []
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Restore Kromgo Flux version badge"
+description = "Point Kromgo at the live Prometheus service for its Flux version metric and document the verified request chain."
+verify = "Kromgo's /flux_version returns the live Flux version series without DNS errors."
+covers = []
+after = []
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Restrict administrative interface access"
+description = "Protect public dashboard requests with Authentik while allowing configured LAN and tailnet clients to bypass SSO."
+verify = "Named public routes use Authentik, LAN/tailnet bypasses match configured ranges, and Longhorn is restricted to those ranges."
+covers = []
+after = []
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Validate git-sync with temporary PostgreSQL restore"
+description = "Test the upgraded git-sync flow in an opt-in one-shot job using temporary PostgreSQL without touching production databases."
+verify = "The opt-in job restores one selected dump into temporary PostgreSQL and reports sync or restore failures clearly."
+covers = []
+after = []
+hitl = false
+risk = "low"

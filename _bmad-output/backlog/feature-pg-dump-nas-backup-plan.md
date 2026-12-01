@@ -1,10 +1,11 @@
 ---
+ticket: 4
 title: 'Export PostgreSQL dumps to NAS'
 type: 'feature'
 created: '2026-11-03'
-status: 'done'
+status: done
 route: 'dispatch'
-baseline_commit: 'e97e696684fb1521c3caeea7dfc199a45fcea0cb'
+baseline_revision: 'e97e696684fb1521c3caeea7dfc199a45fcea0cb'
 review_loop_iteration: 0
 context:
   - '/home/jeank/home-ops/kubernetes/apps/database/pg-dump'
