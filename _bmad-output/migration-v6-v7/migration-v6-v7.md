@@ -42,6 +42,13 @@ created: 2026-12-01
 
 All seven standalone entries use their spec's intent as the entry description and preserve the original acceptance criteria. No epic relationship or `covers` mapping is inferred.
 
+## What Stays in Place
+
+- `docs/`, `kubernetes/`, `talos/`, `ansible/`, `scripts/`, and CI configuration remain at their repository paths; they are code and companion documentation, not migration-owned artifacts.
+- `docs/README.md` remains unchanged. Its line 11 architecture link still needs the user to update it to the new initiative document path.
+- No unrecognized files remain at the `_bmad-output/` root; the old empty `planning-artifacts/` and `implementation-artifacts/` folders are removed during cleanup.
+- The pre-migration backup directories remain outside the output store and are never committed.
+
 ## Configuration and References
 
 - On approval, set `[core].active_initiative = "initiative-home-ops"` in `_bmad/custom/config.user.toml`.
