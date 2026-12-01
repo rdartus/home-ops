@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # /// script
-# requires-python = ">=3.10"
+# requires-python = ">=3.11"
 # ///
 """Serve the brainstorming technique library without loading it all into context.
 
 The library is a CSV (category, technique_name, description, detail). `description`
 is a short gist — enough to propose and run most techniques. `detail` is optional:
-a path (relative to the CSV's directory) to a fuller instruction file for a technique
+a path (relative to the CSV's directory, and inside it) to a fuller instruction file for a technique
 complex enough to warrant one. Only `show` resolves detail files, and only for the
 technique asked for — so the heavy material never enters context until it is run.
 
@@ -31,6 +31,7 @@ bmad-advanced-elicitation's pick_methods.py.)
 
 Default output is lean text for an LLM to read; pass --json for structured output.
 """
+
 import argparse
 import csv
 import hashlib
@@ -48,6 +49,7 @@ FIELDS = ("category", "technique_name", "description", "detail", "provenance", "
 # list of goal tags) drives the browse page's goal filter; `audience` (solo|group|either)
 # is advisory.
 OPTIONAL_FIELDS = ("detail", "provenance", "good_for", "audience")
+REQUIRED_FIELDS = ("category", "technique_name", "description")
 
 
 def load(file: Path) -> list[dict]:
@@ -71,18 +73,14 @@ def load_extra(file: Path) -> list[dict]:
     if not isinstance(data, list):
         raise ValueError("--extra must be a JSON array of objects")
     rows = []
-    for item in data:
+    for n, item in enumerate(data, 1):
         if not isinstance(item, dict):
             raise ValueError(f"each --extra entry must be a JSON object, got: {item!r}")
-        rows.append({
-            "category": str(item.get("category", "")).strip(),
-            "technique_name": str(item.get("technique_name", "")).strip(),
-            "description": str(item.get("description", "")).strip(),
-            "detail": str(item.get("detail") or "").strip(),
-            "provenance": str(item.get("provenance") or "").strip(),
-            "good_for": str(item.get("good_for") or "").strip(),
-            "audience": str(item.get("audience") or "").strip(),
-        })
+        row = {k: str(item.get(k) or "").strip() for k in FIELDS}
+        for field in REQUIRED_FIELDS:
+            if not row[field]:
+                raise ValueError(f"--extra entry {n} ({row['technique_name'] or 'unnamed'}) is missing {field}")
+        rows.append(row)
     return rows
 
 
@@ -127,10 +125,17 @@ def find(rows: list[dict], names: list[str]) -> tuple[list[dict], list[str]]:
 
 def resolve_detail(row: dict, csv_dir: Path) -> str | None:
     """Return the contents of a row's detail file, or None if there is no detail
-    (or the file is missing — a missing file is reported to stderr, not fatal)."""
+    (or the file is missing or outside csv_dir — reported to stderr, not fatal)."""
     if not row.get("detail"):
         return None
-    path = (csv_dir / row["detail"]).resolve()
+    base = csv_dir.resolve()
+    path = (base / row["detail"]).resolve()
+    if not path.is_relative_to(base):
+        print(
+            f"# detail path outside the catalog folder, refused for {row['technique_name']}: {row['detail']}",
+            file=sys.stderr,
+        )
+        return None
     if not path.is_file():
         print(f"# detail file not found for {row['technique_name']}: {row['detail']}", file=sys.stderr)
         return None
@@ -215,7 +220,7 @@ def _hsl_hex(deg: int, s: float, lt: float) -> str:
     import colorsys
 
     r, g, b = colorsys.hls_to_rgb((deg % 360) / 360, lt, s)
-    return "#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255))
+    return f"#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}"
 
 
 def category_style(cat: str) -> tuple[str, str]:
@@ -681,7 +686,9 @@ def html_doc(rows: list[dict]) -> str:
             f'<button type="button" class="goal" data-goal="{html.escape(g)}">{html.escape(GOAL_LABELS.get(g, g))}</button>'
             for g in ordered
         )
-        goalbar = f'<div class="bar"><span class="glabel">Great for</span><div class="goals" id="goals">{gchips}</div></div>'
+        goalbar = (
+            f'<div class="bar"><span class="glabel">Great for</span><div class="goals" id="goals">{gchips}</div></div>'
+        )
 
     total = html.escape(f"{len(rows)} techniques across {len(groups)} categories.")
     return (
@@ -713,8 +720,14 @@ def main(argv: list[str] | None = None) -> int:
     pin_utf8(sys.stdout)
     pin_utf8(sys.stderr)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--file", type=Path, default=DEFAULT_FILE, help="technique CSV (default: sibling assets/brain-methods.csv)")
-    p.add_argument("--extra", type=Path, help="JSON overlay of additional techniques (customize.toml additional_techniques), merged into every command")
+    p.add_argument(
+        "--file", type=Path, default=DEFAULT_FILE, help="technique CSV (default: sibling assets/brain-methods.csv)"
+    )
+    p.add_argument(
+        "--extra",
+        type=Path,
+        help="JSON overlay of additional techniques (customize.toml additional_techniques), merged into every command",
+    )
     p.add_argument("--json", action="store_true", help="emit structured JSON instead of lean text")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("categories", help="list category names + counts")
@@ -786,4 +799,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        # Piped output on Windows defaults to a legacy code page, not UTF-8.
+        pin_utf8(sys.stdout)
+        pin_utf8(sys.stderr)
     sys.exit(main())

@@ -1,12 +1,17 @@
+{% if workflow.route != "full" %}
+{% if workflow.review == "auto" %}
+{% set review = "quick" %}
+{% else %}
+{% set review = workflow.review %}
+{% endif %}
 # Step One-Shot: Implement, Review, Present
 
-You reach this step from step 2, or from step 1 when resuming a spec whose `route` is `oneshot`. `{spec_file}` already exists.
+You reach this step from step 2, or from step 1 when resuming a plan whose `route` is `oneshot`. `{plan_file}` already exists.
 
 ## RULES
 
-- Speak in `{{.communication_language}}`. Write files in `{{.document_output_language}}`.
 - Do not push to a remote unless the user asks.
-- Do not edit anything inside `<frozen-after-approval>` in `{spec_file}`.
+- Do not edit anything inside `<frozen-after-approval>` in `{plan_file}`.
 - Review subagents must use the same model level as this session.
 - Start all review subagents in this turn and wait for all of them to finish. Do not run them in the background or end your turn before they return.
 
@@ -14,29 +19,50 @@ You reach this step from step 2, or from step 1 when resuming a spec whose `rout
 
 ### Implement
 
-If `{story_key}` is not empty and `{{.implementation_artifacts}}/sprint-status.yaml` exists, read `[[bmad-snapshot:sync-sprint-status.md]]` with `{target_status}` = `in-progress`.
+If intent gaps remain, present each as a numbered question with its options and what each option means, HALT for the human's answers, and fold the answers into the Intent.
 
-Build the change from `{spec_file}`. The Intent section is what you implement. As you work, add notes to `## Implementation Notes`: decisions you made, files you changed, surprises.
+Capture `baseline_revision` (current HEAD, or `NO_VCS` if version control is unavailable) into `{plan_file}` frontmatter before making any changes. If `baseline_revision` already holds a value (resumed run), preserve it.
 
-**When to stop and replan.** Stop coding if you learn something step 2 did not account for:
+Build the change from `{plan_file}`. The Intent section is what you implement. As you work, add notes to `## Implementation Notes`: decisions you made, files you changed, surprises.
 
-- the request left out something the user would notice in the result
-- you need to do something you cannot undo
-- the change is growing beyond what was planned
+When you are done, run the commands in `{plan_file}`'s `## Verification` section, if present, and fix any that fail.
 
-Write what triggered the stop in `## Implementation Notes`. Then update `{spec_file}`: add back `## Code Map` (filled in from what you learned while implementing) and `## Open Questions` (one question per gap), set `route: 'dispatch'` and `status: 'draft'`. Go back to `[[bmad-snapshot:step-02-plan.md]]` step 6.
+{% if workflow.route == "oneshot" %}
+**When to stop.** Stop coding if the request left out something the user would notice in the result. Write the gap in `## Implementation Notes`, then ask the human — do not guess.
+{% else %}
+**When to stop and replan.** Stop coding if the request left out something the user would notice in the result. Write the gap in `## Implementation Notes`. Then update `{plan_file}`: add back `## Code Map` (filled in from what you learned while implementing) and `## Open Questions` (one question per gap), set `route: full` and `status: draft`. Go back to `{{ rendered("step-02-plan.md") }}` step 6.
+{% endif %}
 
 ### Review
 
-Say which review layers you are skipping, then start every active layer before reading any results. Run them at the same time when you can. Fill in runtime placeholders first. When a layer tells you to launch a reviewer subagent, launch it with that prompt text. Do not read the reviewer's instruction file yourself. For any other customized instruction, do what it says:
+{% if workflow.review == "none" %}
+Write `review: none`, `review_source: pinned`, and `lenses_ran: []` to `{plan_file}` frontmatter.
+{% elif workflow.review == "auto" %}
+Write `review: quick` and `review_source: auto` to `{plan_file}` frontmatter.
+{% else %}
+Write `review: {{ workflow.review }}` and `review_source: pinned` to `{plan_file}` frontmatter.
+{% endif %}
+{% if review != "none" %}
 
-{workflow.oneshot_review_layers}
+Read `{baseline_revision}` from `{plan_file}` frontmatter. If it is `NO_VCS`, use best effort to determine what changed. Otherwise use the repository's version-control tooling to write a unified diff of all changes since `{baseline_revision}`, untracked files included, to a uniquely-named file in the system temp directory; set `{diff_file}` to its absolute path. Set `{claims_file}` = `{plan_file}`.
 
-If a layer needs subagents and you cannot launch them, write the full prompt for each layer under `{{.implementation_artifacts}}` (with placeholders filled in, not just file paths). Stop and ask the user to run each prompt in a separate session and paste back the findings.
+Runtime placeholders: `{diff_file}`, `{claims_file}`, and `{plan_file}` are paths, substituted absolute so a lens can read them; a launch prompt never carries diff text. `{verbatim_intent}` is the `## Intent` section of `{plan_file}` (inside `<frozen-after-approval>`), substituted inline as text. Before launching a lens, expand its skill-root placeholder to this skill's absolute installed directory; never leave that placeholder unresolved in a child prompt.
+
+Say which review lenses you are skipping, then start every active lens before reading any results. Run them at the same time when you can. Fill in runtime placeholders first. When a lens tells you to launch a reviewer subagent, launch it with that prompt text. Do not read the reviewer's instruction file yourself. For any other customized instruction, do what it says:
+
+{% if review == "thorough" %}
+{{ workflow.thorough_lenses }}
+{% else %}
+{{ workflow.quick_lenses }}
+{% endif %}
+
+If a lens needs subagents and you cannot launch them, write the full prompt for each lens beside `{plan_file}`, named after it with the lens id appended (with placeholders filled in, not just file paths). Stop and ask the user to run each prompt in a separate session and paste back the findings.
+
+Write `lenses_ran` — the ids launched, in launch order — to `{plan_file}` frontmatter.
 
 ### Classify
 
-Wait until every review layer has reported. Then judge each finding. Ignore severity labels from reviewers — you decide.
+Wait until every review lens has reported. Then judge each finding. Ignore severity labels from reviewers — you decide.
 
 For each finding:
 
@@ -59,24 +85,23 @@ For each group:
 
 - **patch** — This change caused or exposed the problem. The smallest fix is simple, adds no new public API, and does not guard code paths you did not show are reachable. Fix it now.
 - **HALT** — Same as patch, but the smallest fix is not that simple. Stop and ask the user before continuing.
-- **defer** — Everything else: old bugs not caused by this change, ideas for later, groups where every member is `maybe-false` and would be `medium` or `high` if true (record that severity marked unverified, and what would prove it; if it would only be `low`, reject it), or fixes that would edit CLAUDE.md, AGENTS.md, rules, or specs. Add one entry to `{{.implementation_artifacts}}/deferred-work.md`:
+- **defer** — Everything else: old bugs not caused by this change, ideas for later, groups where every member is `maybe-false` and would be `medium` or `high` if true (record that severity marked unverified, and what would prove it; if it would only be `low`, reject it), or fixes that would edit CLAUDE.md, AGENTS.md, rules, or specs. Add one entry to `{{ initiative_folder }}/deferred-work.md`:
 
   ```markdown
-  - source_spec: `{spec_file}`
+  - source_plan: `{plan_file}`
     summary: <one sentence>
     evidence: <why this is real; for maybe-false, what would prove it>
   ```
 
   Do not edit old entries or check for duplicates.
+{% endif %}
 
-### Finalize Spec
+### Finalize Plan
 
-Update `{spec_file}`:
+Update `{plan_file}`:
 
-1. Set `status: 'done'` in the frontmatter.
+1. Set `status: built` in the frontmatter.
 2. If review found anything, add `## Review Triage Log` with one line per finding: verdict and evidence. For `false`, the disproof. For `maybe-false`, what would settle it. For rejected `low`, why it was not worth fixing.
-
-If `{story_key}` is not empty and `{{.implementation_artifacts}}/sprint-status.yaml` exists, read `[[bmad-snapshot:sync-sprint-status.md]]` with `{target_status}` = `review`.
 
 ### Commit
 
@@ -84,7 +109,7 @@ If git is available and there are uncommitted changes, commit with a conventiona
 
 ### Present
 
-{workflow.open_spec}
+{{ workflow.open_plan }}
 
 Give the user a short summary — one or two sentences:
 
@@ -92,11 +117,9 @@ Give the user a short summary — one or two sentences:
 - Review result, including anything deferred.
 - Commit hash, if you made one.
 
-Do not list files, repeat the spec, or walk through what you did unless asked.
+Do not list files, repeat the plan, or walk through what you did unless asked.
 
 Offer next steps in one line: create a PR (push first if needed) when git and a remote exist; use `bmad-walkthrough`; or make another change.
-
-Stop and wait for the user.
 
 Workflow complete.
 
@@ -104,4 +127,5 @@ Workflow complete.
 
 If anything appears below, do it before exiting. Otherwise exit.
 
-{workflow.on_complete}
+{{ workflow.on_complete }}
+{% endif %}

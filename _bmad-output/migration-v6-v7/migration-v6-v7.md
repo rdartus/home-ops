@@ -1,0 +1,55 @@
+---
+type: migration
+title: Move home-ops v6 artifacts into the v7 initiative layout
+status: draft
+created: 2026-12-01
+---
+
+# Migration Plan: home-ops
+
+## Scope and Answers
+
+- Project: `home-ops`; output store remains this repository's `_bmad-output/`.
+- Source folders: `_bmad-output/planning-artifacts/` and `_bmad-output/implementation-artifacts/`.
+- The user confirmed these are the complete planning and implementation sources, with no files elsewhere.
+- This is one standalone repository. Do not move the checkout, create a workspace, initialize a second Git repository, or combine it with sibling repos.
+- No story is in progress or review: all seven implementation specs have `status: done`.
+- The project has no `epics.md`, `sprint-status.yaml`, `stories.yaml`, or PRD. The migration is limited to the architecture document, standalone build records, and deferred work; do not invent epics or requirements.
+- The only write made for this plan is this draft. No source artifact has moved and no commit has been made.
+
+## Backup
+
+- Migration backup: `.v6-v7-migration-backup-20261201-0707/`; its `.gitignore` contains `*`.
+- The backup contains `_bmad/` as it stood immediately before v6 cleanup (already refreshed to v7) and all 10 source output files. The output tree was compared recursively against the live tree before this plan was written.
+- Pre-install archive: `/tmp/home-ops-bmad-pre-v7-20261201-065942.tar.gz` preserves the original v6 runtime, output, skills, and OpenCode configuration from before the v7 installer ran.
+- Keep both backups until the user is satisfied with the eventual migration.
+
+## Inventory and Destination
+
+| Source | Destination | Treatment |
+|---|---|---|
+| `planning-artifacts/architecture/architecture-home-ops-2026-10-01/` | `initiative-home-ops/architecture-home-ops-2026-10-01/` | Move the folder intact; rename `ARCHITECTURE-SPINE.md` to `architecture-home-ops-2026-10-01.md` to match the folder. Preserve `.memlog.md`. |
+| `implementation-artifacts/spec-dawarich-gitops-integration.md` | `backlog/story-dawarich-gitops-integration.md` and `backlog/feature-dawarich-gitops-integration-plan.md` | Create the standalone entry and retain the complete implementation record in a done plan. Baseline `0813d2486408a09b8dabebceeebf4a8671f5e116`. |
+| `implementation-artifacts/spec-endlessh-direct-loadbalancer.md` | `backlog/story-endlessh-direct-loadbalancer.md` and `backlog/bugfix-endlessh-direct-loadbalancer-plan.md` | Create entry and done plan. No trustworthy baseline is recorded. |
+| `implementation-artifacts/spec-pg-dump-git-lfs-sync.md` | `backlog/story-pg-dump-git-lfs-sync.md` and `backlog/feature-pg-dump-git-lfs-sync-plan.md` | Create entry and done plan. Baseline `4f7c19b9cf02b3a4d22c9ff34733592ce711719a`. |
+| `implementation-artifacts/spec-pg-dump-nas-backup.md` | `backlog/story-pg-dump-nas-backup.md` and `backlog/feature-pg-dump-nas-backup-plan.md` | Create entry and done plan. Baseline `e97e696684fb1521c3caeea7dfc199a45fcea0cb`. |
+| `implementation-artifacts/spec-restore-kromgo-flux-version.md` | `backlog/story-restore-kromgo-flux-version.md` and `backlog/bugfix-restore-kromgo-flux-version-plan.md` | Create entry and done plan. No trustworthy baseline is recorded. |
+| `implementation-artifacts/spec-secure-admin-interfaces.md` | `backlog/story-secure-admin-interfaces.md` and `backlog/feature-secure-admin-interfaces-plan.md` | Create entry and done plan. Baseline `e3ded3cc8c76f6d8609084461b49c9cbdf58f222`. The source is currently untracked and has user edits; preserve its exact current contents. |
+| `implementation-artifacts/spec-test-pg-restore-gitsync.md` | `backlog/story-test-pg-restore-gitsync.md` and `backlog/feature-test-pg-restore-gitsync-plan.md` | Create entry and done plan. Baseline `14de14b440b27b1fd4f08aac87195bebdf5d238d`. |
+| `implementation-artifacts/deferred-work.md` | `initiative-home-ops/deferred-work.md` | Move unchanged. |
+| `initiative-home-ops/` | Create | Create the initiative envelope from the project name and architecture document; no PRD-derived requirements are available. Create `tickets/tickets.toml` empty if required by the v7 store. |
+| `backlog/` | Create | Holds the seven standalone entries and plans above. |
+
+All seven standalone entries use their spec's intent as the entry description and preserve the original acceptance criteria. No epic relationship or `covers` mapping is inferred.
+
+## Configuration and References
+
+- On approval, set `[core].active_initiative = "initiative-home-ops"` in `_bmad/custom/config.user.toml`.
+- Keep the configured output folder as `{project-root}/_bmad-output`; do not move the store or change `planning_artifacts` / `implementation_artifacts` manually.
+- The only live reference outside the store found is `docs/README.md:11`, which links to the old architecture-spine path. The migration plan must record the new destination; per migration rules, do not edit the project file automatically.
+- Rewrite links inside moved artifacts when they point to old output paths. Preserve absolute or stale references as found unless the target is unambiguously another moved artifact.
+- No other path references outside the output store were found.
+
+## Execution Gate
+
+The migration guide requires the current state to be committed before moving files, then commits after each migration stage. The repository currently has unrelated uncommitted Kubernetes, script, and artifact changes. No commit is authorized or made here. Before execution, the user must review this plan, settle the external `docs/README.md` reference, and arrange the required clean/committed baseline. On approval, use `git mv` for tracked files, preserve all source content, run the v7 ticket status check, validate every moved link, and record checklist results here. Never stage or commit either backup.
