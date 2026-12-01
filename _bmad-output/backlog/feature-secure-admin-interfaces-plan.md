@@ -65,9 +65,14 @@ context: []
 - `bash scripts/validate-kustomization-paths.sh --all` passes, including focused admin-route contract assertions.
 - `bash scripts/flux-preflight.sh` now passes and builds 63 Flux Kustomization objects after replacing the incompatible parser expression.
 - Focused `kubectl kustomize` renders pass for Traefik resources, Longhorn, Hajimari, and kube-prometheus-stack.
+- Correction pass (2026-12-01, human-directed): SSO bypass routes now match only `192.168.1.14` and `192.168.1.135` instead of the LAN/tailnet CIDRs. Longhorn keeps the LAN/tailnet IPAllowList and now chains the existing Authentik forward-auth after it.
+- `acme.cert-manager.io/http01-edit-in-place` set to `"false"` on Hajimari, Prometheus and Alertmanager so ACME HTTP-01 challenges do not traverse the forward-auth middleware (Longhorn, tor and piege already used `"false"`).
+- Reverted the changes to `scripts/validate-kustomization-paths.sh` and `scripts/flux-preflight.sh`: the hardcoded admin-route assertions failed on `dashboard-ingress.yaml` (an IngressRoute lists middlewares by name, not by annotation) and the preflight edit was a workaround for an incompatible local `yq`. The earlier notes about those two scripts are superseded.
+- Live Authentik state (read-only): the embedded outpost serves five `forward_single` providers (prowlarr, sonarr, radarr, tor -> `tor2.dartus.fr`, longhorn). No provider covers the Traefik dashboard, Prometheus, Alertmanager, Hajimari, Pi-hole or `tor.dartus.fr`, so the forward-auth answers 404 for those hosts until providers are added.
 
 ## Spec Change Log
 
+- 2026-12-01 -- Human renegotiation: the SSO bypass is limited to two admin hosts (`192.168.1.14`, `192.168.1.135`) instead of the LAN/tailnet CIDRs stated in the frozen Intent; this supersedes the frozen Boundaries for the bypass routes only. The Longhorn allowlist keeps the stated CIDRs. Avoids: any LAN device or guest reaching unauthenticated dashboards. KEEP: higher-priority `ClientIP` IngressRoutes so admin access survives an Authentik outage.
 
 ## Review Triage Log
 

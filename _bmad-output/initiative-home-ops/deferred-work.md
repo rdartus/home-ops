@@ -70,3 +70,15 @@
 - source_spec: `_bmad-output/backlog/bugfix-endlessh-direct-loadbalancer-plan.md`
   summary: Review the unexplained Flux dependencies endlessh -> books and paperless-ngx -> endlessh.
   evidence: Pre-existing dependency edges with no functional link to an SSH tarpit.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Create Authentik providers and applications (access limited to an admins group) for the Traefik dashboard, Prometheus, Alertmanager, Hajimari, Pi-hole and tor.dartus.fr, either as a GitOps blueprint or in the UI, and add them to the embedded outpost.
+  evidence: The embedded outpost serves only five forward_single providers; the forward-auth answers 404 for the six new hosts, so they are reachable only from the two admin IPs until providers exist.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Fix the misplaced `ingressClassName` under metadata in the qui and piege Ingresses, and reconcile the stale `Provider for tor` pointing at tor2.dartus.fr.
+  evidence: Server-side dry-run reports `.metadata.ingressClassName: field not declared in schema` before and after this change; the live Ingresses have an empty spec.ingressClassName.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Alert on CNPG replica crash loops and on HelmReleases stuck in RollbackFailed, and avoid rollback-to-broken-revision loops (headscale was failing since 2026-11-27, cnpg-cluster-2 diverged for 13 days, blocking about 15 Flux Kustomizations).
+  evidence: Incident of 2026-12-01: pods restarted 3710 and 5517 times without any alert; fixed by recloning the replica and pinning headscale v0.29.8.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Add a dev-machine check that `yq` is the Python jq wrapper expected by scripts/, since the mikefarah yq in ~/.local/bin makes the validation scripts fail.
+  evidence: The scripts failed with `invalid input text "def arr(x)..."` until a Python yq wrapper was put first in PATH.
