@@ -1,7 +1,7 @@
 ---
 type: migration
 title: Move home-ops v6 artifacts into the v7 initiative layout
-status: approved
+status: done
 created: 2026-12-01
 ---
 
@@ -15,7 +15,7 @@ created: 2026-12-01
 - This is one standalone repository. Do not move the checkout, create a workspace, initialize a second Git repository, or combine it with sibling repos.
 - No story is in progress or review: all seven implementation specs have `status: done`.
 - The project has no `epics.md`, `sprint-status.yaml`, `stories.yaml`, or PRD. The migration is limited to the architecture document, standalone build records, and deferred work; do not invent epics or requirements.
-- The only write made for this plan is this draft. No source artifact has moved and no commit has been made.
+- The user approved execution on 2026-12-01. The migration is complete; all source artifacts are accounted for below.
 
 ## Backup
 
@@ -51,12 +51,23 @@ All seven standalone entries use their spec's intent as the entry description an
 
 ## Configuration and References
 
-- On approval, set `[core].active_initiative = "initiative-home-ops"` in `_bmad/custom/config.user.toml`.
+- `[core].active_initiative = "initiative-home-ops"` is set in the gitignored `_bmad/custom/config.user.toml`.
 - Keep the configured output folder as `{project-root}/_bmad-output`; do not move the store or change `planning_artifacts` / `implementation_artifacts` manually.
-- The only live reference outside the store found is `docs/README.md:11`, which links to the old architecture-spine path. The migration plan must record the new destination; per migration rules, do not edit the project file automatically.
-- Rewrite links inside moved artifacts when they point to old output paths. Preserve absolute or stale references as found unless the target is unambiguously another moved artifact.
+- The only live reference outside the store found is `docs/README.md:11`, which still links to the old architecture-spine path. Per migration rules, that file was not edited; update it to `_bmad-output/initiative-home-ops/architecture-home-ops-2026-10-01/architecture-home-ops-2026-10-01.md`.
+- Internal references in `deferred-work.md` and the admin plan now point to the moved backlog plans and initiative document. A final search found no live v6 source paths; no moved Markdown file contained relative `../` links.
 - No other path references outside the output store were found.
 
-## Execution Gate
+## Verification
 
-The user approved this migration on 2026-12-01 and authorized migration-only checkpoint commits. The committed baseline is `14795dab`. Twelve unrelated Kubernetes and script changes remain in the worktree and must not be staged or committed. The source folders and plan were clean at the baseline. Use `git mv` for tracked files, preserve all source content, leave the external `docs/README.md:11` reference for the user to update, run the v7 ticket status check, validate every moved link, and record checklist results here. Never stage or commit either backup.
+- [x] The original 10 source files are accounted for: the architecture run and deferred-work are under `initiative-home-ops/`; seven completed specs are preserved as backlog build plans with their original bodies.
+- [x] Architecture folder name and `.memlog.md` are preserved; the spine is renamed to match its folder. `backlog/`, the initiative, and their `tickets/` folders exist.
+- [x] `tickets.py status` resolves the active initiative and backlog: seven tickets, all `done`; no parsing, plan-join, or prerequisite problems.
+- [x] Each standalone item has one story entry and one plan; the seven original build records are retained.
+- [x] Five baseline revisions were preserved: Dawarich, PostgreSQL Git LFS, PostgreSQL NAS, secure admin interfaces, and test restore. Endlessh and Kromgo have no recorded baseline; none was inferred.
+- [x] No PRD/epic coverage map existed, so no epic, requirement, or `covers` relationship was invented.
+- [x] No `spec-*` folders, old planning/implementation folders, or empty output directories remain. The output tree contains 21 files.
+- [x] All internal moved-artifact paths resolve. `docs/README.md:11` is the one external stale link and is listed for the user to update.
+- [x] `core.active_initiative` resolves to `initiative-home-ops`; output remains `_bmad-output/`; no module path setting needed a rewrite.
+- [x] Backup `.v6-v7-migration-backup-20261201-0707/` contains the complete original 10-file output tree and a protected `_bmad/` copy. The pre-install archive remains at `/tmp/home-ops-bmad-pre-v7-20261201-065942.tar.gz`. Neither backup was committed.
+- [x] Migration commits were limited to migration files: approval `98b2e173`, document move `61ff8a7c`, ticket tree `0e4ac7fb`, what-stays inventory `d5d07cf1`, and path rewrites `f606e593` (baseline `14795dab`).
+- [x] The 12 unrelated Kubernetes/script changes remain uncommitted and untouched.
