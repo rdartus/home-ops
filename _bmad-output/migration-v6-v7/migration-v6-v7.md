@@ -1,7 +1,7 @@
 ---
 type: migration
 title: Move home-ops v6 artifacts into the v7 initiative layout
-status: draft
+status: approved
 created: 2026-12-01
 ---
 
@@ -52,4 +52,4 @@ All seven standalone entries use their spec's intent as the entry description an
 
 ## Execution Gate
 
-The migration guide requires the current state to be committed before moving files, then commits after each migration stage. The repository currently has unrelated uncommitted Kubernetes, script, and artifact changes. No commit is authorized or made here. Before execution, the user must review this plan, settle the external `docs/README.md` reference, and arrange the required clean/committed baseline. On approval, use `git mv` for tracked files, preserve all source content, run the v7 ticket status check, validate every moved link, and record checklist results here. Never stage or commit either backup.
+The user approved this migration on 2026-12-01 and authorized migration-only checkpoint commits. The committed baseline is `14795dab`. Twelve unrelated Kubernetes and script changes remain in the worktree and must not be staged or committed. The source folders and plan were clean at the baseline. Use `git mv` for tracked files, preserve all source content, leave the external `docs/README.md:11` reference for the user to update, run the v7 ticket status check, validate every moved link, and record checklist results here. Never stage or commit either backup.
