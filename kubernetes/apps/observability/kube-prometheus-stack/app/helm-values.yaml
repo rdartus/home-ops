@@ -653,8 +653,9 @@ alertmanager:
       hajimari.io/icon: "bookshelf"
       hajimari.io/appName: "alertmanager"
       cert-manager.io/cluster-issuer: zerossl-prod
+      traefik.ingress.kubernetes.io/router.middlewares: network-authentik-forward-auth@kubernetescrd
       # traefik.ingress.kubernetes.io/router.middlewares: network-crowdsec@kubernetescrd
-      acme.cert-manager.io/http01-edit-in-place: "true"
+      acme.cert-manager.io/http01-edit-in-place: "false"
 
 
     labels: {}
@@ -3483,8 +3484,9 @@ prometheus:
       hajimari.io/group: "Management"
       hajimari.io/icon: "safe-square"
       cert-manager.io/cluster-issuer: zerossl-prod
+      traefik.ingress.kubernetes.io/router.middlewares: network-authentik-forward-auth@kubernetescrd
       # traefik.ingress.kubernetes.io/router.middlewares: network-crowdsec@kubernetescrd
-      acme.cert-manager.io/http01-edit-in-place: "true"
+      acme.cert-manager.io/http01-edit-in-place: "false"
 
     labels: {}
 

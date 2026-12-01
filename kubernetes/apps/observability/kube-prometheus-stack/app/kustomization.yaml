@@ -4,6 +4,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ./helmrelease.yaml
+  - ./admin-ip-bypass-ingressroutes.yaml
   - ./observability-auth.yaml
   - ./observability-secret-smtp.yaml
   - ./kube-prom-stack-secret-conf.yaml
