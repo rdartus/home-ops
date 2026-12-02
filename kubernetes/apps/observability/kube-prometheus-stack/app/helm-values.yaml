@@ -3999,7 +3999,7 @@ prometheus:
 
     ## Maximum size of metrics
     ##
-    retentionSize: ""
+    retentionSize: "35GB"
 
     ## Allow out-of-order/out-of-bounds samples ingested into Prometheus for a specified duration
     ## See https://prometheus.io/docs/prometheus/latest/configuration/configuration/#tsdb
@@ -4093,15 +4093,13 @@ prometheus:
 
     ## Resource limits & requests
     ##
-    resources: 
-      limits:
-        cpu: 200m
-        memory: 600Mi
+    resources:
       requests:
-        cpu: 100m
-        memory: 100Mi
-    # requests:
-    #   memory: 400Mi
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        cpu: 2
+        memory: 3Gi
 
     ## Prometheus StorageSpec for persistent data
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/platform/storage.md
@@ -4114,7 +4112,7 @@ prometheus:
             - ReadWriteOnce
           resources:
             requests:
-              storage: 30Gi
+              storage: 50Gi
 
     ## Using tmpfs volume
     ##
@@ -4444,7 +4442,7 @@ prometheus:
     ## success after the WAL replay is complete. If set, the value should be
     ## greater than 60 (seconds). Otherwise it will be equal to 900 seconds (15
     ## minutes).
-    maximumStartupDurationSeconds: 0
+    maximumStartupDurationSeconds: 3600
 
     ## Set default scrapeProtocols for Prometheus instances
     ## https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#scrapeprotocolstring-alias
