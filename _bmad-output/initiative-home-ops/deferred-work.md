@@ -94,3 +94,9 @@
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
   summary: Remove the dead kube-rbac-proxy image block from the vault-secrets-operator values and let Renovate bump the chart together with the operator image.
   evidence: Chart 2.0.0 serves metrics directly on 8443 and no longer ships kube-rbac-proxy; the image-only Renovate bump (commit 2ebe781d) left the chart on 1.6.2 and caused 3784 crash-loop restarts through missing RBAC.
+- source_spec: none
+  summary: Triage the backlog of 24 manual Renovate PRs (oldest from 2026-10-17), merging the platform and Java-related ones first (traefik chart, tika 3.4.0.0, longhorn 1.13, flux-operator 0.64, kubernetes 1.37.3 and talos 1.14.7 through their upgrade procedures) and closing the obsolete ones.
+  evidence: The dashboard showed 25 open PRs against prConcurrentLimit 25, which rate-limited the coder 2.40.0, vault 0.35.0 and kube-prometheus-stack 94 chart updates; the cap is now lifted but the backlog still delays security fixes.
+- source_spec: none
+  summary: Decide whether Renovate may automerge digest-only refreshes of pinned images (postgres, prowlarr, kavita, uptime-kuma), which carry base-image security patches but are currently manual.
+  evidence: PRs 488, 564, 566 and 579 are digest refreshes waiting since 2026-10-20 to 2026-11-25; digest updates are never automerged by the current rules.

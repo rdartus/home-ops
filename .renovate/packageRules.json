@@ -25,6 +25,24 @@
         "automerge": false
     },
     {
+      "description": "Vault : le chart et les images epinglees dans les values (serveur, injecteur, CSI) evoluent ensemble, en une seule PR",
+      "matchFileNames": ["kubernetes/apps/vault/vault/**"],
+      "matchPackageNames": ["vault", "hashicorp/vault", "hashicorp/vault-k8s", "hashicorp/vault-csi-provider"],
+      "groupName": "vault",
+      "groupSlug": "vault",
+      "minimumReleaseAge": "3 days",
+      "automerge": false
+    },
+    {
+      "description": "Vault Secrets Operator : le chart (RBAC, CRD) doit suivre l'image de l'operateur, sinon le pod plante faute de droits",
+      "matchFileNames": ["kubernetes/apps/vault/vault-secrets-operator/**"],
+      "matchPackageNames": ["vault-secrets-operator", "hashicorp/vault-secrets-operator", "hashicorp/vault-secrets-operator-csi", "quay.io/brancz/kube-rbac-proxy"],
+      "groupName": "vault-secrets-operator",
+      "groupSlug": "vault-secrets-operator",
+      "minimumReleaseAge": "3 days",
+      "automerge": false
+    },
+    {
       "matchPackageNames": ["kube-prometheus-stack"],
       "matchUpdateTypes": ["major"],
       "enabled": true

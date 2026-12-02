@@ -5,10 +5,13 @@
     "docker:enableMajor",
     "github>rdartus/home-ops//.renovate/packageRules.json"
   ],
-  "dependencyDashboardTitle": "Renovate Dashboard 🤖",
+  "dependencyDashboard": {
+    "title": "Renovate Dashboard 🤖"
+  },
   "prHourlyLimit": 0,
-  "prConcurrentLimit": 25,
-  "branchConcurrentLimit": 25,
+  "prConcurrentLimit": 0,
+  "branchConcurrentLimit": 0,
+  "internalChecksFilter": "strict",
   "fetchChangeLogs": "branch",
   "commitBodyTable": true,
   "prCreation": "immediate",
