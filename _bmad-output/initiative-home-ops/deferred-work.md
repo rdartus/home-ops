@@ -82,3 +82,15 @@
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
   summary: Add a dev-machine check that `yq` is the Python jq wrapper expected by scripts/, since the mikefarah yq in ~/.local/bin makes the validation scripts fail.
   evidence: The scripts failed with `invalid input text "def arr(x)..."` until a Python yq wrapper was put first in PATH.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Finish the Authentik forward-auth providers for the Traefik dashboard, Pi-hole (piege.dartus.fr) and tor.dartus.fr; Prometheus and Alertmanager are done and Hajimari stays open on purpose.
+  evidence: On 2026-12-02 the forward-auth answers 404 for traefik, piege and tor (no provider on the embedded outpost), so those three hosts are closed to everyone except 192.168.1.14 and 192.168.1.135; the previous `Provider for tor` (tor2.dartus.fr) no longer exists.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Repair the CrowdSec agents (DaemonSet 0/2 ready for 26 days) by removing the stale machines `crowdsec-agent-gs2k2` and `crowdsec-agent-snm8k` from the LAPI and recreating the pods, and make registration idempotent.
+  evidence: The init container fails with `cscli lapi register ... user already exist` (http 403) after 5749 restarts, so no log is parsed and no scenario can ever fire.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Reduce Prometheus cardinality by dropping heavy apiserver and kubelet series (126k head series, 49k from the API server and 44k from kubelet) to cut load on the control-plane node.
+  evidence: nucoumouk runs at 29 percent CPU against 7 percent on nucsamere in steady state; the API server and kubelet jobs account for about 73 percent of the series.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Remove the dead kube-rbac-proxy image block from the vault-secrets-operator values and let Renovate bump the chart together with the operator image.
+  evidence: Chart 2.0.0 serves metrics directly on 8443 and no longer ships kube-rbac-proxy; the image-only Renovate bump (commit 2ebe781d) left the chart on 1.6.2 and caused 3784 crash-loop restarts through missing RBAC.

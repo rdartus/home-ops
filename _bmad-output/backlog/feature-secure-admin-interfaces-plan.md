@@ -69,6 +69,10 @@ context: []
 - `acme.cert-manager.io/http01-edit-in-place` set to `"false"` on Hajimari, Prometheus and Alertmanager so ACME HTTP-01 challenges do not traverse the forward-auth middleware (Longhorn, tor and piege already used `"false"`).
 - Reverted the changes to `scripts/validate-kustomization-paths.sh` and `scripts/flux-preflight.sh`: the hardcoded admin-route assertions failed on `dashboard-ingress.yaml` (an IngressRoute lists middlewares by name, not by annotation) and the preflight edit was a workaround for an incompatible local `yq`. The earlier notes about those two scripts are superseded.
 - Live Authentik state (read-only): the embedded outpost serves five `forward_single` providers (prowlarr, sonarr, radarr, tor -> `tor2.dartus.fr`, longhorn). No provider covers the Traefik dashboard, Prometheus, Alertmanager, Hajimari, Pi-hole or `tor.dartus.fr`, so the forward-auth answers 404 for those hosts until providers are added.
+- Follow-up (2026-12-02): Authentik providers now exist for Prometheus and Alertmanager (verified: forward-auth returns a 302 to the login flow); Hajimari is intentionally left open, so its forward-auth annotation and bypass route were removed and its original ACME setting restored. Traefik dashboard, Pi-hole and tor.dartus.fr still have no provider and answer 404 outside the two admin IPs.
+- Live checks through Traefik from a non-admin source: Prometheus and Alertmanager 302 to Authentik, Longhorn 403 (IPAllowList), Hajimari 200, Prowlarr 302.
+- Prometheus was crash-looping (1345 restarts) because its 600Mi limit was below its 642MB steady-state RSS and its 30Gi volume was 97.6 percent full of un-truncated WAL. Raised resources (1Gi request, 3Gi limit, CPU limit 2), `maximumStartupDurationSeconds` 3600, `retentionSize` 35GB and the volume to 50Gi; the operator did not resize the existing PVC, so it was patched to 50Gi by hand to match Git. WAL replay then finished in about two minutes and the pod became Ready.
+- vault-secrets-operator: chart aligned from 1.6.2 to 2.0.0 to match the 2.0.0 image; the pod went from 3784 restarts to a single Ready container.
 
 ## Spec Change Log
 
