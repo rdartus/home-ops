@@ -15,7 +15,7 @@ controllers:
           repository: ghcr.io/tailscale/tailscale
           # ADAPT: pin to the current stable release, check
           # https://github.com/tailscale/tailscale/releases
-          tag: "v1.104.7"
+          tag: "v1.106.3"
         env:
           POD_NAME:
             valueFrom:
