@@ -129,7 +129,6 @@ configMaps:
           search:
             disableOptions: false
           fileViewer:
-            editorQuickSave: false
             disableViewingExt: ""
             disableOnlyOfficeExt: ".md .txt .pdf"
             autoplayMedia: false
