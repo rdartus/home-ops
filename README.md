@@ -118,6 +118,7 @@ graph TD;
   default__hajimari["hajimari"]
   network__headplane["headplane"]
   network__headscale["headscale"]
+  home_automation__home_assistant["home-assistant"]
   default__immich["immich"]
   default__jellyfin["jellyfin"]
   default__kavita["kavita"]
@@ -129,10 +130,13 @@ graph TD;
   longhorn_system__longhorn["longhorn"]
   longhorn_system__longhorn_resources["longhorn-resources"]
   longhorn_system__longhorn_restore["longhorn-restore"]
+  home_automation__matter_server["matter-server"]
   default__mealie["mealie"]
   network__metallb["metallb"]
   network__metallb_resources["metallb-resources"]
+  home_automation__mosquitto["mosquitto"]
   default__onlyoffice["onlyoffice"]
+  home_automation__otbr["otbr"]
   default__paperless["paperless"]
   database__pg_dump["pg-dump"]
   database__pg_dump_sync["pg-dump-sync"]
@@ -155,6 +159,7 @@ graph TD;
   vault__vault["vault"]
   vault__vault_external_secrets_operator["vault-external-secrets-operator"]
   vault__vault_secrets_operator["vault-secrets-operator"]
+  home_automation__zigbee2mqtt["zigbee2mqtt"]
 
   flux_controller --> default__christmas
   flux_controller --> default__test_christmas
@@ -181,6 +186,8 @@ graph TD;
   default__authentik --> default__dawarich
   default__authentik --> default__filebrowser
   default__authentik --> default__trek
+  default__authentik --> home_automation__home_assistant
+  default__authentik --> home_automation__zigbee2mqtt
   default__books --> default__endlessh
   default__endlessh --> default__paperless
   default__filebrowser --> default__immich
@@ -202,6 +209,10 @@ graph TD;
   default__valkey --> default__immich
   flux_system__cluster_meta --> flux_system__cluster_apps
   gpu__automate_wx --> default__hajimari
+  home_automation__matter_server --> home_automation__home_assistant
+  home_automation__mosquitto --> home_automation__home_assistant
+  home_automation__mosquitto --> home_automation__zigbee2mqtt
+  home_automation__otbr --> home_automation__home_assistant
   kube_system__csi_driver_smb_ressources --> database__pg_dump_sync
   kube_system__csi_driver_smb_ressources --> default__filebrowser
   kube_system__kubernetes_replicator --> database__cnpg_resources
@@ -215,6 +226,9 @@ graph TD;
   longhorn_system__longhorn_restore --> default__dawarich
   longhorn_system__longhorn_restore --> default__immich
   longhorn_system__longhorn_restore --> default__trek
+  longhorn_system__longhorn_restore --> home_automation__matter_server
+  longhorn_system__longhorn_restore --> home_automation__mosquitto
+  longhorn_system__longhorn_restore --> home_automation__otbr
   network__crowdsec --> network__traefik_resources
   network__headscale --> network__headplane
   network__headscale --> network__tailscale
@@ -252,6 +266,7 @@ graph TD;
   classDef cls_default fill:#0d0d0d,stroke:#00d4ff,color:#00d4ff,stroke-width:2px;
   classDef cls_flux_system fill:#0d0d0d,stroke:#39ff14,color:#39ff14,stroke-width:2px;
   classDef cls_gpu fill:#0d0d0d,stroke:#555555,color:#aaaaaa,stroke-width:2px;
+  classDef cls_home_automation fill:#0d0d0d,stroke:#555555,color:#aaaaaa,stroke-width:2px;
   classDef cls_kube_system fill:#0d0d0d,stroke:#d400ff,color:#d400ff,stroke-width:2px;
   classDef cls_longhorn_system fill:#0d0d0d,stroke:#ff003c,color:#ff003c,stroke-width:2px;
   classDef cls_network fill:#0d0d0d,stroke:#00ffe7,color:#00ffe7,stroke-width:2px;
@@ -264,6 +279,7 @@ graph TD;
   class default__authentik,default__autobrr,default__books,default__christmas,default__coder,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
   class gpu__automate_wx cls_gpu;
+  class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;
   class kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
   class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__metallb,network__metallb_resources,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;

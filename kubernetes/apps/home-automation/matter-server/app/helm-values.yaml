@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
+---
+# =============================================================================
+# Matter Server (matter.js, Open Home Foundation) — bjw-s/app-template
+# Remplace python-matter-server. hostNetwork obligatoire : mDNS + IPv6 link-local vers les appareils
+# Matter/Thread. Préférence (non stricte) pour nucsamere, là où se trouve l'OTBR.
+# Aucun secret. Aucun Ingress : l'API WebSocket (5580) n'a pas d'authentification.
+# Le fabric Matter (credentials de tous les appareils) vit dans le PVC => sauvegardé par Longhorn.
+# =============================================================================
+defaultPodOptions:
+  enableServiceLinks: false
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: ["nucsamere"]
+
+controllers:
+  matter-server:
+    replicas: 1
+    type: deployment
+    strategy: Recreate
+    containers:
+      app:
+        image:
+          repository: ghcr.io/matter-js/matterjs-server
+          tag: 1.6.1
+        env:
+          TZ: Europe/Paris
+          LOG_LEVEL: info
+          PRIMARY_INTERFACE: eth0       # interface mDNS/Matter (même LAN que l'OTBR)
+          LISTEN_ADDRESS: eth0          # WebSocket lié aux IP du LAN uniquement (pas aux interfaces CNI)
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        probes:
+          liveness: &probe
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: &port 5580
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness: *probe
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: *port
+              periodSeconds: 10
+              failureThreshold: 90
+        resources:
+          requests:
+            cpu: 50m
+            memory: 192Mi
+          limits:
+            memory: 768Mi
+
+service:
+  app:
+    controller: matter-server
+    ports:
+      ws:
+        port: 5580      # = port réel sur le nœud (hostNetwork)
+
+persistence:
+  data:
+    type: persistentVolumeClaim
+    existingClaim: pvc-matter-server
+    advancedMounts:
+      matter-server:
+        app:
+          - path: /data

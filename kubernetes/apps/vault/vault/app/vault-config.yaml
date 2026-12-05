@@ -240,6 +240,22 @@ data:
       capabilities = ["read"]
     }
 
+  mosquitto-policy.json: |
+    path "kv-v2/data/mosquitto/*" {
+      capabilities = ["read"]
+    }
+  zigbee2mqtt-policy.json: |
+    path "kv-v2/data/zigbee2mqtt/*" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/mosquitto/config" {
+      capabilities = ["read"]
+    }
+  homeassistant-policy.json: |
+    path "kv-v2/data/homeassistant/*" {
+      capabilities = ["read"]
+    }
+
   #TODO: Adjust and add redis config
   admin-policy.json: |
     # Accès global en lecture et écriture sur les secrets engines
@@ -432,6 +448,9 @@ data:
         vault kv put kv-v2/dawarich/config client_id="@/config/cred/dawarichOIDCClient" client_secret="@/config/cred/dawarichOIDCSecret" encryption_key="@/config/cred/dawarichEncryptionKey"
         vault kv put kv-v2/livres/config client_id="@/config/cred/livresOIDCClient" client_secret="@/config/cred/livresOIDCSecret"
         vault kv put kv-v2/books/config client_id="@/config/cred/booksOIDCClient" client_secret="@/config/cred/booksOIDCSecret" 
+        vault kv put kv-v2/mosquitto/config z2m_password="@/config/cred/mosquittoZ2mPassword" homeassistant_password="@/config/cred/mosquittoHomeassistantPassword"
+        vault kv put kv-v2/zigbee2mqtt/config network_key="@/config/cred/z2mNetworkKey" pan_id="@/config/cred/z2mPanId" ext_pan_id="@/config/cred/z2mExtPanId"
+        vault kv put kv-v2/homeassistant/config client_id="@/config/cred/homeassistantOIDCClient" client_secret="@/config/cred/homeassistantOIDCSecret"
 
         vault policy write plcall /config/scripts/all-policy.json
         vault policy write plccnpg /config/scripts/cnpg-policy.json
@@ -464,6 +483,9 @@ data:
         vault policy write plcdawarich /config/scripts/dawarich-policy.json
         vault policy write plcbooks /config/scripts/books-policy.json
         vault policy write plclivres /config/scripts/livres-policy.json
+        vault policy write plcmosquitto /config/scripts/mosquitto-policy.json
+        vault policy write plczigbee2mqtt /config/scripts/zigbee2mqtt-policy.json
+        vault policy write plchomeassistant /config/scripts/homeassistant-policy.json
 
         vault policy write reader /config/scripts/reader-policy.json
         vault policy write admin /config/scripts/admin-policy.json
@@ -682,6 +704,27 @@ data:
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcbooks \
+        audience=vault\
+        ttl=24h
+
+        vault write auth/kubernetes/role/rlmosquitto \
+        bound_service_account_names=default \
+        bound_service_account_namespaces=home-automation \
+        policies=plcmosquitto \
+        audience=vault\
+        ttl=24h
+
+        vault write auth/kubernetes/role/rlzigbee2mqtt \
+        bound_service_account_names=default \
+        bound_service_account_namespaces=home-automation \
+        policies=plczigbee2mqtt \
+        audience=vault\
+        ttl=24h
+
+        vault write auth/kubernetes/role/rlhomeassistant \
+        bound_service_account_names=default \
+        bound_service_account_namespaces=home-automation \
+        policies=plchomeassistant \
         audience=vault\
         ttl=24h
 

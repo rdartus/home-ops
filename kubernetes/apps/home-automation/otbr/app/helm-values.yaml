@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
+---
+# =============================================================================
+# OpenThread Border Router — bjw-s/app-template (aucune chart officielle n'existe)
+# Dongle Thread (firmware RCP) branché sur nucsamere => affinité OBLIGATOIRE + hostNetwork.
+# Un dongle DOIT être dédié à Thread (le multiprotocole Zigbee+Thread sur une clé est déconseillé).
+# Prérequis Talos (talos/patches/nucsamere.yaml) : sysctls IPv6 forwarding + accept_ra=2.
+# Aucun secret. Aucun Ingress : l'API REST n'a pas d'authentification et expose le dataset Thread.
+# =============================================================================
+defaultPodOptions:
+  enableServiceLinks: false
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: ["nucsamere"]
+
+controllers:
+  otbr:
+    replicas: 1
+    type: deployment
+    strategy: Recreate
+    containers:
+      app:
+        image:
+          repository: docker.io/openthread/border-router
+          tag: latest   # TODO : épingler un tag/digest (Renovate ne suit pas "latest")
+        env:
+          TZ: Europe/Paris
+          # 460800 bauds = Home Assistant Connect ZBT-1. A adapter au firmware RCP de TON dongle.
+          OT_RCP_DEVICE: spinel+hdlc+uart:///dev/ttyThread?uart-baudrate=460800
+          OT_INFRA_IF: eth0              # vérifier : talosctl -n 192.168.1.20 get links
+          OT_THREAD_IF: wpan0
+          OT_LOG_LEVEL: "5"
+          # API REST consommée par l'intégration HA "OpenThread Border Router" et sondée par Matter Server.
+          # Écoute sur l'IP de nucsamere uniquement (talos/talconfig.yaml), jamais d'Ingress dessus.
+          OT_REST_LISTEN_ADDR: 192.168.1.20
+          OT_REST_LISTEN_PORT: "8081"
+        securityContext:
+          privileged: true
+          capabilities:
+            add: ["NET_ADMIN"]
+        probes:
+          liveness: &probe
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: &port 8081
+              periodSeconds: 20
+              timeoutSeconds: 3
+              failureThreshold: 3
+          readiness: *probe
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: *port
+              periodSeconds: 5
+              failureThreshold: 30
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+
+persistence:
+  # Dataset Thread / identité du border router : sans persistance, "factory reset" à chaque redémarrage
+  # et tous les appareils Thread sont à ré-appairer. Selon l'image l'état est sous /data ou /var/lib/thread :
+  # on persiste les deux emplacements.
+  state:
+    type: persistentVolumeClaim
+    existingClaim: pvc-otbr
+    advancedMounts:
+      otbr:
+        app:
+          - path: /data
+            subPath: data
+          - path: /var/lib/thread
+            subPath: thread
+  tun:
+    type: hostPath
+    hostPath: /dev/net/tun
+    hostPathType: CharDevice
+    advancedMounts:
+      otbr:
+        app:
+          - path: /dev/net/tun
+  # >>> A REMPLACER par le chemin du dongle THREAD : talosctl -n 192.168.1.20 ls /dev/serial/by-id <<<
+  thread-dongle:
+    type: hostPath
+    hostPath: /dev/serial/by-id/usb-REPLACE_ME_THREAD_DONGLE-if00-port0
+    hostPathType: CharDevice
+    advancedMounts:
+      otbr:
+        app:
+          - path: /dev/ttyThread

@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
+---
+# =============================================================================
+# Mosquitto (broker MQTT) — bjw-s/app-template (aucune chart officielle n'existe)
+# Utilisateurs : "z2m" (Zigbee2MQTT) et "homeassistant". Mots de passe : Vault kv-v2/mosquitto/config.
+# =============================================================================
+defaultPodOptions:
+  enableServiceLinks: false
+  securityContext:
+    runAsUser: 1883
+    runAsGroup: 1883
+    runAsNonRoot: true
+    fsGroup: 1883
+    fsGroupChangePolicy: OnRootMismatch
+
+controllers:
+  mosquitto:
+    replicas: 1
+    type: deployment
+    strategy: Recreate
+    initContainers:
+      # Génère le fichier de mots de passe (haché) depuis le Secret alimenté par VSO.
+      # $(VAR) = expansion native Kubernetes des variables d'env (pas du envsubst Flux).
+      passwd:
+        image:
+          repository: docker.io/library/eclipse-mosquitto
+          tag: 2.1.4
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            set -eu
+            mosquitto_passwd -b -c /passwd/passwd z2m "$(Z2M_PASSWORD)"
+            mosquitto_passwd -b /passwd/passwd homeassistant "$(HA_PASSWORD)"
+            chmod 0600 /passwd/passwd
+        env:
+          Z2M_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: mosquitto-config
+                key: z2m_password
+          HA_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: mosquitto-config
+                key: homeassistant_password
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+    containers:
+      app:
+        image:
+          repository: docker.io/library/eclipse-mosquitto
+          tag: 2.1.4
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+
+configMaps:
+  config:
+    data:
+      mosquitto.conf: |
+        listener 1883
+        allow_anonymous false
+        password_file /mosquitto/passwd/passwd
+        persistence true
+        persistence_location /mosquitto/data/
+        log_dest stdout
+
+service:
+  app:
+    controller: mosquitto
+    ports:
+      mqtt:
+        port: 1883
+
+persistence:
+  config:
+    type: configMap
+    identifier: config
+    advancedMounts:
+      mosquitto:
+        app:
+          - path: /mosquitto/config/mosquitto.conf
+            subPath: mosquitto.conf
+            readOnly: true
+  data:
+    type: persistentVolumeClaim
+    existingClaim: pvc-mosquitto
+    advancedMounts:
+      mosquitto:
+        app:
+          - path: /mosquitto/data
+  passwd:
+    type: emptyDir
+    advancedMounts:
+      mosquitto:
+        passwd:
+          - path: /passwd
+        app:
+          - path: /mosquitto/passwd
+            readOnly: true

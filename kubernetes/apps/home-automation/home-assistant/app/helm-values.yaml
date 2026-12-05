@@ -1,0 +1,234 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
+---
+# =============================================================================
+# Home Assistant Core (container) — bjw-s/app-template
+# Il n'existe pas de chart officielle (seulement des charts communautaires) : on reste sur app-template.
+# hostNetwork : découverte mDNS/SSDP (dont les border routers Thread) et Matter.
+# Préférence (non stricte) pour nucsamere : les dongles Zigbee/Thread y sont branchés (Z2M/OTBR en
+# affinité obligatoire) et c'est le worker, sans etcd, donc pas de contention disque avec le control plane.
+# OIDC : HA n'a pas d'OIDC natif -> custom component hass-oidc-auth (téléchargé par l'initContainer,
+# version épinglée et suivie par Renovate). Connexion locale conservée en secours (pas de default_redirect).
+# Secrets : Vault kv-v2/homeassistant/config -> /config/secrets.yaml (Secret VSO).
+# =============================================================================
+defaultPodOptions:
+  enableServiceLinks: false
+  hostNetwork: true
+  dnsPolicy: ClusterFirstWithHostNet
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: ["nucsamere"]
+
+controllers:
+  home-assistant:
+    replicas: 1
+    type: deployment
+    strategy: Recreate
+    initContainers:
+      # Installe hass-oidc-auth dans /config/custom_components et crée les fichiers YAML UI manquants.
+      # Utilise l'image HA elle-même (python déjà présent) : aucune image supplémentaire à suivre.
+      install-oidc:
+        image:
+          repository: ghcr.io/home-assistant/home-assistant
+          tag: 2026.11.3
+        command: ["python3", "-u", "/scripts/install_oidc.py"]
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          # renovate: datasource=github-releases depName=christiaangoossens/hass-oidc-auth
+          HASS_OIDC_AUTH_VERSION: v1.4.0
+    containers:
+      app:
+        image:
+          repository: ghcr.io/home-assistant/home-assistant
+          tag: 2026.11.3
+        env:
+          TZ: Europe/Paris
+        probes:
+          liveness: &probe
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /manifest.json
+                port: &port 8123
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 5
+          readiness: *probe
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /manifest.json
+                port: *port
+              periodSeconds: 10
+              failureThreshold: 60
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 2Gi
+
+configMaps:
+  oidc-script:
+    data:
+      install_oidc.py: |
+        import io
+        import os
+        import shutil
+        import tarfile
+        import urllib.request
+
+        VERSION = os.environ["HASS_OIDC_AUTH_VERSION"]
+        URL = "https://github.com/christiaangoossens/hass-oidc-auth/archive/refs/tags/%s.tar.gz" % VERSION
+        DEST = "/config/custom_components/auth_oidc"
+        SRC = "custom_components/auth_oidc/"
+
+        # Fichiers gérés par l'éditeur UI de HA (référencés par !include dans configuration.yaml)
+        for name in ("automations", "scripts", "scenes"):
+            path = "/config/%s.yaml" % name
+            if not os.path.exists(path):
+                with open(path, "w") as fh:
+                    fh.write("[]\n")
+
+        marker = os.path.join(DEST, ".installed-version")
+        if os.path.exists(marker) and open(marker).read().strip() == VERSION:
+            print("auth_oidc %s déjà installé" % VERSION, flush=True)
+            raise SystemExit(0)
+
+        with urllib.request.urlopen(URL, timeout=60) as resp:
+            data = resp.read()
+
+        shutil.rmtree(DEST, ignore_errors=True)
+        os.makedirs(DEST)
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+            for member in tar.getmembers():
+                if not member.isfile():
+                    continue
+                # l'archive GitHub a un répertoire racine <repo>-<version>/
+                rel = member.name.partition("/")[2]
+                if not rel.startswith(SRC):
+                    continue
+                target = os.path.normpath(os.path.join(DEST, rel[len(SRC):]))
+                if not target.startswith(DEST + os.sep):
+                    raise RuntimeError("chemin suspect : %s" % member.name)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(target, "wb") as out:
+                    out.write(tar.extractfile(member).read())
+
+        with open(marker, "w") as fh:
+            fh.write(VERSION + "\n")
+        print("auth_oidc %s installé" % VERSION, flush=True)
+  ha-config:
+    data:
+      configuration.yaml: |
+        # Géré par GitOps (home-ops) : monté en lecture seule. Les automatisations/scènes/scripts créés
+        # dans l'UI restent dans le PVC (automations.yaml, scripts.yaml, scenes.yaml, .storage).
+        default_config:
+
+        homeassistant:
+          external_url: https://ha.dartus.fr
+          time_zone: Europe/Paris
+          country: FR
+          language: fr
+          unit_system: metric
+          currency: EUR
+
+        # Derrière Traefik : seul le CIDR des pods est de confiance (jamais le LAN, sinon X-Forwarded-For falsifiable)
+        http:
+          use_x_forwarded_for: true
+          trusted_proxies:
+            - 10.244.0.0/16
+
+        # SQLite sur Longhorn (replica 1) : on limite les écritures disque
+        recorder:
+          commit_interval: 30
+          purge_keep_days: 7
+
+        # SSO Authentik via hass-oidc-auth. Redirect URI (strict) : https://ha.dartus.fr/auth/oidc/callback
+        auth_oidc:
+          client_id: !secret oidc_client_id
+          client_secret: !secret oidc_client_secret
+          discovery_url: https://authentik.dartus.fr/application/o/home-assistant/.well-known/openid-configuration
+          display_name: Authentik
+          roles:
+            admin: authentik Admins
+          features:
+            force_https: true
+
+        automation: !include automations.yaml
+        script: !include scripts.yaml
+        scene: !include scenes.yaml
+
+service:
+  app:
+    controller: home-assistant
+    ports:
+      http:
+        port: 8123      # = port réel sur le nœud (hostNetwork)
+
+ingress:
+  app:
+    className: traefik-ingresses
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: websecure
+      cert-manager.io/cluster-issuer: zerossl-prod
+      hajimari.io/enable: "true"
+      hajimari.io/group: "Home"
+      hajimari.io/icon: "home-assistant"
+    hosts:
+      - host: ha.dartus.fr
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: app
+              port: http
+    tls:
+      - secretName: home-assistant-tls
+        hosts:
+          - ha.dartus.fr
+
+persistence:
+  config:
+    type: persistentVolumeClaim
+    existingClaim: pvc-homeassistant
+    advancedMounts:
+      home-assistant:
+        install-oidc:
+          - path: /config
+        app:
+          - path: /config
+  ha-config:
+    type: configMap
+    identifier: ha-config
+    advancedMounts:
+      home-assistant:
+        app:
+          - path: /config/configuration.yaml
+            subPath: configuration.yaml
+            readOnly: true
+  oidc-script:
+    type: configMap
+    identifier: oidc-script
+    advancedMounts:
+      home-assistant:
+        install-oidc:
+          - path: /scripts
+            readOnly: true
+  secrets:
+    type: secret
+    name: homeassistant-secrets
+    advancedMounts:
+      home-assistant:
+        app:
+          - path: /config/secrets.yaml
+            subPath: secrets.yaml
+            readOnly: true

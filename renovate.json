@@ -75,6 +75,16 @@
       "packageNameTemplate": "kubernetes/kubernetes",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "hass-oidc-auth — custom component Home Assistant téléchargé par l'initContainer (annotation # renovate:)",
+      "managerFilePatterns": [
+        "/(^|/)kubernetes/apps/home-automation/home-assistant/app/helm-values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+HASS_OIDC_AUTH_VERSION:\\s*(?<currentValue>\\S+)"
+      ]
     }
   ]
 }

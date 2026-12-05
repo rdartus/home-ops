@@ -1,0 +1,11 @@
+---
+# PSA "privileged" requis : hostNetwork (Home Assistant, Matter, OTBR) et privileged (Zigbee2MQTT, OTBR :
+# accès aux dongles USB et à /dev/net/tun). Talos applique "baseline" par défaut.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: home-automation
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

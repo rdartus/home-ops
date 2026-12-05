@@ -1,0 +1,153 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
+---
+# =============================================================================
+# Zigbee2MQTT — bjw-s/app-template (aucune chart officielle n'existe)
+# Dongle Zigbee USB branché sur nucsamere => affinité OBLIGATOIRE sur ce nœud.
+# Secrets : Vault kv-v2/zigbee2mqtt/config (réseau Zigbee) + kv-v2/mosquitto/config (mot de passe MQTT).
+# Auth UI : pas d'OIDC natif dans Z2M -> middleware Traefik ForwardAuth Authentik (comme prowlarr).
+# =============================================================================
+defaultPodOptions:
+  enableServiceLinks: false
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: ["nucsamere"]
+
+controllers:
+  zigbee2mqtt:
+    replicas: 1
+    type: deployment
+    strategy: Recreate
+    initContainers:
+      # Copie la config de départ SEULEMENT si absente : Z2M réécrit ensuite configuration.yaml
+      # (appareils, noms) dans le PVC, qui est sauvegardé par Longhorn.
+      seed-config:
+        image:
+          repository: docker.io/library/busybox
+          tag: 1.37.0
+        command: ["/bin/sh", "-c"]
+        args:
+          - cp -n /seed/configuration.yaml /app/data/configuration.yaml
+    containers:
+      app:
+        image:
+          repository: ghcr.io/koenkk/zigbee2mqtt
+          tag: 2.14.4
+        env:
+          TZ: Europe/Paris
+          ZIGBEE2MQTT_DATA: /app/data
+          # surcharge le mot de passe MQTT (la config ne contient que l'utilisateur)
+          ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: zigbee2mqtt-mqtt
+                key: password
+        securityContext:
+          # accès au tty USB du dongle (hostPath ci-dessous). Alternative plus propre : generic-device-plugin.
+          privileged: true
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+
+configMaps:
+  seed:
+    data:
+      configuration.yaml: |
+        homeassistant:
+          enabled: true
+        mqtt:
+          base_topic: zigbee2mqtt
+          server: mqtt://mosquitto.home-automation.svc.cluster.local:1883
+          user: z2m
+          # mot de passe : variable d'env ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD (Secret zigbee2mqtt-mqtt)
+        serial:
+          port: /dev/ttyZigbee
+          # ember = puces Silicon Labs EFR32 (SONOFF ZBDongle-E/MG24, ZBT-1/ZBT-2 firmware Zigbee) ; zstack = TI CC26xx
+          adapter: ember
+        frontend:
+          enabled: true
+          port: 8080
+        availability:
+          enabled: true
+        advanced:
+          # valeurs fournies par secret.yaml (Vault -> VSO) : réseau Zigbee reproductible à la reconstruction
+          network_key: '!secret network_key'
+          pan_id: '!secret pan_id'
+          ext_pan_id: '!secret ext_pan_id'
+          # loin des canaux Wi-Fi 1/6/11/13 et du canal Thread (15 par défaut)
+          channel: 25
+          log_level: info
+
+service:
+  app:
+    controller: zigbee2mqtt
+    ports:
+      http:
+        port: 8080
+
+ingress:
+  app:
+    className: traefik-ingresses
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: websecure
+      traefik.ingress.kubernetes.io/router.middlewares: network-authentik-forward-auth@kubernetescrd
+      cert-manager.io/cluster-issuer: zerossl-prod
+      hajimari.io/enable: "true"
+      hajimari.io/group: "Home"
+      hajimari.io/icon: "zigbee"
+    hosts:
+      - host: z2m.dartus.fr
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: app
+              port: http
+    tls:
+      - secretName: zigbee2mqtt-tls
+        hosts:
+          - z2m.dartus.fr
+
+persistence:
+  data:
+    type: persistentVolumeClaim
+    existingClaim: pvc-zigbee2mqtt
+    advancedMounts:
+      zigbee2mqtt:
+        seed-config:
+          - path: /app/data
+        app:
+          - path: /app/data
+  seed:
+    type: configMap
+    identifier: seed
+    advancedMounts:
+      zigbee2mqtt:
+        seed-config:
+          - path: /seed
+            readOnly: true
+  secret:
+    type: secret
+    name: zigbee2mqtt-config
+    advancedMounts:
+      zigbee2mqtt:
+        app:
+          - path: /app/data/secret.yaml
+            subPath: secret.yaml
+            readOnly: true
+  # >>> A REMPLACER par le chemin du dongle ZIGBEE : talosctl -n 192.168.1.20 ls /dev/serial/by-id <<<
+  zigbee-dongle:
+    type: hostPath
+    hostPath: /dev/serial/by-id/usb-REPLACE_ME_ZIGBEE_DONGLE-if00-port0
+    hostPathType: CharDevice
+    advancedMounts:
+      zigbee2mqtt:
+        app:
+          - path: /dev/ttyZigbee
