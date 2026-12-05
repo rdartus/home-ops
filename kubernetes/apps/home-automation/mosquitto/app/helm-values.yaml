@@ -23,8 +23,8 @@ controllers:
       # $(VAR) = expansion native Kubernetes des variables d'env (pas du envsubst Flux).
       passwd:
         image:
-          repository: docker.io/library/eclipse-mosquitto
-          tag: 2.1.4
+          repository: eclipse-mosquitto
+          tag: 2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
         command: ["/bin/sh", "-c"]
         args:
           - |
@@ -50,8 +50,8 @@ controllers:
     containers:
       app:
         image:
-          repository: docker.io/library/eclipse-mosquitto
-          tag: 2.1.4
+          repository: eclipse-mosquitto
+          tag: 2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
