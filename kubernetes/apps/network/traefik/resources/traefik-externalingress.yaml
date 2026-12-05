@@ -21,7 +21,6 @@ metadata:
     kubernetes.io/ingress.class: traefik
     cert-manager.io/cluster-issuer: zerossl-prod
     acme.cert-manager.io/http01-edit-in-place: "false"
-    traefik.ingress.kubernetes.io/router.middlewares: network-authentik-forward-auth@kubernetescrd
     # optionnel : rediriger http->https (Traefik-specific middleware peut faire ça)
 spec:
   tls:
