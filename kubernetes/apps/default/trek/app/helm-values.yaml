@@ -14,7 +14,7 @@ controllers:
       app:
         image:
           repository: mauriceboe/trek
-          tag: 5.2.2
+          tag: 5.3.0
         env:
           NODE_ENV: production
           PORT: 3000
