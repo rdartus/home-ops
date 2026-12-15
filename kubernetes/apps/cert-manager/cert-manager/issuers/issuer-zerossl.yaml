@@ -37,9 +37,9 @@ spec:
             groupName: com.desec.webhook
             solverName: desec
             config:
-              name: zerossl-secret
-              key: desecToken
+              secretRef: zerossl-secret
               secretNamespace: cert-manager
+              secretKey: desecToken
       # Challenge HTTP-01 par défaut pour les autres certificats
       - http01:
           ingress:
