@@ -34,7 +34,7 @@ spec:
             - "*.code.dartus.fr"
         dns01:
           webhook:
-            groupName: acme.pr0ton11.github.com
+            groupName: com.desec.webhook
             solverName: desec
             config:
               apiKeySecretRef:
