@@ -39,6 +39,8 @@ coder:
       value: "true"
     - name: CODER_OAUTH2_GITHUB_DEFAULT_PROVIDER_ENABLE 
       value: "false"
+    - name: CODER_WILDCARD_ACCESS_URL
+      value: "*.code.dartus.fr"
     # - name: CODER_EXTERNAL_AUTH_GITHUB_DEFAULT_PROVIDER_ENABLE 
     #   value: "false"
 
@@ -495,7 +497,7 @@ coder:
     # ingress to ensure that it is a legal ingress host. Optional if not using
     # applications over subdomains.
     # Be sure to also set CODER_WILDCARD_ACCESS_URL within coder.env[]
-    wildcardHost: ""
+    wildcardHost: "*.code.dartus.fr"
     # coder.ingress.annotations -- The ingress annotations.
     annotations: 
       hajimari.io/enable: "true"
@@ -513,7 +515,7 @@ coder:
       secretName: "coder.dartus.fr-tls"
       # coder.ingress.tls.wildcardSecretName -- The name of the TLS secret to
       # use for the wildcard host.
-      wildcardSecretName: ""
+      wildcardSecretName: "coder-wildcard-tls"
 
   # coder.command -- The command to use when running the Coder container. Used
   # for customizing the location of the `coder` binary in your image.
