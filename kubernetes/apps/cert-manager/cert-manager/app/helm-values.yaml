@@ -1065,7 +1065,7 @@ webhook:
     # The name of the service account to use.
     # If not set and create is true, a name is generated using the fullname template.
     # +docs:property
-    # name: ""
+    name: "cert-manager"
 
     # Optional additional annotations to add to the webhook's Service Account.
     # +docs:property
