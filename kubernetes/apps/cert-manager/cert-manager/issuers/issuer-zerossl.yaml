@@ -33,6 +33,7 @@ spec:
           dnsNames:
             - "*.code.dartus.fr"
         dns01:
+          cnameStrategy: Follow
           webhook:
             groupName: com.desec.webhook
             solverName: desec
