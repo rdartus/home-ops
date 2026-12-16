@@ -119,7 +119,7 @@ controllers:
           # -- image repository
           repository: linuxserver/kavita
           # -- image tag
-          tag: 0.9.1@sha256:a8278b5343067887ecb83b80dcaf8eef52106c8d6a18c51f2a94f8d1f9032d2e
+          tag: 0.9.1@sha256:f30b05e51a96416742f4e731fdd073796f26a6331969b7bc19fc58ed793aecb0
           # -- image pull policy
           pullPolicy: IfNotPresent
 
