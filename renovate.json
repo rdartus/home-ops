@@ -14,6 +14,7 @@
   "internalChecksFilter": "strict",
   "fetchChangeLogs": "branch",
   "commitBodyTable": true,
+  "commitBody": "{{#each upgrades}}- {{depName}} ({{currentValue}} -> {{newValue}}){{#if sourceUrl}}\n  Source: {{{sourceUrl}}}{{/if}}{{#if changelogUrl}}\n  Changelog: {{{changelogUrl}}}{{/if}}{{#each logJSON.versions}}{{#if @first}}{{#if releaseNotes.url}}\n  Release {{version}}: {{{releaseNotes.url}}}{{/if}}{{#if compare.url}}\n  Compare: {{{compare.url}}}{{/if}}{{/if}}{{/each}}{{#unless @last}}\n{{/unless}}{{/each}}",
   "prCreation": "immediate",
   "suppressNotifications": [
     "prEditedNotification",
