@@ -82,7 +82,7 @@ controllers:
       gotenberg:
         image: 
           repository: docker.io/gotenberg/gotenberg
-          tag: 9.12@sha256:656d0a5d892ae228756cbbcddb7d17065ced9d2de7d030c91f72bcb77bb73fcf
+          tag: 9.15@sha256:ac578fce188c065185f9d42e7799d989ad64c06536e166b7e890b113c48c2761
           # -- image pull policy
           pullPolicy: IfNotPresent
 
