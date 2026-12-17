@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/grafana-community/helm-charts/refs/heads/main/charts/grafana/values.schema.json
 deploymentStrategy:
   type: Recreate
 # admin:
