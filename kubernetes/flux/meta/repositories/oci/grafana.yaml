@@ -13,4 +13,4 @@ spec:
   # Migrated from deprecated grafana.github.io/helm-charts; keeping 10.5.15 so Renovate proposes newer releases cleanly.
   url: oci://ghcr.io/grafana-community/helm-charts/grafana
   ref:
-    tag: "10.5.15"
+    tag: "10.7.0"
