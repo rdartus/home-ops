@@ -12,5 +12,5 @@ spec:
     operation: copy
   url: oci://quay.io/jetstack/charts/cert-manager
   ref:
-    tag: v1.21.3
+    tag: v1.22.0
   # Note: cert-manager signs OCI artifacts with RSA-4096 + SHA-512, whereas Flux source-controller v1.9.6 hardcodes crypto.SHA256 in signature.LoadVerifier (internal/oci/cosign/cosign.go). Re-enable cosign verification once Flux supports SHA-512 or cert-manager adopts keyless/SHA-256 signing.
