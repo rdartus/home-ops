@@ -570,7 +570,7 @@ server:
   ## Note: Supports use of custom Helm templates
   initContainers:
     - name: init-data-perms
-      image: docker.io/library/busybox:1.37
+      image: docker.io/library/busybox:1.38
       imagePullPolicy: IfNotPresent
       securityContext:
         runAsUser: 0
