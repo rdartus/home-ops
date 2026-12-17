@@ -151,28 +151,6 @@ controller:
         # @type: boolean
         edit: false
 
-  # Settings related to the kubeRbacProxy container. This container is an HTTP proxy for the
-  # controller manager which performs RBAC authorization against the Kubernetes API using SubjectAccessReviews.
-  kubeRbacProxy:
-    # Image sets the repo and tag of the kube-rbac-proxy image to use for the controller.
-    image:
-      pullPolicy: IfNotPresent
-      repository: quay.io/brancz/kube-rbac-proxy
-      tag: v0.23.1
-
-    # Configures the default resources for the kube rbac proxy container.
-    # For more information on configuring resources, see the K8s documentation:
-    # https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
-    # @recurse: true
-    # @type: map
-    resources:
-      limits:
-        cpu: 200m
-        memory: 128Mi
-      requests:
-        cpu: 5m
-        memory: 64Mi
-
   # Image pull secret to use for private container registry authentication which will be applied to the controllers
   # service account. Alternatively, the value may be specified as an array of strings.
   # Example:

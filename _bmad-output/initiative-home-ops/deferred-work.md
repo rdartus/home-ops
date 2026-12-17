@@ -14,35 +14,35 @@
   summary: Automate verification of the production pg-restore git-sync image upgrade.
   evidence: The requested test is intentionally opt-in to avoid production mutation, so runtime proof must be run manually against an operator-controlled cluster.
 - source_spec: none
-  summary: Restrict Longhorn UI to LAN/tailnet and put Authentik forward-auth in front of the Traefik dashboard, Prometheus, Alertmanager, Hajimari, Pi-hole and tor routes.
-  evidence: Security audit 2026-11-30 split the remediation plan into validated stages; endlessh repair was selected first.
+  summary: Protect remaining Traefik ForwardAuth routes in Authentik (create ProxyProviders + Applications for traefik.dartus.fr, piege.dartus.fr, z2m.dartus.fr on the embedded outpost, fix sonarr external_host to https://, add group policy binding to trek).
+  evidence: 2026-12-17 live check: traefik, piege, and z2m have network-authentik-forward-auth attached in Traefik but return 404 outside admin IPs because no Embedded Outpost provider exists yet.
 - source_spec: none
-  summary: Harden Vault bootstrap (remove the wildcard rlall role, stop writing unseal keys and root token inside the pod, rekey and revoke root token).
+  summary: Complete live Vault hardening (delete auth/kubernetes/role/rlall and policy plcall on the running Vault instance, rekey unseal keys, and revoke the initial root token).
+  evidence: Wave 1 (2026-12-17) removed rlall/plcall and /var/tmp key writes from vault-config.yaml and verified zero active VaultAuth CRs use rlall; live role/policy deletion and rekey require operator Vault token.
+- source_spec: none
+  summary: Rotate the Postgres superuser password (Wave 1 2026-12-17 stopped pg-dump from printing .pgpass to logs and passing passwords in process args).
+  evidence: Historical container logs and /proc exposures remain until the PostgreSQL superuser password is rotated.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Harden Traefik logging (completed in Wave 1 2026-12-17: lowered log.level to INFO and dropped sensitive headers from access logs, keeping only safe headers).
+  evidence: Resolved in Wave 1 of 2026-12-17 audit.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Fix the Prometheus OOM crash loop (completed on 2026-12-02: resized resources to 1Gi/3Gi, retentionSize 35GB, PVC 50Gi).
+  evidence: Verified Ready on 2026-12-02 and confirmed healthy on 2026-12-17.
+- source_spec: none
+  summary: Replace the system:masters kubeconfig in the Coder workspace with a scoped RBAC ServiceAccount (Wave 1 2026-12-17 disabled path app sharing and set .kube/config to 0600).
   evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
 - source_spec: none
-  summary: Stop pg-dump from printing .pgpass to logs and rotate the Postgres superuser password.
+  summary: Rotate credentials leaked in public Git history and audit .sops.yaml encrypted_regex gaps (Wave 1 2026-12-17 removed unused talos/secrets.yaml and added CI SOPS encryption check).
   evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
 - source_spec: none
-  summary: Harden Traefik logging (drop request headers from access logs, lower log level from DEBUG).
-  evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
+  summary: Enable CrowdSec AppSec virtual patching in the official CrowdSec chart and Traefik bouncer (Wave 1 2026-12-17 migrated the bouncer to stream mode v1.8.5, attached it to websecure, cleaned trustedIPs, and fixed agent auto-delete).
+  evidence: Security audit 2026-11-30 staged remediation; AppSec deployment remains an independent Wave 2 step.
 - source_spec: none
-  summary: Fix the Prometheus OOM crash loop by resizing its resources and retention.
-  evidence: Security audit 2026-11-30 found 1106 restarts; independent shippable change.
-- source_spec: none
-  summary: Harden Coder (OIDC domains, email verification, path app sharing) and replace the world-readable system:masters kubeconfig in the workspace.
-  evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
-- source_spec: none
-  summary: Rotate credentials leaked in public Git history, remove the unused talos/secrets.yaml and fix .sops.yaml encrypted_regex gaps.
-  evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
-- source_spec: none
-  summary: Redesign the CrowdSec integration (stream mode, fail-open, AppSec virtual patching, local plugin, trusted IPs, entrypoint middleware).
-  evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
-- source_spec: none
-  summary: Make Authentik resilient (replicas spread across nodes, PDB, requests, break-glass access without bypass routes).
-  evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
-- source_spec: none
-  summary: Add Traefik TLSOption, security headers, rate limiting and an ACME-compatible HTTP to HTTPS redirect.
-  evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
+  summary: Add break-glass admin access without bypass routes for Authentik outages (Wave 1 2026-12-17 increased Authentik server replicas to 2, enabled PDB, and added resource requests/limits).
+  evidence: Security audit 2026-11-30 staged remediation; break-glass design remains open.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Add Traefik TLSOption, security headers, rate limiting and an ACME-compatible HTTP to HTTPS redirect (completed in Wave 1 2026-12-17).
+  evidence: Resolved in Wave 1 of 2026-12-17 audit.
 - source_spec: none
   summary: Harden Talos (ingress firewall, control-plane metrics binds, kube/system reserved resources, control-plane taint and workload rebalancing).
   evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
@@ -50,7 +50,7 @@
   summary: Resolve the 192.168.1.5 conflict between the Talos VIP and the MetalLB pool used by the CNPG LoadBalancer.
   evidence: Security audit 2026-11-30 confirmed the VIP no longer answers on 6443 from pods.
 - source_spec: none
-  summary: Harden the CI and supply chain (workflow permissions, SHA pinning, scanners, Renovate release age and vulnerability alerts, pre-commit secret checks, Flux drift detection).
+  summary: Add Prometheus/Alertmanager/Grafana/CI drift detection and vulnerability scanning (Wave 1 2026-12-17 added CI permissions, SHA pinning, SOPS encryption check, and Renovate minimumReleaseAge on patch automerge).
   evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
 - source_spec: none
   summary: Migrate the CNI from flannel to Cilium with kube-proxy replacement.
@@ -71,11 +71,11 @@
   summary: Review the unexplained Flux dependencies endlessh -> books and paperless-ngx -> endlessh.
   evidence: Pre-existing dependency edges with no functional link to an SSH tarpit.
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
-  summary: Create Authentik providers and applications (access limited to an admins group) for the Traefik dashboard, Prometheus, Alertmanager, Hajimari, Pi-hole and tor.dartus.fr, either as a GitOps blueprint or in the UI, and add them to the embedded outpost.
-  evidence: The embedded outpost serves only five forward_single providers; the forward-auth answers 404 for the six new hosts, so they are reachable only from the two admin IPs until providers exist.
+  summary: Create Authentik providers and applications (access limited to an admins group) for the Traefik dashboard, Pi-hole (piege.dartus.fr) and Zigbee2MQTT (z2m.dartus.fr), and add them to the embedded outpost (Prometheus, Alertmanager, and tor.dartus.fr OIDC are already done; Hajimari stays open on purpose).
+  evidence: Updated 2026-12-17: traefik, piege, and z2m remain without providers on the embedded outpost and return 404 outside the two admin IPs.
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
-  summary: Fix the misplaced `ingressClassName` under metadata in the qui and piege Ingresses, and reconcile the stale `Provider for tor` pointing at tor2.dartus.fr.
-  evidence: Server-side dry-run reports `.metadata.ingressClassName: field not declared in schema` before and after this change; the live Ingresses have an empty spec.ingressClassName.
+  summary: Fix the misplaced `ingressClassName` under metadata in the qui and piege Ingresses (completed in Wave 1 2026-12-17; stale `Provider for tor` already removed).
+  evidence: Resolved in Wave 1 of 2026-12-17 audit.
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
   summary: Alert on CNPG replica crash loops and on HelmReleases stuck in RollbackFailed, and avoid rollback-to-broken-revision loops (headscale was failing since 2026-11-27, cnpg-cluster-2 diverged for 13 days, blocking about 15 Flux Kustomizations).
   evidence: Incident of 2026-12-01: pods restarted 3710 and 5517 times without any alert; fixed by recloning the replica and pinning headscale v0.29.8.
@@ -83,17 +83,17 @@
   summary: Add a dev-machine check that `yq` is the Python jq wrapper expected by scripts/, since the mikefarah yq in ~/.local/bin makes the validation scripts fail.
   evidence: The scripts failed with `invalid input text "def arr(x)..."` until a Python yq wrapper was put first in PATH.
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
-  summary: Finish the Authentik forward-auth providers for the Traefik dashboard, Pi-hole (piege.dartus.fr) and tor.dartus.fr; Prometheus and Alertmanager are done and Hajimari stays open on purpose.
-  evidence: On 2026-12-02 the forward-auth answers 404 for traefik, piege and tor (no provider on the embedded outpost), so those three hosts are closed to everyone except 192.168.1.14 and 192.168.1.135; the previous `Provider for tor` (tor2.dartus.fr) no longer exists.
+  summary: Finish the Authentik forward-auth providers for the Traefik dashboard, Pi-hole (piege.dartus.fr) and Zigbee2MQTT (z2m.dartus.fr).
+  evidence: On 2026-12-17 forward-auth answers 404 for traefik, piege, and z2m (no provider on the embedded outpost).
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
-  summary: Repair the CrowdSec agents (DaemonSet 0/2 ready for 26 days) by removing the stale machines `crowdsec-agent-gs2k2` and `crowdsec-agent-snm8k` from the LAPI and recreating the pods, and make registration idempotent.
-  evidence: The init container fails with `cscli lapi register ... user already exist` (http 403) after 5749 restarts, so no log is parsed and no scenario can ever fire.
+  summary: Repair the CrowdSec agents and make registration idempotent (completed in Wave 1 2026-12-17: purged stale LAPI machines, restarted agent pods, added db_config.flush.agents_autodelete.login_password 1h).
+  evidence: Resolved in Wave 1 of 2026-12-17 audit.
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
   summary: Reduce Prometheus cardinality by dropping heavy apiserver and kubelet series (126k head series, 49k from the API server and 44k from kubelet) to cut load on the control-plane node.
   evidence: nucoumouk runs at 29 percent CPU against 7 percent on nucsamere in steady state; the API server and kubelet jobs account for about 73 percent of the series.
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
-  summary: Remove the dead kube-rbac-proxy image block from the vault-secrets-operator values and let Renovate bump the chart together with the operator image.
-  evidence: Chart 2.0.0 serves metrics directly on 8443 and no longer ships kube-rbac-proxy; the image-only Renovate bump (commit 2ebe781d) left the chart on 1.6.2 and caused 3784 crash-loop restarts through missing RBAC.
+  summary: Remove the dead kube-rbac-proxy image block from the vault-secrets-operator values (completed in Wave 1 2026-12-17).
+  evidence: Resolved in Wave 1 of 2026-12-17 audit.
 - source_spec: none
   summary: Triage the backlog of 24 manual Renovate PRs (oldest from 2026-10-17), merging the platform and Java-related ones first (traefik chart, tika 3.4.0.0, longhorn 1.13, flux-operator 0.64, kubernetes 1.37.3 and talos 1.14.7 through their upgrade procedures) and closing the obsolete ones.
   evidence: The dashboard showed 25 open PRs against prConcurrentLimit 25, which rate-limited the coder 2.40.0, vault 0.35.0 and kube-prometheus-stack 94 chart updates; the cap is now lifted but the backlog still delays security fixes.

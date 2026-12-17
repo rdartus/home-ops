@@ -8,8 +8,9 @@ spec:
     bouncer:
       enabled: true
       logLevel: INFO
-      # the mode can be "live" (default) or "stream"; choose whatever fits you
-      crowdsecMode: live
+      # stream mode caches decisions locally instead of querying LAPI on every request
+      crowdsecMode: stream
+      crowdsecLapiScheme: http
       # point at the local LAPI service provided by the CrowdSec chart
       crowdsecLapiHost: "crowdsec-service.network.svc.cluster.local:8080"
       # the key is stored in the `crowdsec-secret` secret mounted below
@@ -17,7 +18,8 @@ spec:
       forwardedHeadersTrustedIPs:
         - 10.0.0.0/8
         - 192.168.0.0/16
-        - 134.209.137.94
-        - 2a03:b0c0:2:f0::f557:a001
-      # refresh interval for stream/cache, not critical for heartbeat
+        - 172.16.0.0/12
+        - 100.64.0.0/10
+      defaultDecisionSeconds: 60
+      # refresh interval for stream/cache
       updateIntervalSeconds: 60

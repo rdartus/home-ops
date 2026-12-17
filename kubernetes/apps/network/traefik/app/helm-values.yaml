@@ -158,7 +158,7 @@ experimental:
   plugins: 
     bouncer:
       moduleName: "github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
-      version: "v1.3.5"
+      version: "v1.8.5"
   # -- Enable experimental local plugins
   localPlugins: {}
   # -- Enable OTLP logging experimental feature.
@@ -607,7 +607,7 @@ log:
   format: json # @schema enum:["common", "json", null]; type:[string, null]; default: "common"
   # By default, the level is set to INFO.
   # -- Alternative logging levels are TRACE, DEBUG, INFO, WARN, ERROR, FATAL, and PANIC.
-  level: "DEBUG"  # @schema enum:[TRACE,DEBUG,INFO,WARN,ERROR,FATAL,PANIC]; default: "INFO"
+  level: "INFO"  # @schema enum:[TRACE,DEBUG,INFO,WARN,ERROR,FATAL,PANIC]; default: "INFO"
   # -- To write the logs into a log file, use the filePath option.
   filePath: ""
   # -- When set to true and format is common, it disables the colorized output.
@@ -685,8 +685,14 @@ accessLog:
     names: {}
     headers:
       # -- [Limit logged fields or headers](https://doc.traefik.io/traefik/observe/logs-and-access-logs/#log-fields-customization)
-      defaultMode: keep  # @schema enum:[keep, drop, redact]; default: drop
-      names: {}
+      defaultMode: drop  # @schema enum:[keep, drop, redact]; default: drop
+      names:
+        User-Agent: keep
+        Referer: keep
+        X-Forwarded-For: keep
+        X-Real-Ip: keep
+        Host: keep
+        Content-Type: keep
     queryParameters:
       # -- Keep or drop all query parameters in the RequestPath access log field (v3.7.3+).
       defaultMode:  # @schema enum:[keep, drop, null]; type:[string, null]; default: null
@@ -1035,7 +1041,11 @@ ports:
         # Added in 2.2, one can make permanent redirects via entrypoints.
         # Same sets of parameters: to, scheme, permanent and priority.
         # https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/#configuration-example
-        entryPoint: {}
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+          priority: 1
     forwardedHeaders:
       # -- Trust forwarded headers information (X-Forwarded-*).
       trustedIPs: []
@@ -1103,7 +1113,10 @@ ports:
       # -- Maximum size of request headers in bytes. Default: 1048576 (1 MB)
       maxHeaderBytes:  # @schema type:[integer, null]; minimum:0
       # -- See [upstream documentation](https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/#httpmiddlewares)
-      middlewares: []  # @schema type: [array, null]
+      middlewares:
+        - network-crowdsec@kubernetescrd
+        - network-security-headers@kubernetescrd
+        - network-rate-limit@kubernetescrd
       # -- See [upstream documentation](https://doc.traefik.io/traefik/security/request-path/#path-sanitization)
       sanitizePath:  # @schema type:[boolean, null]
       # -- Defines how request headers with underscores in their names are handled (v3.7.6+).
@@ -1131,6 +1144,7 @@ ports:
         - 10.0.0.0/8
         - 192.168.0.0/16
         - 172.16.0.0/12
+        - 100.64.0.0/10
       insecure: false
       # -- Disable appending RemoteAddr to X-Forwarded-For header (v3.7+).
       notAppendXForwardedFor: false

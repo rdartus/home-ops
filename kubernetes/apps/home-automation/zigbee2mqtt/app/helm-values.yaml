@@ -99,6 +99,7 @@ ingress:
       traefik.ingress.kubernetes.io/router.entrypoints: websecure
       traefik.ingress.kubernetes.io/router.middlewares: network-authentik-forward-auth@kubernetescrd
       cert-manager.io/cluster-issuer: zerossl-prod
+      acme.cert-manager.io/http01-edit-in-place: "false"
       hajimari.io/enable: "true"
       hajimari.io/group: "Home"
       hajimari.io/icon: "zigbee"

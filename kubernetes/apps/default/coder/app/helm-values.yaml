@@ -32,7 +32,7 @@ coder:
     - name: CODER_DISABLE_PASSWORD_AUTH 
       value: "true"
     - name: CODER_DANGEROUS_ALLOW_PATH_APP_SHARING 
-      value: "true"
+      value: "false"
     - name: CODER_EXPERIMENTS 
       value: "workspace-sharing"
     - name: CODER_OIDC_IGNORE_EMAIL_VERIFIED 

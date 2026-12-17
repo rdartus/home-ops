@@ -4,11 +4,6 @@ metadata:
   name: vault-scripts
   namespace: default
 data:
-  all-policy.json: |
-
-    path "kv-v2/data/*" {
-      capabilities = ["read"]
-    }
   default-policy.json: |
 
     path "kv-v2/data/default/*" {
@@ -369,30 +364,23 @@ data:
       echo "Check Vault status"
       export STATUS=$(vault status | grep 'Initialized' | awk '{print $2}')
       echo "status vault $STATUS"
-      if [ $STATUS = "false" ]; then
-        vault operator init -key-shares=3 -key-threshold=2 | tee /var/tmp/vault.init
+      if [ "$STATUS" = "false" ]; then
+        # Capture init output in memory so unseal keys and root token are never written to disk.
+        INIT_OUTPUT=$(vault operator init -key-shares=3 -key-threshold=2)
 
-        # Store master keys in consul for operator to retrieve and remove
-        COUNTER=1
-        cat /var/tmp/vault.init  | grep '^Unseal' | awk '{print $4}' | for key in $(cat -); do
-          echo  $key | tee /var/tmp/vault-init-$COUNTER
-          COUNTER=$((COUNTER + 1))
-        done
-
-        export ROOT_TOKEN=$(cat /var/tmp/vault.init | grep '^Initial' | awk '{print $4}')
-        echo  $ROOT_TOKEN | tee /var/tmp/vault-root-token
-
-        # echo "Remove master keys from disk"
-        # shred /var/tmp/vault.init
+        UNSEAL_KEY_1=$(printf '%s\n' "$INIT_OUTPUT" | awk '/^Unseal Key 1:/ {print $4}')
+        UNSEAL_KEY_2=$(printf '%s\n' "$INIT_OUTPUT" | awk '/^Unseal Key 2:/ {print $4}')
+        ROOT_TOKEN=$(printf '%s\n' "$INIT_OUTPUT" | awk '/^Initial Root Token:/ {print $4}')
 
         echo "Unsealing Vault"
-        vault operator unseal $(cat /var/tmp/vault-init-1)
-        vault operator unseal $(cat /var/tmp/vault-init-2)
+        vault operator unseal "$UNSEAL_KEY_1"
+        vault operator unseal "$UNSEAL_KEY_2"
 
         echo "Vault init complete."
+        echo "IMPORTANT: Store unseal keys securely out-of-band; keys are not persisted in /var/tmp."
 
         echo "Start configuration"
-        vault login $ROOT_TOKEN
+        vault login "$ROOT_TOKEN"
         vault secrets enable kv-v2
         vault auth enable oidc
         vault kv put kv-v2/ddns-updater/config CONFIG='@/config/cred/ddns-config'
@@ -452,7 +440,6 @@ data:
         vault kv put kv-v2/zigbee2mqtt/config network_key="@/config/cred/z2mNetworkKey" pan_id="@/config/cred/z2mPanId" ext_pan_id="@/config/cred/z2mExtPanId"
         vault kv put kv-v2/homeassistant/config client_id="@/config/cred/homeassistantOIDCClient" client_secret="@/config/cred/homeassistantOIDCSecret"
 
-        vault policy write plcall /config/scripts/all-policy.json
         vault policy write plccnpg /config/scripts/cnpg-policy.json
         vault policy write plcpgsql /config/scripts/pgsql-policy.json
         vault policy write plcssh /config/scripts/ssh-policy.json
@@ -489,13 +476,6 @@ data:
 
         vault policy write reader /config/scripts/reader-policy.json
         vault policy write admin /config/scripts/admin-policy.json
-
-        vault write auth/kubernetes/role/rlall \
-        bound_service_account_names=* \
-        bound_service_account_namespaces=* \
-        policies=plcall \
-        audience=vault\
-        ttl=24h
 
         vault write auth/kubernetes/role/rlcnpg \
         bound_service_account_names=cnpg-cluster \
@@ -762,6 +742,7 @@ data:
           canonical_id="$GROUP_ID" \
           name="authentik Admins"
 
+        unset INIT_OUTPUT ROOT_TOKEN UNSEAL_KEY_1 UNSEAL_KEY_2
         exit 0
       elif [ $STATUS = "true" ]; then
         exit 0

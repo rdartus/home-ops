@@ -16,12 +16,15 @@ on:
       - ".githooks/**"
       - ".github/workflows/gitops-validate.yaml"
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install jq
         run: sudo apt-get update && sudo apt-get install -y jq
@@ -33,10 +36,21 @@ jobs:
         run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Setup kubectl
-        uses: azure/setup-kubectl@v4
+        uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
 
       - name: Setup Flux CLI
-        uses: fluxcd/flux2/action@main
+        uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
+
+      - name: Verify SOPS encryption
+        run: |
+          failed=0
+          while IFS= read -r -d '' file; do
+            if ! grep -q '^sops:' "$file" || ! grep -q 'ENC\[AES256_GCM,' "$file"; then
+              echo "::error file=$file::SOPS file is missing encryption markers"
+              failed=1
+            fi
+          done < <(find . -type f -name '?*.sops.yaml' -not -path './.git/*' -print0)
+          exit "$failed"
 
       - name: Validate kustomization references and render
         run: bash scripts/validate-kustomization-paths.sh --all

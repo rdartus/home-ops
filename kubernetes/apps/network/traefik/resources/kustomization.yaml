@@ -7,6 +7,9 @@ resources:
   - ./admin-ip-bypass-ingressroutes.yaml
   - ./middleware-onlyoffice.yaml
   - ./longhorn-ipallowlist.yaml
+  - ./rate-limit-middleware.yaml
+  - ./security-headers-middleware.yaml
+  - ./tls-option-default.yaml
   - ./traefik-authentik-bypass.yaml
   - ./traefik-authentik-middleware.yaml
   - ./traefik-certificate.yaml

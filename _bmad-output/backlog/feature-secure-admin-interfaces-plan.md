@@ -95,3 +95,58 @@ context: []
 
 **Manual checks (if no CLI):**
 - Confirm rendered Longhorn ingress includes the IPAllowList middleware and each protected route references the Authentik middleware.
+
+---
+
+## 2026-12-17 Live Cluster Security Audit & Updated Remediation Plan
+
+### État des lieux (vérifié sur `klusterfox`, Talos v1.13.8, Kubernetes v1.36.3)
+
+#### 1. Couverture Authentik (base live Authentik + probes Traefik)
+- **Authentification OIDC native (18 apps actives) :** `pgadmin`, `grafana`, `immich`, `vault`, `jellyfin`, `kavita`, `paperless`, `tor` (`qui`), `mealie`, `tailscale` (`headscale`/`headplane`), `filebrowser`, `coder`, `livres`, `books`, `upsnap` (`wol`), `dawarich`, `trek` (**attention :** `bindings=[]`, aucune restriction de groupe configurée), `home-assistant`.
+- **ForwardAuth + provider présent sur l'Embedded Outpost (6 apps) :** `prowlarr`, `radarr`, `sonarr` (**note :** `external_host` configuré en `http://sonarr.dartus.fr` au lieu de `https://`), `prometheus`, `alertmanager`, `longhorn` (protégé en plus par `longhorn-ipallowlist` `192.168.1.0/24` + `100.64.0.0/10`).
+- **ForwardAuth attaché dans Traefik mais SANS provider sur l'Embedded Outpost (retourne 404 hors IP admin `192.168.1.14` / `192.168.1.135`) :**
+  - `traefik.dartus.fr` (IngressRoute + bypass IP admin)
+  - `piege.dartus.fr` (Ingress + bypass IP admin)
+  - `z2m.dartus.fr` (Zigbee2MQTT — bloqué également sur le solver ACME `cm-acme-http-solver-4bqs4` depuis 12j faute de `acme.cert-manager.io/http01-edit-in-place: "false"`)
+- **Volontairement ouverts ou auth applicative :** `hajimari.dartus.fr` (ouvert par choix), `kromgo.dartus.fr` (badges publics), `uptime.dartus.fr` (auth Uptime Kuma), `onlyoffice.dartus.fr` (JWT).
+
+#### 2. Respect de la règle d'architecture AD-9 (chart officielle ou `bjw-s/app-template`)
+- **Charts officielles :** `cert-manager`, `desec-webhook`, `cloudnative-pg`, `pgadmin4`, `authentik`, `coder`, `valkey`, `flux-operator`, `flux-instance`, `csi-driver-smb`, `kubernetes-replicator`, `longhorn`, `crowdsec`, `metallb`, `traefik`, `grafana`, `kube-prometheus-stack`, `external-secrets`, `vault`, `vault-secrets-operator`.
+- **`bjw-s/app-template` (`5.3.0`) :** utilisé pour toutes les autres applications sans chart officielle (`pg-dump`, `pg-dump-sync`, `pg-restore-test`, `books`, `dawarich`, `endlessh`, `filebrowser`, `flaresolverr`, `hajimari`, `immich`, `jellyfin`, `kavita`, `livres`, `mealie`, `onlyoffice`, `paperless`, `prowlarr`, `radarr`, `sonarr`, `trek`, `automate-wx`, `matter-server`, `mosquitto`, `otbr`, `zigbee2mqtt`, `ddns-updater`, `headplane`, `headscale`, `tailscale`, `upsnap`, `uptime-kuma`, `kromgo`).
+
+#### 3. Bloquants et failles critiques constatés sur le cluster live
+1. **Réconciliation Flux bloquée (`desec-webhook`) :** `OCIRepository/flux-system/desec-webhook` sur `0.1.3` échoue (`gzip: invalid header`), bloquant `cert-manager-webhook` -> `cert-manager-issuers` -> `cnpg` -> `authentik` et ~20 Kustomizations dépendantes.
+2. **CrowdSec aveugle depuis 41 jours :** les deux pods `crowdsec-agent` sont en `0/1 Unknown` (5400+ restarts) sur `cscli lapi register` HTTP 403 (`user already exist`, 28 machines obsolètes en base SQLite LAPI) ; de plus le middleware `network/crowdsec` est en mode `live`, contient deux IP externes inconnues (`134.209.137.94`, `2a03:b0c0:2:f0::f557:a001`), utilise l'ancien plugin `v1.3.5` et n'est pas attaché à l'entrypoint `websecure` de Traefik.
+3. **Traefik — exposition et journalisation :** `log.level: DEBUG`, `accessLog.fields.headers.defaultMode: keep` (journalise `Authorization`/`Cookie` en clair), absence de `TLSOption`, absence de headers de sécurité, de rate-limit et de redirection HTTP -> HTTPS ; `qui` et `piege` ont `ingressClassName` mal placé sous `metadata` (`CLASS: <none>` sur le cluster).
+4. **Fuite de mot de passe `pg-dump` :** `cat .pgpass` affiche le mot de passe superuser PostgreSQL dans les logs du CronJob et `pg_dump postgres://$SUPERUSER:$PASSWORD@...` l'expose dans `/proc/*/cmdline`.
+5. **Vault bootstrap & VSO :** `vault-config.yaml` conserve le rôle wildcard `rlall` (`*/*` -> `plcall`) et un script d'init écrivant les clés d'unseal et le root token dans `/var/tmp/vault*` (aucun `VaultAuth` actif n'utilise `rlall`, seul `rabbitmq` archivé/commenté le référençait ; `/var/tmp` live ne contient plus que `log.txt`) ; `vault-secrets-operator` garde un bloc `kubeRbacProxy` mort.
+6. **Coder & kubeconfig :** `CODER_DANGEROUS_ALLOW_PATH_APP_SHARING: "true"` alors que `coder-wildcard-tls` (`*.code.dartus.fr`) est `Ready` ; `/home/coder/.kube/config` est en mode `0664`. (`CODER_OIDC_EMAIL_DOMAIN: gmail.com,dartus.fr` conservé car l'admin utilise `@gmail.com`.)
+7. **Résilience Authentik :** `server.replicas: 1`, `pdb.enabled: false`, sans requests/limits.
+8. **CI / SOPS / Supply chain :** workflow GitHub sans `permissions` explicites ni SHA pinning (`fluxcd/flux2/action@main`), doublon inutilisé `talos/secrets.yaml`, automerge Renovate sans `minimumReleaseAge`.
+
+---
+
+### Plan de remédiation actualisé (par vagues)
+
+#### Wave 1 — Implémentée dans ce lot (GitOps + réparation CrowdSec live)
+- [x] Débloquer Flux en repassant `desec-webhook` `OCIRepository` à `0.1.2`.
+- [x] Corriger `spec.ingressClassName` sur `qui` (`tor.dartus.fr`) et `piege` (`piege.dartus.fr`), et ajouter `acme.cert-manager.io/http01-edit-in-place: "false"` sur `zigbee2mqtt`.
+- [x] Supprimer `cat .pgpass` et les URI avec mot de passe dans `pg-dump` (`PGPASSFILE=/tmp/.pgpass` pour `cnpg` et `postgis`, `umask 077`, `automountServiceAccountToken: false`).
+- [x] Durcir Traefik (chart officielle) : `TLSOption/default` (TLS 1.2+ AEAD), middlewares `security-headers` et `rate-limit`, redirection HTTP->HTTPS sur `web` (priorité 1 compatible ACME), `log.level: INFO`, `accessLog.fields.headers.defaultMode: drop` (allowlist sûre), attachement global sur `websecure` de `crowdsec`, `security-headers` et `rate-limit`.
+- [x] Migrer le bouncer CrowdSec en mode `stream` (`v1.8.5`), nettoyer `forwardedHeadersTrustedIPs`, configurer `db_config.flush.agents_autodelete.login_password: 1h`, purger les anciennes machines `crowdsec-agent-*` en base LAPI et relancer les pods `crowdsec-agent`.
+- [x] Supprimer `plcall`/`rlall` et l'écriture sur disque des clés Vault dans `vault-config.yaml`, corriger `rabbitmq-auth.yaml` (`rlrabbitmq`), nettoyer `kubeRbacProxy` de `vault-secrets-operator`.
+- [x] Désactiver `CODER_DANGEROUS_ALLOW_PATH_APP_SHARING`, passer `/home/coder/.kube/config` en `0600`, passer Authentik à `server.replicas: 2`, `pdb.enabled: true` (`minAvailable: 1`) et définir les requests/limits adaptées à `nucoumouk`.
+- [x] Durcir `.github/workflows/gitops-validate.yaml` (`permissions: contents: read`, actions épinglées par SHA, vérification SOPS), ajouter `minimumReleaseAge: 3 days` aux automerges patch Renovate, supprimer `talos/secrets.yaml`.
+
+#### Wave 2 — Actions opérateur / PRs suivantes
+- [ ] **Authentik (UI ou Blueprint ConfigMap) :** créer les ProxyProviders (`forward_single`) + Applications (groupe `authentik Admins`) pour `traefik.dartus.fr`, `piege.dartus.fr` et `z2m.dartus.fr`, et les ajouter à `authentik Embedded Outpost` ; corriger `external_host` de `sonarr` en `https://sonarr.dartus.fr` ; restreindre `trek` à un groupe/policy Authentik.
+- [ ] **Vault live :** exécuter `vault delete auth/kubernetes/role/rlall`, `vault policy delete plcall`, planifier un `vault operator rekey` et la révocation du root token initial.
+- [ ] **Rotation des secrets :** tourner le mot de passe superuser PostgreSQL et les secrets historiquement exposés dans l'historique Git ; remplacer le kubeconfig `system:masters` dans le workspace Coder par un ServiceAccount RBAC scoped.
+- [ ] **Réseau / MetalLB :** résoudre le conflit IP `192.168.1.5` entre la VIP Talos (`talconfig.yaml`) et `cnpg-cluster-rw-lb`, et créer des pools MetalLB dédiés (`autoAssign: false`) pour `192.168.1.4` (Traefik), `192.168.1.6` (endlessh) et CNPG.
+- [ ] **CrowdSec AppSec (WAF) & Observabilité :** activer `appsec.enabled: true` dans la chart officielle CrowdSec + `crowdsecAppsecEnabled: true` côté bouncer Traefik (fail-open) ; réduire la cardinalité Prometheus (`apiserver`/`kubelet`) et ajouter des alertes CNPG replica / HelmRelease `RollbackFailed`.
+
+#### Wave 3 — Fenêtre de maintenance (Talos & CNI)
+- [ ] **Durcissement Talos (`talhelper genconfig` + `talosctl validate` + diff avant apply) :** firewall ingress Talos, bind localhost des métriques control-plane, `kubeReserved`/`systemReserved`, taint control-plane et rééquilibrage des workloads.
+- [ ] **Migration CNI Flannel -> Cilium (chart officielle Cilium) :** remplacement `kube-proxy`, puis déploiement progressif de `CiliumNetworkPolicy` (default-deny + egress restreint).
+- [ ] **Pod Security Admission :** vérification et resserrement progressif des labels PSA par namespace (`enforce=baseline` partout où les workloads le permettent).

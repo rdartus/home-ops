@@ -12,7 +12,7 @@ spec:
   method: kubernetes
   mount: kubernetes
   kubernetes:
-    role: rlall
+    role: rlrabbitmq
     serviceAccount: default
     audiences:
       - vault
