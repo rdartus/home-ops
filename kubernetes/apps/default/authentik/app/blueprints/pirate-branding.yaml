@@ -15,14 +15,40 @@ entries:
       branding_favicon: "https://authentik.dartus.fr/pirate-assets/pirate-icon.svg"
       branding_default_flow_background: "https://authentik.dartus.fr/pirate-assets/pirate-scene.svg"
       branding_custom_css: |
-        /* Carte de login glassmorphique laissant respirer la scène pirate */
+        /* Carte de login glassmorphique lisible quel que soit le thème (clair/sombre) */
         .pf-c-login__main {
-          background-color: rgba(19, 22, 43, 0.78) !important;
+          background-color: rgba(19, 22, 43, 0.80) !important;
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
           border: 1px solid rgba(255, 255, 255, 0.16);
           border-radius: 16px;
           box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+          color: #f4f6fb !important;
+          --pf-global--Color--100: #f4f6fb;
+          --pf-global--Color--200: #c7cde3;
+          --pf-c-title--Color: #ffffff;
+          --pf-c-form__label-text--Color: #e2e6f3;
+        }
+
+        .pf-c-login__main .pf-c-title,
+        .pf-c-login__main .pf-c-form__label-text,
+        .pf-c-login__main label,
+        .pf-c-login__main p {
+          color: #f4f6fb !important;
+        }
+
+        .pf-c-login__main .pf-c-form-control {
+          background-color: rgba(10, 13, 28, 0.68) !important;
+          color: #ffffff !important;
+          border-color: rgba(255, 255, 255, 0.22) !important;
+        }
+
+        /* Taille maîtrisée du logo dans la carte de login */
+        .pf-c-login__main-header .pf-c-brand,
+        .pf-c-login__main-header img {
+          max-height: 120px;
+          width: auto;
+          margin: 0 auto;
         }
 
         /* Mise en avant des boutons de sources externes (SSO Google) */
