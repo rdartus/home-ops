@@ -7,14 +7,10 @@ metadata:
 spec:
   interval: 30m
   timeout: 15m
-  chart:
-    spec:
-      chart: pgadmin4
-      version: 1.72.0
-      sourceRef:
-        kind: HelmRepository
-        name: runix
-        namespace: flux-system
+  chartRef:
+    kind: OCIRepository
+    name: pgadmin4
+    namespace: flux-system
   install:
     remediation:
       retries: 3

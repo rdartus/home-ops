@@ -44,12 +44,12 @@
       "automerge": false
     },
     {
-      "matchPackageNames": ["kube-prometheus-stack"],
+      "matchPackageNames": ["kube-prometheus-stack", "ghcr.io/prometheus-community/charts/kube-prometheus-stack"],
       "matchUpdateTypes": ["major"],
       "enabled": true
     },
     {
-      "matchPackageNames": ["kube-prometheus-stack"],
+      "matchPackageNames": ["kube-prometheus-stack", "ghcr.io/prometheus-community/charts/kube-prometheus-stack"],
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "enabled": false
     },

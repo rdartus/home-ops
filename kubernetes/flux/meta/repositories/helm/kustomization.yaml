@@ -3,30 +3,18 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ./authentik.yaml
-  - ./bjw-s.yaml
-  - ./coder.yaml
-  - ./minio.yaml
   - ./bitnami2.yaml
-  - ./cloudnative-pg.yaml
-  - ./crowdsec.yaml
   - ./csi-driver-smb.yaml
   - ./csi-driver-nfs.yaml
-  - ./external-secrets-operator.yaml
   - ./hashicorp.yaml
-  - ./jetstack.yaml
+  - ./headlamp.yaml
   - ./metrics-server.yaml
   - ./metallb.yaml
-  - ./prometheus-community.yaml
-  - ./traefik.yaml
   - ./wiremind.yaml
   - ./longhorn.yaml
-  - ./headlamp.yaml
   - ./tailscale.yaml
   - ./openEBS.yaml
-  - ./grafana.yaml
   - ./mittwald.yaml
   - ./zitadel.yaml
-  - ./runix.yaml
-  - ./valkey.yaml
+  - ./minio.yaml
   # - ./local-path-provisioner.yaml

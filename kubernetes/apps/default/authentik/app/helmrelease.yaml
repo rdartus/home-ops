@@ -7,14 +7,10 @@ metadata:
 spec:
   interval: 30m
   timeout: 15m
-  chart:
-    spec:
-      chart: authentik
-      version: "2026.11.0"
-      sourceRef:
-        kind: HelmRepository
-        name: authentik
-        namespace: flux-system
+  chartRef:
+    kind: OCIRepository
+    name: authentik
+    namespace: flux-system
   install:
     remediation:
       retries: 3
