@@ -15,39 +15,36 @@ entries:
       branding_favicon: "https://authentik.dartus.fr/pirate-assets/pirate-icon.svg"
       branding_default_flow_background: "https://authentik.dartus.fr/pirate-assets/pirate-scene.svg"
       branding_custom_css: |
-        /* Carte de login glassmorphique lisible quel que soit le thème (clair/sombre) */
+        /* Variables glassmorphiques adaptatives (thème clair et sombre natifs) */
+        .pf-c-login {
+          --ak-c-login__main--BackgroundColor: rgba(255, 255, 255, 0.88);
+          --pf-c-login__main--BackgroundColor: rgba(255, 255, 255, 0.88);
+        }
+
+        :host([theme="dark"]) .pf-c-login,
+        [data-theme="dark"] .pf-c-login {
+          --ak-c-login__main--BackgroundColor: rgba(19, 22, 43, 0.82);
+          --pf-c-login__main--BackgroundColor: rgba(19, 22, 43, 0.82);
+        }
+
         .pf-c-login__main {
-          background-color: rgba(19, 22, 43, 0.80) !important;
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
-          border: 1px solid rgba(255, 255, 255, 0.16);
+          border: 1px solid rgba(255, 255, 255, 0.22);
           border-radius: 16px;
-          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-          color: #f4f6fb !important;
-          --pf-global--Color--100: #f4f6fb;
-          --pf-global--Color--200: #c7cde3;
-          --pf-c-title--Color: #ffffff;
-          --pf-c-form__label-text--Color: #e2e6f3;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
         }
 
-        .pf-c-login__main .pf-c-title,
-        .pf-c-login__main .pf-c-form__label-text,
-        .pf-c-login__main label,
-        .pf-c-login__main p {
-          color: #f4f6fb !important;
+        /* Taille maîtrisée du badge pirate dans l'en-tête */
+        .pf-c-login__main-header.pf-c-brand {
+          padding-block-start: 1.5rem;
+          padding-block-end: 0.75rem;
         }
 
-        .pf-c-login__main .pf-c-form-control {
-          background-color: rgba(10, 13, 28, 0.68) !important;
-          color: #ffffff !important;
-          border-color: rgba(255, 255, 255, 0.22) !important;
-        }
-
-        /* Taille maîtrisée du logo dans la carte de login */
-        .pf-c-login__main-header .pf-c-brand,
-        .pf-c-login__main-header img {
-          max-height: 120px;
-          width: auto;
+        .pf-c-login__main-header.pf-c-brand .branding-logo {
+          max-height: 112px !important;
+          max-width: 112px !important;
+          width: auto !important;
           margin: 0 auto;
         }
 
@@ -65,7 +62,8 @@ entries:
           margin: 0;
         }
 
-        .pf-c-login__main-footer-links-item .pf-c-button {
+        .pf-c-login__main-footer-links-item .pf-c-button,
+        .pf-c-login__main-footer .source-button {
           width: 100%;
           display: inline-flex;
           align-items: center;
@@ -78,15 +76,18 @@ entries:
           background-color: #ffffff;
           border: 1px solid #dadce0;
           border-radius: 8px;
-          transition: background-color 0.15s ease, transform 0.1s ease;
+          transition: background-color 0.15s ease;
         }
 
-        .pf-c-login__main-footer-links-item .pf-c-button:hover {
+        .pf-c-login__main-footer-links-item .pf-c-button:hover,
+        .pf-c-login__main-footer .source-button:hover {
           background-color: #f1f3f4;
         }
 
         .pf-c-login__main-footer-links-item .pf-c-button img,
-        .pf-c-login__main-footer-links-item .pf-c-button svg {
+        .pf-c-login__main-footer-links-item .pf-c-button svg,
+        .pf-c-login__main-footer .source-button img,
+        .pf-c-login__main-footer .source-button svg {
           width: 24px;
           height: 24px;
         }
