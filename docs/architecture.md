@@ -137,7 +137,7 @@ Les composants système, réseau, stockage et GPU peuvent nécessiter des privil
 
 ## Talos et infrastructure
 
-Le cluster `klusterfox` déclare Talos `v1.13.8` et Kubernetes `v1.36.3`. Le control plane `nucoumouk` utilise `192.168.1.21` et la VIP `192.168.1.5`; le worker `nucsamere` utilise `192.168.1.20`. Les entrées effectives sont dans `talos/talconfig.yaml`, avec des patches globaux, control plane et par nœud.
+Le cluster `klusterfox` déclare Talos `v1.13.8` et Kubernetes `v1.36.3`. Le control plane `nucoumouk` utilise `192.168.1.21` et la VIP `192.168.1.3` (préparée dans `talos/talconfig.yaml` en remplacement de `192.168.1.5` pour la prochaine fenêtre d'upgrade Talos/Kubernetes); le worker `nucsamere` utilise `192.168.1.20`. Les entrées effectives sont dans `talos/talconfig.yaml`, avec des patches globaux, control plane et par nœud.
 
 `talhelper genconfig` produit des configurations dérivées. Les commandes d'application et de reconstruction sont documentées dans `ansible/README.md`. La génération de nouveaux secrets Talos est explicitement réservée à une reconstruction complète déclarée.
 

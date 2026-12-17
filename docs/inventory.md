@@ -174,6 +174,6 @@ Au moment du scan du 1 octobre 2026, le dépôt contient 51 fichiers `ks.yaml` e
 | --- | --- | --- | --- |
 | `nucoumouk` | control plane | `192.168.1.21` | `talos/talconfig.yaml` |
 | `nucsamere` | worker | `192.168.1.20` | `talos/talconfig.yaml` |
-| VIP cluster | endpoint Kubernetes | `192.168.1.5` | `talos/talconfig.yaml` |
+| VIP cluster | endpoint Kubernetes | `192.168.1.3` (cible préparée pour upgrade, anciennement `192.168.1.5`) | `talos/talconfig.yaml` |
 
 Les nœuds commentés dans `talconfig.yaml` ne doivent pas être présentés comme actifs sans validation de l'état du cluster.

@@ -117,7 +117,11 @@ Après remise en état complète, **les seules ressources non prêtes sur l'ense
 
 ## 6. Vague 2 — Actions implémentées (points 2, 3, 4, 6, 7)
 
-Les points **2, 3, 4, 6 et 7** de la Vague 2 ont été déployés (les points **1** Authentik et **5** conflit IP `192.168.1.5` restent volontairement en attente de validation opérateur) :
+Les points **2, 3, 4, 6 et 7** de la Vague 2 ont été déployés, puis le point **5** (MetalLB + préparation VIP Talos) a été traité ensuite (seul le point **1** Authentik reste en attente côté UI opérateur) :
+
+- **Point 5 — Pools MetalLB dédiés & préparation VIP Talos `192.168.1.3` :**
+  - Découpage du pool `192.168.1.4-192.168.1.7` en 4 `IPAddressPool` `/32` (`autoAssign: false`) dans `kubernetes/apps/network/metallb/resources/` : `traefik-pool` (`192.168.1.4`, namespace `network`), `cnpg-pool` (`192.168.1.5`, namespace `database`), `endlessh-pool` (`192.168.1.6`, namespace `default`) et `metallb-pool` (`192.168.1.7`, réserve).
+  - Préparation de la bascule VIP Talos vers `192.168.1.3` dans `talos/talconfig.yaml` (`enp1s0` + `dhcp: true` sur `nucoumouk`) et `talos/patches/global.yaml`, ainsi que l'alignement `eth0` → `enp2s0` dans `talos/patches/nucsamere.yaml` (application à exécuter par l'opérateur avec les upgrades Talos/Kubernetes).
 
 - **Point 2 — Nettoyage Vault live :**
   - Vérification de l'accès OIDC admin (`identity/group/name/admin` → policy `admin`, alias `authentik Admins`).

@@ -6,8 +6,8 @@ machine:
   # Vérifier le nom d'interface : talosctl -n 192.168.1.20 get links
   sysctls:
     net.ipv6.conf.all.forwarding: "1"
-    net.ipv6.conf.eth0.accept_ra: "2"
-    net.ipv6.conf.eth0.accept_ra_rt_info_max_plen: "64"
+    net.ipv6.conf.enp2s0.accept_ra: "2"
+    net.ipv6.conf.enp2s0.accept_ra_rt_info_max_plen: "64"
 
 # customization:
 #     systemExtensions:
