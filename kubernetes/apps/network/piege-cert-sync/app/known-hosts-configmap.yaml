@@ -1,0 +1,9 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: piege-cert-sync-known-hosts
+  namespace: network
+data:
+  known_hosts: |
+    [192.168.1.24]:22022 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII0rDrslI4lDPYJcMNEtzK2n8iqAAjHRh0kNajxyDp6U

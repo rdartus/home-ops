@@ -1,0 +1,61 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: piege-cert-sync
+  namespace: network
+spec:
+  schedule: "15 4 * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 900
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 180
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: sync
+              image: docker.io/library/alpine:3.25
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  apk add --no-cache openssh-client >/dev/null
+                  install -m 0600 /etc/ssh/key/id_ed25519 /tmp/id_ed25519
+                  trap 'rm -f /tmp/id_ed25519' EXIT
+                  { cat /certs/tls.crt; printf '\n'; cat /certs/tls.key; } | ssh \
+                    -p 22022 \
+                    -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile=/etc/ssh/known_hosts/known_hosts \
+                    -o IdentitiesOnly=yes \
+                    -o ConnectTimeout=15 \
+                    -i /tmp/id_ed25519 \
+                    jeank@192.168.1.24
+              volumeMounts:
+                - name: piege-tls
+                  mountPath: /certs
+                  readOnly: true
+                - name: ssh-key
+                  mountPath: /etc/ssh/key
+                  readOnly: true
+                - name: known-hosts
+                  mountPath: /etc/ssh/known_hosts
+                  readOnly: true
+          volumes:
+            - name: piege-tls
+              secret:
+                secretName: piege-tls
+            - name: ssh-key
+              secret:
+                secretName: piege-cert-sync-ssh
+                defaultMode: 0400
+            - name: known-hosts
+              configMap:
+                name: piege-cert-sync-known-hosts

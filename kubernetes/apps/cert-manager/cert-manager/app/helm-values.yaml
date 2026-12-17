@@ -490,7 +490,10 @@ podLabels: {}
 #     - "8.8.8.8"
 
 # Optional hostAliases for cert-manager-controller pods. May be useful when performing ACME DNS-01 self checks.
-hostAliases: []
+hostAliases:
+  - ip: "192.168.1.4"
+    hostnames:
+      - piege.dartus.fr
 # - ip: 127.0.0.1
 #   hostnames:
 #   - foo.local

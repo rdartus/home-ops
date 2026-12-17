@@ -98,6 +98,7 @@ graph TD;
   default__books["books"]
   cert_manager__cert_manager["cert-manager"]
   cert_manager__cert_manager_issuers["cert-manager-issuers"]
+  cert_manager__cert_manager_webhook["cert-manager-webhook"]
   default__christmas["christmas"]
   flux_system__cluster_apps["cluster-apps"]
   flux_system__cluster_meta["cluster-meta"]
@@ -143,6 +144,7 @@ graph TD;
   database__pg_restore["pg-restore"]
   database__pg_restore_test["pg-restore-test"]
   database__pgadmin["pgadmin"]
+  network__piege_cert_sync["piege-cert-sync"]
   default__prowlarr["prowlarr"]
   default__rabbitmq["rabbitmq"]
   default__rabbitmq_resources["rabbitmq-resources"]
@@ -172,8 +174,9 @@ graph TD;
   flux_controller --> network__traefik
   flux_controller --> vault__vault
 
-  cert_manager__cert_manager --> cert_manager__cert_manager_issuers
+  cert_manager__cert_manager --> cert_manager__cert_manager_webhook
   cert_manager__cert_manager_issuers --> database__cnpg
+  cert_manager__cert_manager_webhook --> cert_manager__cert_manager_issuers
   database__cnpg --> database__cnpg_resources
   database__cnpg --> database__pg_dump
   database__cnpg --> database__pg_dump_sync
@@ -244,6 +247,7 @@ graph TD;
   network__traefik --> network__upsnap
   network__traefik --> network__uptime_kuma
   network__traefik_resources --> longhorn_system__longhorn
+  network__traefik_resources --> network__piege_cert_sync
   observability__grafana --> cert_manager__cert_manager
   observability__kromgo --> cert_manager__cert_manager
   observability__kube_prometheus_stack --> observability__grafana
@@ -274,7 +278,7 @@ graph TD;
   classDef cls_vault fill:#0d0d0d,stroke:#ffe600,color:#ffe600,stroke-width:2px;
 
   class flux_controller cls_flux_ctrl;
-  class cert_manager__cert_manager,cert_manager__cert_manager_issuers cls_cert_manager;
+  class cert_manager__cert_manager,cert_manager__cert_manager_issuers,cert_manager__cert_manager_webhook cls_cert_manager;
   class database__cnpg,database__cnpg_resources,database__pg_dump,database__pg_dump_sync,database__pg_restore,database__pg_restore_test,database__pgadmin cls_database;
   class default__authentik,default__autobrr,default__books,default__christmas,default__coder,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
@@ -282,7 +286,7 @@ graph TD;
   class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;
   class kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
-  class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__metallb,network__metallb_resources,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
+  class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__metallb,network__metallb_resources,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
   class observability__grafana,observability__kromgo,observability__kube_prometheus_stack cls_observability;
   class vault__vault,vault__vault_external_secrets_operator,vault__vault_secrets_operator cls_vault;
 ```

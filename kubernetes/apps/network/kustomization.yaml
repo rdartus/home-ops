@@ -14,5 +14,6 @@ resources:
   - ./headplane/ks.yaml
   - ./tailscale/ks.yaml
   - ./upsnap/ks.yaml
+  - ./piege-cert-sync/ks.yaml
 components:
   - ../../components/flux/sops
