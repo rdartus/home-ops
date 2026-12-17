@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+version: 1
+metadata:
+  name: Pirate Solar Branding
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_core.brand
+    state: present
+    identifiers:
+      domain: authentik-default
+    attrs:
+      default: true
+      branding_logo: "https://authentik.dartus.fr/pirate-assets/pirate-icon.svg"
+      branding_favicon: "https://authentik.dartus.fr/pirate-assets/pirate-icon.svg"
+      branding_default_flow_background: "https://authentik.dartus.fr/pirate-assets/pirate-scene.svg"
+      branding_custom_css: |
+        /* Carte de login glassmorphique laissant respirer la scène pirate */
+        .pf-c-login__main {
+          background-color: rgba(19, 22, 43, 0.78) !important;
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          border-radius: 16px;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Mise en avant des boutons de sources externes (SSO Google) */
+        .pf-c-login__main-footer-links {
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
+          width: 100%;
+          padding-top: 0.75rem;
+        }
+
+        .pf-c-login__main-footer-links-item {
+          width: 100%;
+          margin: 0;
+        }
+
+        .pf-c-login__main-footer-links-item .pf-c-button {
+          width: 100%;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.65rem;
+          padding: 0.75rem 1.25rem;
+          font-size: 1rem;
+          font-weight: 600;
+          color: #1f1f1f;
+          background-color: #ffffff;
+          border: 1px solid #dadce0;
+          border-radius: 8px;
+          transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .pf-c-login__main-footer-links-item .pf-c-button:hover {
+          background-color: #f1f3f4;
+        }
+
+        .pf-c-login__main-footer-links-item .pf-c-button img,
+        .pf-c-login__main-footer-links-item .pf-c-button svg {
+          width: 24px;
+          height: 24px;
+        }

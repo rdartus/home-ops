@@ -11,10 +11,20 @@ resources:
   - ./authentik-secret-default.yaml
   - ./authentik-secret-key.yaml
   - ./authentik-secret-smtp.yaml
+  - ./pvc-authentik-data.yaml
+  - ./pirate-assets-server.yaml
   - ./helmrelease.yaml
 configMapGenerator:
   - name: authentik-helm-values
     files:
       - values.yaml=./helm-values.yaml
+  - name: authentik-pirate-renderer
+    files:
+      - render_pirate_svg.py=./scripts/render_pirate_svg.py
+  - name: authentik-pirate-blueprint
+    files:
+      - pirate-branding.yaml=./blueprints/pirate-branding.yaml
+    options:
+      disableNameSuffixHash: true
 configurations:
   - kustomizeconfig.yaml

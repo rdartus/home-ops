@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Authentik Pirate Scene — Simulateur Solaire Paris</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --panel-bg: rgba(15, 20, 40, 0.86);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --accent: #72e9df;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b0e1d;
+      color: #f4f6fb;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #scene-container svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Simulated Authentik login overlay */
+    .auth-overlay {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      transition: justify-content 0.25s ease;
+    }
+    .auth-overlay.sidebar-left {
+      justify-content: flex-start;
+      padding: 0;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 410px;
+      background: rgba(20, 22, 42, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 2rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .auth-overlay.sidebar-left .auth-card {
+      max-width: 440px;
+      height: 100%;
+      border-radius: 0;
+      border-top: none;
+      border-bottom: none;
+      border-left: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 2.5rem;
+    }
+    .auth-header {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      margin-bottom: 1.4rem;
+    }
+    #icon-container {
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+    }
+    #icon-container svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .auth-title {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .auth-sub {
+      margin: 0.15rem 0 0;
+      font-size: 0.85rem;
+      color: #c5cbe3;
+    }
+    .field {
+      margin-bottom: 1rem;
+    }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      color: #d6dcf2;
+      margin-bottom: 0.35rem;
+    }
+    .field input {
+      width: 100%;
+      padding: 0.7rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(10, 12, 24, 0.55);
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 0.75rem;
+      border: none;
+      border-radius: 8px;
+      background: #e58d45;
+      color: #1d1033;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    .divider {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #b7bfd8;
+      margin: 1rem 0;
+    }
+    .btn-google {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      padding: 0.78rem 1rem;
+      border-radius: 8px;
+      border: 1px solid #dadce0;
+      background: #ffffff;
+      color: #1f1f1f;
+      font-weight: 600;
+      font-size: 0.98rem;
+      cursor: pointer;
+    }
+
+    /* Controls Dock */
+    .controls {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 20;
+      width: min(410px, calc(100vw - 32px));
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 1rem 1.1rem;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+      font-size: 0.85rem;
+    }
+    .controls h2 {
+      margin: 0 0 0.65rem;
+      font-size: 0.95rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge-ephem {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .ctrl-row {
+      margin-bottom: 0.7rem;
+    }
+    .ctrl-row label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.25rem;
+      color: #d6dcf2;
+    }
+    .ctrl-row input[type="range"],
+    .ctrl-row input[type="date"] {
+      width: 100%;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.4rem;
+    }
+    .presets button {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border-radius: 6px;
+      padding: 0.3rem 0.55rem;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .presets button.active {
+      background: var(--accent);
+      color: #14192e;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div id="scene-container"></div>
+
+    <div id="auth-overlay" class="auth-overlay">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div id="icon-container"></div>
+          <div>
+            <h1 class="auth-title">Authentik — Dartus</h1>
+            <p class="auth-sub">Mire de connexion simulée</p>
+          </div>
+        </div>
+        <div class="field">
+          <label>Nom d'utilisateur ou e-mail</label>
+          <input type="text" placeholder="capitaine@dartus.fr" />
+        </div>
+        <button class="btn-primary" type="button">Continuer</button>
+        <div class="divider">ou</div>
+        <button class="btn-google" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.74 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.6c-.29 1.52-1.14 2.81-2.4 3.67v3.04h3.88c2.27-2.09 3.66-5.17 3.66-8.95z"/>
+            <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.04c-1.09.73-2.48 1.16-4.23 1.16-3.25 0-6.01-2.19-7-5.14H1.01v3.13C3.03 21.17 7.21 24 12 24z"/>
+            <path fill="#FBBC05" d="M5 14.02c-.25-.73-.39-1.52-.39-2.34s.14-1.61.39-2.34V6.21H1.01C.37 7.49 0 8.95 0 11.68s.37 4.19 1.01 5.47L5 14.02z"/>
+            <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.83 1.01 6.87L5 10c.99-2.95 3.75-5.25 7-5.25z"/>
+          </svg>
+          Continuer avec Google
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="controls">
+    <h2>
+      <span>Paris (48.86° N, 2.35° E)</span>
+      <span class="badge-ephem" id="ephem-readout">--</span>
+    </h2>
+    <div class="ctrl-row">
+      <label><span>Date (Paris)</span><span id="date-label"></span></label>
+      <input type="date" id="date-input" value="2026-06-21" />
+    </div>
+    <div class="ctrl-row">
+      <label><span>Heure locale Paris</span><span id="time-label"></span></label>
+      <input type="range" id="time-slider" min="0" max="1435" step="5" value="830" />
+    </div>
+    <div class="ctrl-row">
+      <label><span>Layout simulé</span></label>
+      <div class="presets">
+        <button type="button" id="layout-stacked" class="active">Stacked (centré)</button>
+        <button type="button" id="layout-sidebar">Sidebar left</button>
+        <button type="button" id="hide-card">Sans carte</button>
+      </div>
+    </div>
+    <div class="presets">
+      <button type="button" data-date="2026-06-21" data-min="375">Aube été (06h15)</button>
+      <button type="button" data-date="2026-06-21" data-min="831">Midi été (13h51)</button>
+      <button type="button" data-date="2026-12-17" data-min="1000">Coucher hiver (16h40)</button>
+      <button type="button" data-date="2026-12-17" data-min="1425">Nuit (23h45)</button>
+      <button type="button" id="btn-now">Maintenant</button>
+    </div>
+  </aside>
+
+  <script>
+    const PARIS_LAT = 48.8566;
+    const PARIS_LON = 2.3522;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const rad = (d) => (d * Math.PI) / 180;
+    const deg = (r) => (r * 180) / Math.PI;
+
+    function hexToRgb(h) {
+      const s = h.replace('#', '');
+      return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+    }
+    function lerpColor(c1, c2, t) {
+      const [r1, g1, b1] = hexToRgb(c1);
+      const [r2, g2, b2] = hexToRgb(c2);
+      const hex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+      return '#' + hex(lerp(r1, r2, t)) + hex(lerp(g1, g2, t)) + hex(lerp(b1, b2, t));
+    }
+
+    function parisLocalToUtc(dateStr, localMinutes) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const hh = Math.floor(localMinutes / 60);
+      const mm = localMinutes % 60;
+      // Approximate Europe/Paris offset using Intl.DateTimeFormat
+      const probe = new Date(Date.UTC(y, m - 1, d, hh, mm));
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/Paris',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(probe).reduce((acc, p) => (acc[p.type] = p.value, acc), {});
+      const asParis = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24, +parts.minute);
+      const offsetMs = asParis - probe.getTime();
+      return new Date(Date.UTC(y, m - 1, d, hh, mm) - offsetMs);
+    }
+
+    function julianDay(dtUtc) {
+      return dtUtc.getTime() / 86400000 + 2440587.5;
+    }
+
+    function solarPosition(dtUtc) {
+      const jd = julianDay(dtUtc);
+      const t = (jd - 2451545.0) / 36525.0;
+      const l0 = ((280.46646 + t * (36000.76983 + 0.0003032 * t)) % 360 + 360) % 360;
+      const m = 357.52911 + t * (35999.05029 - 0.0001537 * t);
+      const mRad = rad(m);
+      const e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
+      const c = Math.sin(mRad) * (1.914602 - t * (0.004817 + 0.000014 * t))
+        + Math.sin(2 * mRad) * (0.019993 - 0.000101 * t)
+        + Math.sin(3 * mRad) * 0.000289;
+      const omega = 125.04 - 1934.136 * t;
+      const appLong = l0 + c - 0.00569 - 0.00478 * Math.sin(rad(omega));
+      const eps0 = 23 + (26 + (21.448 - t * (46.8150 + t * (0.00059 - t * 0.001813))) / 60) / 60;
+      const epsRad = rad(eps0 + 0.00256 * Math.cos(rad(omega)));
+      const decRad = Math.asin(clamp(Math.sin(epsRad) * Math.sin(rad(appLong)), -1, 1));
+      const y = Math.tan(epsRad / 2) ** 2;
+      const l0Rad = rad(l0);
+      const eot = 4 * deg(
+        y * Math.sin(2 * l0Rad) - 2 * e * Math.sin(mRad)
+        + 4 * e * y * Math.sin(mRad) * Math.cos(2 * l0Rad)
+        - 0.5 * y * y * Math.sin(4 * l0Rad) - 1.25 * e * e * Math.sin(2 * mRad)
+      );
+      const utcMinutes = dtUtc.getUTCHours() * 60 + dtUtc.getUTCMinutes() + dtUtc.getUTCSeconds() / 60;
+      const tst = ((utcMinutes + eot + 4 * PARIS_LON) % 1440 + 1440) % 1440;
+      const hourAngle = tst / 4 - 180;
+      const haRad = rad(hourAngle);
+      const latRad = rad(PARIS_LAT);
+      const cosZenith = clamp(
+        Math.sin(latRad) * Math.sin(decRad) + Math.cos(latRad) * Math.cos(decRad) * Math.cos(haRad),
+        -1, 1
+      );
+      const zenithRad = Math.acos(cosZenith);
+      let altDeg = 90 - deg(zenithRad);
+      if (altDeg > -0.5) {
+        altDeg += 1.02 / Math.tan(rad(Math.max(altDeg, 0) + 10.3 / (Math.max(altDeg, 0) + 5.11))) / 60;
+      }
+      const denom = Math.cos(latRad) * Math.sin(zenithRad);
+      let azDeg = 180;
+      if (Math.abs(denom) >= 1e-9) {
+        const cosAz = clamp((Math.sin(latRad) * cosZenith - Math.sin(decRad)) / denom, -1, 1);
+        const azBase = deg(Math.acos(cosAz));
+        azDeg = hourAngle > 0 ? (azBase + 180) % 360 : (540 - azBase) % 360;
+      }
+      return { alt: altDeg, az: azDeg };
+    }
+
+    const PALETTE_STOPS = [
+      [-12, {
+        sky_top: '#090c22', sky_mid: '#151b42', sky_horizon: '#242c62',
+        sun_color: '#ffd29b', sun_glow: '#3a4f8f', horizon_glow_opacity: 0.14, icon_star_color: '#fff7e6', star_opacity: 0.95,
+        cloud_fill: '#1e2757', cloud_opacity: 0.45,
+        water_base: '#0b2e42', water_light: '#1f8599', water_dark: '#0f475c', foam: '#b2dbe6',
+        hull: '#8d5530', hull_dark: '#6d3f22', sail_light: '#938ca6', sail_shade: '#6d6685', outline: '#160b29',
+        ambient_tint: '#10173d', ambient_opacity: 0.28, lantern_opacity: 0.95,
+        reflection_color: '#b8d4ff', reflection_opacity: 0.28
+      }],
+      [-6, {
+        sky_top: '#1c1f4f', sky_mid: '#5c366e', sky_horizon: '#cf6f78',
+        sun_color: '#ff9e78', sun_glow: '#ff6f69', horizon_glow_opacity: 0.36, icon_star_color: '#ffe9d6', star_opacity: 0.55,
+        cloud_fill: '#884e77', cloud_opacity: 0.65,
+        water_base: '#14495e', water_light: '#36a6ab', water_dark: '#156378', foam: '#dce9ef',
+        hull: '#b86b3a', hull_dark: '#945229', sail_light: '#e3c5be', sail_shade: '#c49495', outline: '#23123d',
+        ambient_tint: '#3f225c', ambient_opacity: 0.14, lantern_opacity: 0.65,
+        reflection_color: '#ff9e85', reflection_opacity: 0.36
+      }],
+      [2, {
+        sky_top: '#7669a3', sky_mid: '#f0a095', sky_horizon: '#ffc9bb',
+        sun_color: '#ffe8ad', sun_glow: '#ff9c75', horizon_glow_opacity: 0.45, icon_star_color: '#2b174a', star_opacity: 0.22,
+        cloud_fill: '#ffe0d4', cloud_opacity: 0.72,
+        water_base: '#187a8c', water_light: '#72e9df', water_dark: '#1a97a8', foam: '#f8fafa',
+        hull: '#e58d45', hull_dark: '#c57030', sail_light: '#fdedbc', sail_shade: '#f2bd80', outline: '#2b174a',
+        ambient_tint: '#ff9a76', ambient_opacity: 0.05, lantern_opacity: 0.18,
+        reflection_color: '#ffd099', reflection_opacity: 0.55
+      }],
+      [15, {
+        sky_top: '#3e82cc', sky_mid: '#85c2ec', sky_horizon: '#ffebd4',
+        sun_color: '#fff3b8', sun_glow: '#ffd480', horizon_glow_opacity: 0.32, icon_star_color: '#2b174a', star_opacity: 0.0,
+        cloud_fill: '#ffffff', cloud_opacity: 0.80,
+        water_base: '#1a8fa3', water_light: '#72e9df', water_dark: '#1a97a8', foam: '#f8fafa',
+        hull: '#e58d45', hull_dark: '#c87434', sail_light: '#fdf1c6', sail_shade: '#f2c185', outline: '#2b174a',
+        ambient_tint: '#ffffff', ambient_opacity: 0.0, lantern_opacity: 0.0,
+        reflection_color: '#fff0b3', reflection_opacity: 0.42
+      }],
+      [40, {
+        sky_top: '#2371cb', sky_mid: '#68b4f0', sky_horizon: '#d6efff',
+        sun_color: '#fff9d2', sun_glow: '#ffe599', horizon_glow_opacity: 0.25, icon_star_color: '#2b174a', star_opacity: 0.0,
+        cloud_fill: '#ffffff', cloud_opacity: 0.88,
+        water_base: '#1592a8', water_light: '#79f0e5', water_dark: '#199cb0', foam: '#ffffff',
+        hull: '#ec954b', hull_dark: '#ce7836', sail_light: '#fff7d9', sail_shade: '#f5c88c', outline: '#2b174a',
+        ambient_tint: '#ffffff', ambient_opacity: 0.0, lantern_opacity: 0.0,
+        reflection_color: '#fff8d6', reflection_opacity: 0.35
+      }]
+    ];
+
+    function computePalette(altDeg) {
+      if (altDeg <= PALETTE_STOPS[0][0]) return { ...PALETTE_STOPS[0][1] };
+      if (altDeg >= PALETTE_STOPS[PALETTE_STOPS.length - 1][0]) return { ...PALETTE_STOPS[PALETTE_STOPS.length - 1][1] };
+      for (let i = 0; i < PALETTE_STOPS.length - 1; i++) {
+        const [a0, p0] = PALETTE_STOPS[i];
+        const [a1, p1] = PALETTE_STOPS[i + 1];
+        if (altDeg >= a0 && altDeg <= a1) {
+          const t = (altDeg - a0) / (a1 - a0);
+          const out = {};
+          for (const k of Object.keys(p0)) {
+            out[k] = typeof p0[k] === 'string' ? lerpColor(p0[k], p1[k], t) : lerp(p0[k], p1[k], t);
+          }
+          return out;
+        }
+      }
+      return { ...PALETTE_STOPS[0][1] };
+    }
+
+    function mapAzToX(az, left, right) {
+      const offset = ((az - 180 + 180) % 360 + 360) % 360 - 180;
+      const norm = clamp(offset / 120, -1, 1);
+      return (left + right) * 0.5 + norm * (right - left) * 0.5;
+    }
+    function mapAltToY(alt, yHor, yZen, maxAlt = 65) {
+      return yHor - (alt / maxAlt) * (yHor - yZen);
+    }
+
+    function buildShip(pal, includeWake = false) {
+      const { outline, hull, hull_dark, sail_light, sail_shade, lantern_opacity, foam } = pal;
+      const wake = includeWake ? `<g>
+        <path d="M -90 44 Q -108 35 -118 45 Q -106 48 -88 53 Z" fill="${foam}" opacity="0.92"/>
+        <path d="M -95 40 Q -110 35 -118 44" fill="none" stroke="${outline}" stroke-width="3.2" stroke-linecap="round" opacity="0.75"/>
+        <circle class="spray-pop-a" cx="-122" cy="34" r="2.8" fill="${foam}"/>
+        <circle class="spray-pop-b" cx="-113" cy="27" r="2.1" fill="${foam}"/>
+        <circle class="spray-pop-a" cx="-130" cy="40" r="1.9" fill="${foam}"/>
+        <g class="wake-flow">
+          <path d="M 68 50 Q 118 47 166 52 Q 204 56 238 51 Q 198 61 152 57 Q 108 53 68 56 Z" fill="${foam}" opacity="0.72"/>
+          <path d="M 102 43 Q 150 39 200 44 Q 154 46 102 48 Z" fill="${foam}" opacity="0.50"/>
+        </g>
+      </g>` : '';
+      let spokes = '';
+      for (let i = 0; i < 8; i++) {
+        const a = rad(i * 45);
+        const cx = -14, cy = -76, r = 19;
+        spokes += `<line x1="${(cx + Math.cos(a)*r*0.28).toFixed(1)}" y1="${(cy + Math.sin(a)*r*0.28).toFixed(1)}" x2="${(cx + Math.cos(a)*r*1.24).toFixed(1)}" y2="${(cy + Math.sin(a)*r*1.24).toFixed(1)}" stroke="${outline}" stroke-width="3.6" stroke-linecap="round"/>`;
+        spokes += `<circle cx="${(cx + Math.cos(a)*r*1.3).toFixed(1)}" cy="${(cy + Math.sin(a)*r*1.3).toFixed(1)}" r="2.3" fill="${outline}"/>`;
+      }
+      return `<g class="ship-bob">
+        <g stroke="${outline}" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M -84 14 L -142 -66 L -134 -71 L -76 8 Z" fill="${hull}" stroke-width="6"/>
+          <line x1="-136" y1="-67" x2="-10" y2="-165" stroke-width="3.5"/>
+          <line x1="-136" y1="-67" x2="-10" y2="-234" stroke-width="2.5" opacity="0.85"/>
+          <line x1="-122" y1="-46" x2="-92" y2="18" stroke-width="3"/>
+          <line x1="-4" y1="-230" x2="52" y2="-174" stroke-width="2.6" opacity="0.85"/>
+          <line x1="54" y1="-174" x2="108" y2="-6" stroke-width="3"/>
+        </g>
+        <g>
+          <rect x="46" y="-178" width="12" height="214" rx="4" fill="${hull_dark}" stroke="${outline}" stroke-width="6"/>
+          <path d="M 18 -106 Q 62 -114 96 -118 Q 84 -78 96 -36 Q 58 -42 18 -34 Q 8 -70 18 -106 Z" fill="${sail_shade}"/>
+          <path d="M 22 -103 Q 56 -110 88 -114 Q 68 -86 24 -76 Q 17 -90 22 -103 Z" fill="${sail_light}"/>
+          <path d="M 18 -106 Q 62 -114 96 -118 Q 84 -78 96 -36 Q 58 -42 18 -34 Q 8 -70 18 -106 Z" fill="none" stroke="${outline}" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M 24 -168 Q 62 -175 94 -180 Q 82 -148 92 -120 Q 58 -124 24 -116 Q 15 -142 24 -168 Z" fill="${sail_shade}"/>
+          <path d="M 27 -164 Q 58 -170 86 -175 Q 68 -150 28 -142 Q 22 -154 27 -164 Z" fill="${sail_light}"/>
+          <path d="M 24 -168 Q 62 -175 94 -180 Q 82 -148 92 -120 Q 58 -124 24 -116 Q 15 -142 24 -168 Z" fill="none" stroke="${outline}" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M 10 -114 L 106 -128" stroke="${outline}" stroke-width="7" stroke-linecap="round"/>
+          <path d="M 10 -114 L 106 -128" stroke="${hull}" stroke-width="3" stroke-linecap="round"/>
+          <line x1="36" y1="-34" x2="36" y2="34" stroke="${outline}" stroke-width="4.5"/>
+          <line x1="52" y1="-36" x2="52" y2="34" stroke="${outline}" stroke-width="4.5"/>
+          <line x1="68" y1="-38" x2="68" y2="34" stroke="${outline}" stroke-width="4.5"/>
+        </g>
+        <g>
+          <line x1="-38" y1="-30" x2="-46" y2="28" stroke="${outline}" stroke-width="3.5" stroke-linecap="round"/>
+          <line x1="14" y1="-32" x2="22" y2="30" stroke="${outline}" stroke-width="3.5" stroke-linecap="round"/>
+          <rect x="-14" y="-250" width="14" height="275" rx="5" fill="${hull}" stroke="${outline}" stroke-width="6"/>
+          <g transform="translate(-4, -242)">
+            <g class="flag-wave">
+              <path d="M 0 0 C 18 -10, 34 6, 56 -3 C 70 -9, 80 -1, 90 -6 C 78 6, 86 14, 94 20 C 74 26, 54 16, 36 22 C 18 28, 8 18, 0 22 Z" fill="${outline}" stroke="${outline}" stroke-width="4" stroke-linejoin="round"/>
+            </g>
+          </g>
+          <path d="M -52 -196 Q -4 -208 38 -216 Q 24 -176 34 -144 Q -10 -142 -50 -132 Q -66 -164 -52 -196 Z" fill="${sail_shade}"/>
+          <path d="M -48 -192 Q -8 -202 30 -210 Q 12 -178 -44 -162 Q -58 -178 -48 -192 Z" fill="${sail_light}"/>
+          <path d="M -52 -196 Q -4 -208 38 -216 Q 24 -176 34 -144 Q -10 -142 -50 -132 Q -66 -164 -52 -196 Z" fill="none" stroke="${outline}" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M -78 -134 L 46 -152" stroke="${outline}" stroke-width="8" stroke-linecap="round"/>
+          <path d="M -78 -134 L 46 -152" stroke="${hull}" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M -70 -126 Q -14 -140 38 -144 Q 26 -86 44 -28 Q -12 -36 -74 -26 Q -94 -78 -70 -126 Z" fill="${sail_shade}"/>
+          <path d="M -66 -122 Q -18 -134 26 -139 Q 8 -86 -6 -36 Q -40 -40 -69 -32 Q -86 -78 -66 -122 Z" fill="${sail_light}"/>
+          <path d="M -70 -126 Q -14 -140 38 -144 Q 26 -86 44 -28 Q -12 -36 -74 -26 Q -94 -78 -70 -126 Z" fill="none" stroke="${outline}" stroke-width="6" stroke-linejoin="round"/>
+          ${spokes}
+          <circle cx="-14" cy="-76" r="19" fill="none" stroke="${outline}" stroke-width="4.5"/>
+          <circle cx="-14" cy="-76" r="6.1" fill="none" stroke="${outline}" stroke-width="3.6"/>
+        </g>
+        <g>
+          <path d="M 62 -4 L 114 -12 L 106 32 L 58 38 Z" fill="${hull_dark}" stroke="${outline}" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M -98 -6 C -80 4, -36 16, 42 22 C 62 24, 78 6, 98 4 L 118 2 C 110 46, 84 82, 48 92 C -4 106, -54 96, -74 74 C -92 52, -100 22, -98 -6 Z" fill="${hull}"/>
+          <path d="M -84 44 C -40 58, 22 64, 88 52 C 78 72, 64 86, 44 91 C -4 102, -52 93, -72 72 C -78 64, -82 54, -84 44 Z" fill="${hull_dark}" opacity="0.55"/>
+          <path d="M -92 22 C -42 36, 18 42, 108 32" fill="none" stroke="${outline}" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M -85 44 C -36 56, 20 62, 98 52" fill="none" stroke="${outline}" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M -73 64 C -30 76, 18 80, 78 72" fill="none" stroke="${outline}" stroke-width="4.5" stroke-linecap="round"/>
+          <path d="M -98 -6 C -80 4, -36 16, 42 22 C 62 24, 78 6, 98 4 L 118 2 C 110 46, 84 82, 48 92 C -4 106, -54 96, -74 74 C -92 52, -100 22, -98 -6 Z" fill="none" stroke="${outline}" stroke-width="6.5" stroke-linejoin="round"/>
+          <circle cx="-54" cy="14" r="6.5" fill="${outline}"/>
+          <circle cx="-22" cy="22" r="6.5" fill="${outline}"/>
+          <circle cx="12" cy="27" r="6.5" fill="${outline}"/>
+          <circle cx="46" cy="30" r="6.5" fill="${outline}"/>
+          <circle cx="90" cy="16" r="5.5" fill="${outline}"/>
+          <g opacity="${lantern_opacity}">
+            <circle cx="-54" cy="14" r="3.2" fill="#ffd97d"/>
+            <circle cx="-22" cy="22" r="3.2" fill="#ffd97d"/>
+            <circle cx="12" cy="27" r="3.2" fill="#ffd97d"/>
+            <circle cx="46" cy="30" r="3.2" fill="#ffd97d"/>
+            <circle cx="116" cy="-12" r="14" fill="#ffbe55" opacity="0.30"/>
+            <circle cx="116" cy="-12" r="5.5" fill="#fff0a8" stroke="${outline}" stroke-width="3"/>
+          </g>
+        </g>
+        ${wake}
+      </g>`;
+    }
+
+    const lerpPt = (p0, p1, t) => [lerp(p0[0], p1[0], t), lerp(p0[1], p1[1], t)];
+    function bezierSplitRight(p0, p1, p2, p3, t) {
+      const q01 = lerpPt(p0, p1, t), q12 = lerpPt(p1, p2, t), q23 = lerpPt(p2, p3, t);
+      const r0 = lerpPt(q01, q12, t), r1 = lerpPt(q12, q23, t), s = lerpPt(r0, r1, t);
+      return [s, r1, q23, p3];
+    }
+    function bezierSplitLeft(p0, p1, p2, p3, t) {
+      const q01 = lerpPt(p0, p1, t), q12 = lerpPt(p1, p2, t), q23 = lerpPt(p2, p3, t);
+      const r0 = lerpPt(q01, q12, t), r1 = lerpPt(q12, q23, t), s = lerpPt(r0, r1, t);
+      return [p0, q01, r0, s];
+    }
+
+    function buildPeriodicWave(opts) {
+      const {
+        baseY, period, amp, phaseX, fill, shadow, foam, outline,
+        strokeWidth, foamThickness, heaveClass, scrollClass,
+        strokeOpacity = 1, foamOpacity = 0.92, streakOpacity = 0.5, shadowOpacity = 0.25, peakRatio = 0.38
+      } = opts;
+      const offset = ((phaseX % period) + period) % period;
+      const startX = offset - 2 * period;
+      const yTrough = baseY + amp * 0.42;
+      const yPeak = baseY - amp * 0.58;
+      const syT = yTrough + foamThickness * 2.4;
+      const syP = yPeak + foamThickness * 3.1;
+
+      const topCmds = [`M ${startX.toFixed(1)} ${yTrough.toFixed(1)}`];
+      const shadowCmds = [`M ${startX.toFixed(1)} ${syT.toFixed(1)}`];
+      const foamPaths = [];
+      const streakPaths = [];
+
+      let x0 = startX;
+      while (x0 < 1920 + period) {
+        const xPeak = x0 + peakRatio * period;
+        const x1 = x0 + period;
+        const f0 = [x0, yTrough], f1 = [x0 + 0.17 * period, yTrough], f2 = [xPeak - 0.13 * period, yPeak], f3 = [xPeak, yPeak];
+        const b0 = [xPeak, yPeak], b1 = [xPeak + 0.20 * period, yPeak], b2 = [x1 - 0.22 * period, yTrough], b3 = [x1, yTrough];
+        topCmds.push(`C ${f1[0].toFixed(1)} ${f1[1].toFixed(1)}, ${f2[0].toFixed(1)} ${f2[1].toFixed(1)}, ${f3[0].toFixed(1)} ${f3[1].toFixed(1)} C ${b1[0].toFixed(1)} ${b1[1].toFixed(1)}, ${b2[0].toFixed(1)} ${b2[1].toFixed(1)}, ${b3[0].toFixed(1)} ${b3[1].toFixed(1)}`);
+        shadowCmds.push(`C ${f1[0].toFixed(1)} ${syT.toFixed(1)}, ${f2[0].toFixed(1)} ${syP.toFixed(1)}, ${f3[0].toFixed(1)} ${syP.toFixed(1)} C ${b1[0].toFixed(1)} ${syP.toFixed(1)}, ${b2[0].toFixed(1)} ${syT.toFixed(1)}, ${b3[0].toFixed(1)} ${syT.toFixed(1)}`);
+
+        if (foamThickness > 0.5) {
+          const fa = bezierSplitRight(f0, f1, f2, f3, 0.36);
+          const fb = bezierSplitLeft(b0, b1, b2, b3, 0.58);
+          const pStart = fa[0], pEnd = fb[3];
+          const midX = xPeak + 0.04 * period, midY = yPeak + foamThickness;
+          const fd = `M ${pStart[0].toFixed(1)} ${(pStart[1]+1).toFixed(1)} C ${fa[1][0].toFixed(1)} ${(fa[1][1]+1).toFixed(1)}, ${fa[2][0].toFixed(1)} ${(fa[2][1]+1).toFixed(1)}, ${fa[3][0].toFixed(1)} ${(fa[3][1]+1).toFixed(1)} C ${fb[1][0].toFixed(1)} ${(fb[1][1]+1).toFixed(1)}, ${fb[2][0].toFixed(1)} ${(fb[2][1]+1).toFixed(1)}, ${pEnd[0].toFixed(1)} ${(pEnd[1]+1).toFixed(1)} Q ${lerp(pEnd[0],midX,0.55).toFixed(1)} ${(lerp(pEnd[1],midY,0.72)+foamThickness*0.25).toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)} Q ${lerp(midX,pStart[0],0.55).toFixed(1)} ${(lerp(midY,pStart[1],0.72)+foamThickness*0.15).toFixed(1)} ${pStart[0].toFixed(1)} ${(pStart[1]+1).toFixed(1)} Z`;
+          foamPaths.push(`<path d="${fd}" fill="${foam}" opacity="${foamOpacity.toFixed(2)}"/>`);
+        }
+        if (streakOpacity > 0.02) {
+          const sx1 = xPeak + 0.14 * period, sy1 = yPeak + amp * 0.48 + foamThickness * 0.9;
+          const sx2 = xPeak + 0.36 * period, sy2 = yTrough + foamThickness * 0.65;
+          streakPaths.push(`<path d="M ${sx1.toFixed(1)} ${sy1.toFixed(1)} Q ${((sx1+sx2)*0.5).toFixed(1)} ${(sy1+5).toFixed(1)} ${sx2.toFixed(1)} ${sy2.toFixed(1)}" fill="none" stroke="${foam}" stroke-width="3.2" stroke-linecap="round" opacity="${streakOpacity.toFixed(2)}"/>`);
+          const sx3 = x0 + 0.14 * period, sy3 = yTrough + foamThickness * 1.1;
+          const sx4 = x0 + 0.26 * period, sy4 = yTrough + foamThickness * 0.5;
+          streakPaths.push(`<path d="M ${sx3.toFixed(1)} ${sy3.toFixed(1)} Q ${((sx3+sx4)*0.5).toFixed(1)} ${(sy3-3).toFixed(1)} ${sx4.toFixed(1)} ${sy4.toFixed(1)}" fill="none" stroke="${foam}" stroke-width="2.6" stroke-linecap="round" opacity="${(streakOpacity*0.75).toFixed(2)}"/>`);
+        }
+        x0 = x1;
+      }
+      const topStr = topCmds.join(' ');
+      const bodyD = `${topStr} L ${x0.toFixed(1)} 1120 L ${startX.toFixed(1)} 1120 Z`;
+      const shadowD = `${shadowCmds.join(' ')} L ${x0.toFixed(1)} 1120 L ${startX.toFixed(1)} 1120 Z`;
+      return `<g class="${heaveClass}"><g class="${scrollClass}"><path d="${bodyD}" fill="${fill}"/><path d="${shadowD}" fill="${shadow}" opacity="${shadowOpacity.toFixed(2)}"/>${foamPaths.join('')}${streakPaths.join('')}<path d="${topStr}" fill="none" stroke="${outline}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${strokeOpacity.toFixed(2)}"/></g></g>`;
+    }
+
+    function buildStars(list, color, opacity) {
+      if (opacity <= 0.01) return '';
+      return `<g opacity="${opacity.toFixed(3)}">` + list.map(([x, y, s, k]) => {
+        if (k === 'star') {
+          const r = s * 0.28;
+          return `<path d="M ${x} ${y-s} Q ${x+r} ${y-r} ${x+s} ${y} Q ${x+r} ${y+r} ${x} ${y+s} Q ${x-r} ${y+r} ${x-s} ${y} Q ${x-r} ${y-r} ${x} ${y-s} Z" fill="${color}"/>`;
+        }
+        return `<circle cx="${x}" cy="${y}" r="${s}" fill="${color}"/>`;
+      }).join('') + '</g>';
+    }
+
+    function renderAll() {
+      const dateStr = document.getElementById('date-input').value;
+      const mins = Number(document.getElementById('time-slider').value);
+      const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+      const mm = String(mins % 60).padStart(2, '0');
+      document.getElementById('date-label').textContent = dateStr;
+      document.getElementById('time-label').textContent = `${hh}:${mm}`;
+
+      const dtUtc = parisLocalToUtc(dateStr, mins);
+      const { alt, az } = solarPosition(dtUtc);
+      const pal = computePalette(alt);
+      const isSidebar = document.getElementById('auth-overlay').classList.contains('sidebar-left');
+      const shipX = isSidebar ? 1200 : 960;
+
+      document.getElementById('ephem-readout').textContent =
+        `Soleil: alt ${alt.toFixed(1)}° | az ${az.toFixed(0)}°`;
+
+      const sunX = mapAzToX(az, 180, 1740);
+      const sunY = mapAltToY(alt, 650, 130, 65);
+      const sunVis = clamp((alt + 5) / 6, 0, 1);
+      const nightVis = clamp((-0.5 - alt) / 8, 0, 1);
+      const reflX = alt > -4 ? sunX : 1480;
+      const shipSceneMarkup = buildShip(pal, true);
+      const shipIconMarkup = buildShip(pal, false);
+      const waterMid = lerpColor(pal.water_base, pal.water_light, 0.45);
+      const wavesFar = buildPeriodicWave({
+        baseY: 692, period: 480, amp: 11, phaseX: 40, fill: pal.water_base, shadow: pal.water_dark,
+        foam: pal.foam, outline: pal.outline, strokeWidth: 3.5, foamThickness: 3.5,
+        heaveClass: 'heave-far', scrollClass: 'scroll-480', strokeOpacity: 0.45, foamOpacity: 0.35, streakOpacity: 0.18, shadowOpacity: 0.22, peakRatio: 0.42
+      });
+      const wavesMidBack = buildPeriodicWave({
+        baseY: 772, period: 640, amp: 16, phaseX: 290, fill: waterMid, shadow: pal.water_dark,
+        foam: pal.foam, outline: pal.outline, strokeWidth: 5.5, foamThickness: 7.0,
+        heaveClass: 'heave-mid-back', scrollClass: 'scroll-640-slow', strokeOpacity: 0.85, foamOpacity: 0.82, streakOpacity: 0.42, shadowOpacity: 0.28, peakRatio: 0.38
+      });
+      const wavesMidFront = buildPeriodicWave({
+        baseY: 816, period: 640, amp: 20, phaseX: 60, fill: pal.water_light, shadow: pal.water_dark,
+        foam: pal.foam, outline: pal.outline, strokeWidth: 6.5, foamThickness: 9.5,
+        heaveClass: 'heave-mid-front', scrollClass: 'scroll-640-fast', strokeOpacity: 1.0, foamOpacity: 0.95, streakOpacity: 0.58, shadowOpacity: 0.38, peakRatio: 0.36
+      });
+      const wavesFront = buildPeriodicWave({
+        baseY: 942, period: 960, amp: 34, phaseX: 420, fill: pal.water_dark, shadow: pal.outline,
+        foam: pal.foam, outline: pal.outline, strokeWidth: 7.0, foamThickness: 12.0,
+        heaveClass: 'heave-front', scrollClass: 'scroll-960', strokeOpacity: 1.0, foamOpacity: 0.92, streakOpacity: 0.48, shadowOpacity: 0.28, peakRatio: 0.35
+      });
+
+      const sceneStars = [
+        [185,135,12,'star'],[340,240,8,'star'],[510,115,10,'star'],[690,210,13,'star'],
+        [860,105,8,'star'],[1090,145,12,'star'],[1270,95,10,'star'],[1465,220,13,'star'],
+        [1640,130,11,'star'],[1785,260,9,'star'],[120,310,4,'dot'],[260,180,3.5,'dot'],
+        [425,290,4,'dot'],[595,170,3.5,'dot'],[760,130,3.5,'dot'],[945,185,4,'dot'],
+        [1165,220,3.5,'dot'],[1345,175,4,'dot'],[1555,140,3.5,'dot'],[1715,195,4,'dot']
+      ];
+
+      document.getElementById('scene-container').innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="p-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${pal.sky_top}"/>
+            <stop offset="58%" stop-color="${pal.sky_mid}"/>
+            <stop offset="100%" stop-color="${pal.sky_horizon}"/>
+          </linearGradient>
+          <linearGradient id="p-ocean" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${pal.water_base}"/>
+            <stop offset="45%" stop-color="${pal.water_dark}"/>
+            <stop offset="100%" stop-color="${pal.outline}"/>
+          </linearGradient>
+          <radialGradient id="p-glow" cx="${(sunX / 1920).toFixed(3)}" cy="1" r="0.55">
+            <stop offset="0%" stop-color="${pal.sun_glow}" stop-opacity="${pal.horizon_glow_opacity}"/>
+            <stop offset="100%" stop-color="${pal.sun_glow}" stop-opacity="0"/>
+          </radialGradient>
+          <clipPath id="p-sky-clip"><rect x="0" y="0" width="1920" height="650"/></clipPath>
+          <style>
+            .ship-bob { transform-box: fill-box; transform-origin: 50% 75%; animation: shipBob 6.5s ease-in-out infinite; }
+            .flag-wave { transform-box: fill-box; transform-origin: 0% 50%; animation: flagWave 2.8s ease-in-out infinite; }
+            .heave-far { animation: heaveFar 7s ease-in-out infinite; }
+            .heave-mid-back { animation: heaveMid 5.8s ease-in-out -1.5s infinite; }
+            .heave-mid-front { animation: heaveMid 4.9s ease-in-out -0.6s infinite; }
+            .heave-front { animation: heaveFront 4.4s ease-in-out -2.2s infinite; }
+            .scroll-480 { animation: scroll480 22s linear infinite; }
+            .scroll-640-slow { animation: scroll640 14s linear infinite; }
+            .scroll-640-fast { animation: scroll640 9s linear infinite; }
+            .scroll-960 { animation: scroll960 6.8s linear infinite; }
+            .shimmer { animation: shimmer 4.2s ease-in-out infinite; }
+            .spray-pop-a { animation: sprayPop 2.4s ease-out infinite; }
+            .spray-pop-b { animation: sprayPop 2.4s ease-out 1.1s infinite; }
+            .wake-flow { transform-box: fill-box; transform-origin: 0% 50%; animation: wakeFlow 3.2s ease-in-out infinite; }
+            @keyframes shipBob { 0%,100% { transform: translateY(3px) rotate(-1.8deg); } 50% { transform: translateY(-5px) rotate(2.0deg); } }
+            @keyframes flagWave { 0%,100% { transform: scaleX(1) skewY(0deg); } 50% { transform: scaleX(0.91) skewY(-4.5deg); } }
+            @keyframes heaveFar { 0%,100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+            @keyframes heaveMid { 0%,100% { transform: translateY(-3px); } 50% { transform: translateY(3px); } }
+            @keyframes heaveFront { 0%,100% { transform: translateY(-5px); } 50% { transform: translateY(5px); } }
+            @keyframes scroll480 { from { transform: translateX(0px); } to { transform: translateX(480px); } }
+            @keyframes scroll640 { from { transform: translateX(0px); } to { transform: translateX(640px); } }
+            @keyframes scroll960 { from { transform: translateX(0px); } to { transform: translateX(960px); } }
+            @keyframes shimmer { 0%,100% { opacity: 1; } 50% { opacity: 0.65; } }
+            @keyframes sprayPop { 0% { transform: translate(0px,2px) scale(0.7); opacity: 0; } 35% { opacity: 0.9; } 100% { transform: translate(10px,-9px) scale(1.05); opacity: 0; } }
+            @keyframes wakeFlow { 0%,100% { transform: scaleX(0.96) translateY(0px); opacity: 0.85; } 50% { transform: scaleX(1.05) translateY(1.5px); opacity: 1; } }
+          </style>
+        </defs>
+        <g clip-path="url(#p-sky-clip)">
+          <rect width="1920" height="650" fill="url(#p-sky)"/>
+          <rect width="1920" height="650" fill="url(#p-glow)"/>
+          ${buildStars(sceneStars, '#fff7e6', pal.star_opacity)}
+          ${sunVis > 0.01 ? `<g opacity="${sunVis.toFixed(3)}">
+            <circle cx="${sunX}" cy="${sunY}" r="180" fill="${pal.sun_glow}" opacity="0.16"/>
+            <circle cx="${sunX}" cy="${sunY}" r="116" fill="${pal.sun_glow}" opacity="0.28"/>
+            <circle cx="${sunX}" cy="${sunY}" r="78" fill="${pal.sun_color}" opacity="0.45"/>
+            <circle cx="${sunX}" cy="${sunY}" r="58" fill="${pal.sun_color}"/>
+          </g>` : ''}
+          ${nightVis > 0.01 ? `<g opacity="${nightVis.toFixed(3)}">
+            <circle cx="1480" cy="195" r="92" fill="#cfe2ff" opacity="0.12"/>
+            <circle cx="1480" cy="195" r="58" fill="#dcebff" opacity="0.20"/>
+            <mask id="p-moon"><circle cx="1480" cy="195" r="40" fill="#fff"/><circle cx="1502" cy="189" r="35" fill="#000"/></mask>
+            <circle cx="1480" cy="195" r="40" fill="#f5f8ff" mask="url(#p-moon)"/>
+          </g>` : ''}
+          <g fill="${pal.cloud_fill}" opacity="${pal.cloud_opacity}">
+            <path d="M 180 280 Q 210 245 255 252 Q 285 215 340 228 Q 385 218 410 255 Q 445 258 455 280 Z"/>
+            <path d="M 1340 230 Q 1370 198 1418 205 Q 1455 170 1510 185 Q 1560 180 1585 212 Q 1620 214 1630 230 Z"/>
+            <path d="M 650 355 Q 675 330 715 336 Q 742 308 788 320 Q 825 322 840 355 Z" opacity="0.72"/>
+          </g>
+        </g>
+        <rect y="650" width="1920" height="430" fill="url(#p-ocean)"/>
+        <line x1="0" y1="650" x2="1920" y2="650" stroke="${pal.outline}" stroke-width="4" opacity="0.40"/>
+        <g fill="${pal.reflection_color}" opacity="${pal.reflection_opacity}">
+          <g class="shimmer">
+            <ellipse cx="${reflX}" cy="668" rx="135" ry="6"/>
+            <ellipse cx="${reflX+8}" cy="692" rx="102" ry="5"/>
+            <ellipse cx="${reflX-10}" cy="718" rx="76" ry="4.5"/>
+            <ellipse cx="${reflX+6}" cy="744" rx="52" ry="3.8"/>
+          </g>
+        </g>
+        ${wavesFar}
+        ${wavesMidBack}
+        <g transform="translate(${shipX}, 758) scale(1.22)">${shipSceneMarkup}</g>
+        ${wavesMidFront}
+        ${wavesFront}
+        <rect width="1920" height="1080" fill="${pal.ambient_tint}" opacity="${pal.ambient_opacity}" pointer-events="none"/>
+      </svg>`;
+
+      const iconSunX = mapAzToX(az, 105, 407);
+      const iconSunY = mapAltToY(alt, 285, 82, 65);
+      const iconStars = [[120,175,11,'star'],[372,138,10,'star'],[408,198,11,'star'],[146,145,4.5,'dot'],[178,108,4.5,'dot'],[344,122,4.5,'dot']];
+      document.getElementById('icon-container').innerHTML = `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <defs>
+          <clipPath id="i-clip"><circle cx="256" cy="256" r="232"/></clipPath>
+          <linearGradient id="i-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${pal.sky_top}"/>
+            <stop offset="50%" stop-color="${pal.sky_mid}"/>
+            <stop offset="100%" stop-color="${pal.sky_horizon}"/>
+          </linearGradient>
+        </defs>
+        <g clip-path="url(#i-clip)">
+          <rect width="512" height="512" fill="url(#i-sky)"/>
+          ${sunVis > 0.01 ? `<circle cx="${iconSunX}" cy="${iconSunY}" r="34" fill="${pal.sun_color}" opacity="${sunVis.toFixed(3)}"/>` : ''}
+          ${buildStars(iconStars, pal.icon_star_color, Math.max(pal.star_opacity, alt <= 8 ? 0.85 : 0.15))}
+        </g>
+        <path d="M 88 332 C 68 290, 92 232, 138 228 C 166 226, 184 248, 198 272 L 314 272 C 328 242, 352 222, 384 226 C 424 232, 444 288, 422 332 C 438 354, 426 392, 390 404 C 350 420, 300 434, 256 436 C 206 434, 152 418, 118 402 C 86 388, 74 356, 88 332 Z"
+              fill="${pal.water_light}" stroke="${pal.outline}" stroke-width="6.5"/>
+        <g transform="translate(256, 290) scale(0.76)">${shipIconMarkup}</g>
+        <path d="M 86 344 C 102 326, 134 328, 144 352 C 154 374, 182 382, 212 372 C 246 360, 266 330, 302 332 C 330 334, 344 358, 366 362 C 392 366, 414 342, 428 330 C 446 352, 434 396, 392 414 C 348 432, 304 446, 256 446 C 206 446, 158 432, 114 410 C 76 392, 68 358, 86 344 Z"
+              fill="${pal.water_light}" stroke="${pal.outline}" stroke-width="6.5"/>
+        <path d="M 206 376 C 234 364, 258 332, 294 334 C 318 336, 332 356, 326 374 C 316 364, 304 366, 300 376 C 290 364, 272 360, 254 368 C 238 376, 222 384, 206 376 Z"
+              fill="${pal.foam}" stroke="${pal.outline}" stroke-width="5.5"/>
+      </svg>`;
+    }
+
+    document.getElementById('date-input').addEventListener('input', renderAll);
+    document.getElementById('time-slider').addEventListener('input', renderAll);
+    document.querySelectorAll('[data-date]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('date-input').value = btn.dataset.date;
+        document.getElementById('time-slider').value = btn.dataset.min;
+        renderAll();
+      });
+    });
+    document.getElementById('btn-now').addEventListener('click', () => {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(now).reduce((a, p) => (a[p.type] = p.value, a), {});
+      document.getElementById('date-input').value = `${parts.year}-${parts.month}-${parts.day}`;
+      const mins = Math.round(((+parts.hour % 24) * 60 + (+parts.minute)) / 5) * 5;
+      document.getElementById('time-slider').value = String(mins);
+      renderAll();
+    });
+
+    const overlay = document.getElementById('auth-overlay');
+    const card = overlay.querySelector('.auth-card');
+    const btnStacked = document.getElementById('layout-stacked');
+    const btnSidebar = document.getElementById('layout-sidebar');
+    const btnHide = document.getElementById('hide-card');
+
+    function setLayout(mode) {
+      [btnStacked, btnSidebar, btnHide].forEach((b) => b.classList.remove('active'));
+      if (mode === 'stacked') {
+        btnStacked.classList.add('active');
+        overlay.classList.remove('sidebar-left');
+        card.style.display = '';
+      } else if (mode === 'sidebar') {
+        btnSidebar.classList.add('active');
+        overlay.classList.add('sidebar-left');
+        card.style.display = '';
+      } else {
+        btnHide.classList.add('active');
+        overlay.classList.remove('sidebar-left');
+        card.style.display = 'none';
+      }
+      renderAll();
+    }
+    btnStacked.addEventListener('click', () => setLayout('stacked'));
+    btnSidebar.addEventListener('click', () => setLayout('sidebar'));
+    btnHide.addEventListener('click', () => setLayout('none'));
+
+    renderAll();
+  </script>
+</body>
+</html>
