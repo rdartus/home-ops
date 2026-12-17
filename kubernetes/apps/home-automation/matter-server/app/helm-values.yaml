@@ -19,10 +19,9 @@ defaultPodOptions:
     fsGroupChangePolicy: OnRootMismatch
   affinity:
     nodeAffinity:
-      preferredDuringSchedulingIgnoredDuringExecution:
-        - weight: 100
-          preference:
-            matchExpressions:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
               - key: kubernetes.io/hostname
                 operator: In
                 values: ["nucsamere"]
@@ -40,8 +39,8 @@ controllers:
         env:
           TZ: Europe/Paris
           LOG_LEVEL: info
-          PRIMARY_INTERFACE: eth0       # interface mDNS/Matter (même LAN que l'OTBR)
-          LISTEN_ADDRESS: eth0          # WebSocket lié aux IP du LAN uniquement (pas aux interfaces CNI)
+          PRIMARY_INTERFACE: enp2s0     # interface mDNS/Matter sur nucsamere (même LAN que l'OTBR)
+          LISTEN_ADDRESS: enp2s0        # WebSocket lié aux IP du LAN uniquement (pas aux interfaces CNI)
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true

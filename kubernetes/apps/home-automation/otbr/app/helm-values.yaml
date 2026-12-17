@@ -34,7 +34,7 @@ controllers:
           TZ: Europe/Paris
           # 460800 bauds = Home Assistant Connect ZBT-1. A adapter au firmware RCP de TON dongle.
           OT_RCP_DEVICE: spinel+hdlc+uart:///dev/ttyThread?uart-baudrate=460800
-          OT_INFRA_IF: eth0              # vérifier : talosctl -n 192.168.1.20 get links
+          OT_INFRA_IF: enp2s0            # interface LAN sur nucsamere
           OT_THREAD_IF: wpan0
           OT_LOG_LEVEL: "5"
           # API REST consommée par l'intégration HA "OpenThread Border Router" et sondée par Matter Server.

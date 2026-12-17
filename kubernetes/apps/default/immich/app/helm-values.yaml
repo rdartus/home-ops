@@ -13,7 +13,7 @@ defaultPodOptions: {}
 
 controllers:
   server:
-    strategy: RollingUpdate
+    strategy: Recreate
     pod:
       enableServiceLinks: false
 
@@ -46,7 +46,7 @@ controllers:
                   key: REDIS_URL
 
   machine-learning:
-    strategy: RollingUpdate
+    strategy: Recreate
 
     containers:
       main:

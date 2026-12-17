@@ -1045,7 +1045,8 @@ ports:
           to: websecure
           scheme: https
           permanent: true
-          priority: 1
+          # 60 beats plain Host(...) Ingress rules (~30-40 chars) while staying below ACME HTTP-01 solver rules (~100+ chars)
+          priority: 60
     forwardedHeaders:
       # -- Trust forwarded headers information (X-Forwarded-*).
       trustedIPs: []

@@ -69,7 +69,7 @@ controllers:
             worktree=/work/repo
             rm -rf "$worktree"
             mkdir -p "$HOME"
-            export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/config/known_hosts -o IdentitiesOnly=yes -i /config/key'
+            export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/gitlab/known_hosts -o IdentitiesOnly=yes -i /config/key'
 
             git config --global user.name "home-ops backup"
             git config --global user.email "home-ops-backup@noreply.invalid"
@@ -152,7 +152,25 @@ controllers:
           - --sync-timeout=300s
           - --one-time
 
+configMaps:
+  known-hosts:
+    enabled: true
+    data:
+      known_hosts: |
+        gitlab.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCsj2bNKTBSpIYDEGk9KxsGh3mySTRgMtXL583qmBpzeQ+jqCMRgBqB98u3z++J1sKlXHWfM9dyhSevkMwSbhoR8XIq/U0tCNyokEi/ueaBMCvbcTHhO7FcwzY92WK4Yt0aGROY5qX2UKSeOvuP4D6TPqKF1onrSzH9bx9XUf2lEdWT/ia1NEKjunUqu1xOB/StKDHMoX4/OKyIzuS0q/T1zOATthvasJFoPrAjkohTyaDUz2LN5JoH839hViyEG82yB+MjcFV5MU3N1l1QL3cVUCh93xSaua1N85qivl+siMkPGbO5xR/En4iEY6K2XPASUEMaieWVNTRCtJ4S8H+9
+        gitlab.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFSMqzJeV9rUzU4kWitGjeR4PWSa29SPqJ1fVkhtj3Hw9xjLVXVYrU9QlYWrOLXBpQ6KWjbjTDTdDkoohFzgbEY=
+        gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf
+
 persistence:
+  known-hosts:
+    enabled: true
+    type: configMap
+    identifier: known-hosts
+    advancedMounts:
+      publisher:
+        main:
+          - path: /etc/ssh/gitlab
+            readOnly: true
   db:
     enabled: true
     type: persistentVolumeClaim
