@@ -1,0 +1,80 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: coder-workspace-operator
+  namespace: default
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: coder-workspace-operator-token
+  namespace: default
+  annotations:
+    kubernetes.io/service-account.name: coder-workspace-operator
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: coder-workspace-operator
+rules:
+  # Core operational workloads, networking, storage, and Flux/platform CRDs (excluding secrets and RBAC writes)
+  - apiGroups: [""]
+    resources:
+      - pods
+      - pods/log
+      - services
+      - endpoints
+      - configmaps
+      - persistentvolumeclaims
+      - persistentvolumes
+      - events
+      - namespaces
+      - serviceaccounts
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/exec", "pods/portforward"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets", "nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups:
+      - apps
+      - batch
+      - networking.k8s.io
+      - policy
+      - storage.k8s.io
+      - discovery.k8s.io
+      - kustomize.toolkit.fluxcd.io
+      - helm.toolkit.fluxcd.io
+      - source.toolkit.fluxcd.io
+      - traefik.io
+      - cert-manager.io
+      - acme.cert-manager.io
+      - postgresql.cnpg.io
+      - secrets.hashicorp.com
+      - metallb.io
+      - monitoring.coreos.com
+      - longhorn.io
+    resources: ["*"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io", "apiextensions.k8s.io"]
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["authorization.k8s.io", "authentication.k8s.io"]
+    resources: ["selfsubjectaccessreviews", "selfsubjectrulesreviews", "selfsubjectreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: coder-workspace-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: coder-workspace-operator
+subjects:
+  - kind: ServiceAccount
+    name: coder-workspace-operator
+    namespace: default

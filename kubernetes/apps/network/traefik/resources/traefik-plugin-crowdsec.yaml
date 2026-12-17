@@ -23,3 +23,10 @@ spec:
       defaultDecisionSeconds: 60
       # refresh interval for stream/cache
       updateIntervalSeconds: 60
+      # Inline WAF (AppSec) in fail-open mode so an AppSec pod restart never interrupts traffic
+      crowdsecAppsecEnabled: true
+      crowdsecAppsecHost: "crowdsec-appsec-service.network.svc.cluster.local:7422"
+      crowdsecAppsecFailureBlock: false
+      crowdsecAppsecUnreachableBlock: false
+      crowdsecAppsecUnreadableBodyBlock: false
+      crowdsecAppsecBodyLimit: 10485760

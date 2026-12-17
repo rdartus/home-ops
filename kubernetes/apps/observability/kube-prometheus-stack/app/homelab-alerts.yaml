@@ -1,0 +1,90 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-platform-alerts
+  namespace: observability
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: homelab-flux-alerts
+      rules:
+        - alert: FluxResourceNotReady
+          expr: |
+            flux_resource_info{ready="False",suspended="False",exported_namespace!="home-automation"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Flux {{ $labels.kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} not ready"
+            description: "Flux {{ $labels.kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} has been NotReady for 15m (reason={{ $labels.reason }})."
+        - alert: FluxHelmReleaseUpgradeOrRollbackFailed
+          expr: |
+            flux_resource_info{kind="HelmRelease",ready="False",reason=~"RollbackFailed|UpgradeFailed|RetriesExceeded",exported_namespace!="home-automation"} == 1
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "HelmRelease {{ $labels.exported_namespace }}/{{ $labels.name }} failed ({{ $labels.reason }})"
+            description: "HelmRelease {{ $labels.exported_namespace }}/{{ $labels.name }} is stuck in {{ $labels.reason }} for 10m."
+
+    - name: homelab-database-alerts
+      rules:
+        - alert: CNPGPodCrashLooping
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="database",pod=~"(cnpg|postgis)-cluster-.*"}[15m]) >= 3
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG pod {{ $labels.pod }} is crash-looping"
+            description: "Pod {{ $labels.pod }} in database namespace restarted >= 3 times in 15m."
+        - alert: CNPGPodNotReady
+          expr: |
+            kube_pod_status_ready{namespace="database",pod=~"(cnpg|postgis)-cluster-.*",condition="true"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CNPG pod {{ $labels.pod }} is not ready"
+            description: "Database cluster pod {{ $labels.pod }} has been unready for 5m."
+        - alert: DatabaseBackupJobFailed
+          expr: |
+            kube_job_status_failed{namespace="database",job_name=~"pg-dump.*"} > 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Database backup job {{ $labels.job_name }} failed"
+            description: "Job {{ $labels.job_name }} in database namespace has failed."
+
+    - name: homelab-security-alerts
+      rules:
+        - alert: CrowdSecAgentDaemonSetUnavailable
+          expr: |
+            kube_daemonset_status_number_unavailable{namespace="network",daemonset="crowdsec-agent"} > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CrowdSec agent DaemonSet has unavailable pods"
+            description: "{{ $value }} crowdsec-agent DaemonSet pod(s) unavailable for 10m."
+        - alert: CrowdSecAppSecDown
+          expr: |
+            kube_deployment_status_replicas_available{namespace="network",deployment="crowdsec-appsec"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "CrowdSec AppSec deployment has 0 available replicas"
+            description: "CrowdSec AppSec WAF has been unavailable for 10m (Traefik is running fail-open)."
+        - alert: AuthentikServerDegraded
+          expr: |
+            kube_deployment_status_replicas_available{namespace="default",deployment="authentik-server"} < 2
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Authentik server replicas below 2"
+            description: "Only {{ $value }} authentik-server replica(s) available for 10m."

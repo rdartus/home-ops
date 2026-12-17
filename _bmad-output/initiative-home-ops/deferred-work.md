@@ -16,27 +16,27 @@
 - source_spec: none
   summary: Protect remaining Traefik ForwardAuth routes in Authentik (create ProxyProviders + Applications for traefik.dartus.fr, piege.dartus.fr, z2m.dartus.fr on the embedded outpost, fix sonarr external_host to https://, add group policy binding to trek).
   evidence: 2026-12-17 live check: traefik, piege, and z2m have network-authentik-forward-auth attached in Traefik but return 404 outside admin IPs because no Embedded Outpost provider exists yet.
-- source_spec: none
-  summary: Complete live Vault hardening (delete auth/kubernetes/role/rlall and policy plcall on the running Vault instance, rekey unseal keys, and revoke the initial root token).
-  evidence: Wave 1 (2026-12-17) removed rlall/plcall and /var/tmp key writes from vault-config.yaml and verified zero active VaultAuth CRs use rlall; live role/policy deletion and rekey require operator Vault token.
-- source_spec: none
-  summary: Rotate the Postgres superuser password (Wave 1 2026-12-17 stopped pg-dump from printing .pgpass to logs and passing passwords in process args).
-  evidence: Historical container logs and /proc exposures remain until the PostgreSQL superuser password is rotated.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Run interactive Vault operator rekey with 2/3 Bitwarden unseal shares (Wave 2 2026-12-17 deleted live role/rlall and policy/plcall, verified OIDC admin access, and revoked the persistent root token on vault-0).
+  evidence: Interactive rekey requires operator unseal shares from Bitwarden and cannot run non-interactively without storing new shares on pod/agent disk.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Sync rotated DB-superuser-password into vault-secret.sops.yaml via sops from operator workstation (Wave 2 2026-12-17 rotated kv-v2/postgresql/superuser in Vault, added cnpg.io/reload=true, and verified pg-dump against both CNPG clusters).
+  evidence: Workspace has no age private key (~/.config/sops/age); live cluster and backups already use the rotated password.
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
   summary: Harden Traefik logging (completed in Wave 1 2026-12-17: lowered log.level to INFO and dropped sensitive headers from access logs, keeping only safe headers).
   evidence: Resolved in Wave 1 of 2026-12-17 audit.
 - source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
   summary: Fix the Prometheus OOM crash loop (completed on 2026-12-02: resized resources to 1Gi/3Gi, retentionSize 35GB, PVC 50Gi).
   evidence: Verified Ready on 2026-12-02 and confirmed healthy on 2026-12-17.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Replace the system:masters kubeconfig in the Coder workspace with scoped RBAC ServiceAccount coder-workspace-operator (completed in Wave 2 2026-12-17).
+  evidence: Resolved in Wave 2 2026-12-17 via kubernetes/apps/default/coder/app/workspace-rbac.yaml.
 - source_spec: none
-  summary: Replace the system:masters kubeconfig in the Coder workspace with a scoped RBAC ServiceAccount (Wave 1 2026-12-17 disabled path app sharing and set .kube/config to 0600).
-  evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
-- source_spec: none
-  summary: Rotate credentials leaked in public Git history and audit .sops.yaml encrypted_regex gaps (Wave 1 2026-12-17 removed unused talos/secrets.yaml and added CI SOPS encryption check).
-  evidence: Security audit 2026-11-30 staged remediation; independent shippable change.
-- source_spec: none
-  summary: Enable CrowdSec AppSec virtual patching in the official CrowdSec chart and Traefik bouncer (Wave 1 2026-12-17 migrated the bouncer to stream mode v1.8.5, attached it to websecure, cleaned trustedIPs, and fixed agent auto-delete).
-  evidence: Security audit 2026-11-30 staged remediation; AppSec deployment remains an independent Wave 2 step.
+  summary: Rotate external credentials historically leaked in public Git history and audit .sops.yaml encrypted_regex gaps (Wave 1 removed talos/secrets.yaml and added CI SOPS check; Wave 2 rotated Postgres superuser password).
+  evidence: External tokens/passwords (deSEC, ZeroSSL, SMTP, GitHub/GitLab, etc.) still require rotation in their upstream consoles if ever committed unencrypted in past history.
+- source_spec: `_bmad-output/backlog/feature-secure-admin-interfaces-plan.md`
+  summary: Enable CrowdSec AppSec virtual patching in the official CrowdSec chart and Traefik bouncer fail-open (completed in Wave 2 2026-12-17).
+  evidence: Resolved in Wave 2 2026-12-17.
 - source_spec: none
   summary: Add break-glass admin access without bypass routes for Authentik outages (Wave 1 2026-12-17 increased Authentik server replicas to 2, enabled PDB, and added resource requests/limits).
   evidence: Security audit 2026-11-30 staged remediation; break-glass design remains open.

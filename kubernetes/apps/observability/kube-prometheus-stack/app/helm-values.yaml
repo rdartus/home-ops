@@ -1337,6 +1337,13 @@ kubeApiServer:
         sourceLabels:
           - __name__
           - le
+      # Drop high-cardinality apiserver/workqueue/rest-client histogram buckets & Go runtime noise.
+      - action: drop
+        sourceLabels: [__name__]
+        regex: '(apiserver_request_sli_duration_seconds|apiserver_request_slo_duration_seconds|apiserver_response_sizes|apiserver_watch_events_sizes|apiserver_request_body_size_bytes|apiserver_admission_step_admission_duration_seconds|apiserver_admission_webhook_admission_duration_seconds|apiserver_flowcontrol_request_wait_duration_seconds|apiserver_flowcontrol_request_execution_seconds|workqueue_queue_duration_seconds|workqueue_work_duration_seconds|rest_client_request_duration_seconds|etcd_request_duration_seconds)_bucket'
+      - action: drop
+        sourceLabels: [__name__]
+        regex: 'go_(gc_duration_seconds|memstats_.*)'
     # - action: keep
     #   regex: 'kube_(daemonset|deployment|pod|namespace|node|statefulset).+'
     #   sourceLabels: [__name__]
@@ -1452,7 +1459,7 @@ kubelet:
     ## Configure the scrape interval for cAdvisor. This is configured to the default Kubelet cAdvisor
     ## minimum housekeeping interval in order to avoid missing samples. Note, this value is ignored
     ## if kubelet.serviceMonitor.interval is not empty.
-    cAdvisorInterval: 10s
+    cAdvisorInterval: 30s
     ## MetricRelabelConfigs to apply to samples after scraping, but before ingestion.
     ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/main/Documentation/api-reference/api.md#relabelconfig
     ##
@@ -1492,6 +1499,10 @@ kubelet:
       - sourceLabels: [id, pod]
         action: drop
         regex: '.+;'
+      # Drop low-value per-container metrics to cut cAdvisor series cardinality.
+      - sourceLabels: [__name__]
+        action: drop
+        regex: 'container_(sockets|threads|ulimits_soft|blkio_.*|memory_failures_total|network_.*_(errors|dropped)_total)'
     # - sourceLabels: [__name__, image]
     #   separator: ;
     #   regex: container_([a-z_]+);
@@ -1569,6 +1580,10 @@ kubelet:
       - action: drop
         sourceLabels: [__name__, le]
         regex: (csi_operations|storage_operation_duration)_seconds_bucket;(0.25|2.5|15|25|120|600)(\.0)?
+      # Drop noisy kubelet/CSI/rest-client histogram buckets.
+      - action: drop
+        sourceLabels: [__name__]
+        regex: '(kubelet_runtime_operations_duration_seconds|kubelet_pod_start_duration_seconds|kubelet_http_requests_duration_seconds|rest_client_request_duration_seconds|storage_operation_duration_seconds|csi_operations_seconds)_bucket'
     # - sourceLabels: [__name__, image]
     #   separator: ;
     #   regex: container_([a-z_]+);

@@ -336,8 +336,9 @@ lapi:
     # -- See the documentation: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack#prometheusioscrape
     # -- See also: https://github.com/prometheus-community/helm-charts/issues/106#issuecomment-700847774
     serviceMonitor:
-      enabled: false
-      additionalLabels: {}
+      enabled: true
+      additionalLabels:
+        release: kube-prometheus-stack
     # -- Creates a PodMonitor so Prometheus will monitor all LAPI PODs
     # -- Prometheus needs to be configured to watch on all namespaces for PodMonitors
     # -- See the documentation: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack#prometheusioscrape
@@ -556,8 +557,9 @@ agent:
     # -- See the documentation: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack#prometheusioscrape
     # -- See also: https://github.com/prometheus-community/helm-charts/issues/106#issuecomment-700847774
     serviceMonitor:
-      enabled: false
-      additionalLabels: {}
+      enabled: true
+      additionalLabels:
+        release: kube-prometheus-stack
     # -- Creates a PodMonitor so Prometheus will monitor all Agent PODs
     # -- Prometheus needs to be configured to watch on all namespaces for PodMonitors
     # -- See the documentation: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack#prometheusioscrape
@@ -586,7 +588,7 @@ agent:
 # -- Enable AppSec (https://docs.crowdsec.net/docs/next/appsec/intro)
 appsec:
   # -- Enable AppSec (by default disabled)
-  enabled: false
+  enabled: true
   # -- lapiURL for agent to connect to (default is the lapi service URL)
   lapiURL: ""
   # -- lapiHost for agent to connect to (default is the lapi service)
@@ -600,13 +602,13 @@ appsec:
     type: Recreate
 
   # -- Additional acquisitions for AppSec
-  acquisitions: []
-    #- source: appsec
-    #  listen_addr: "0.0.0.0:7422"
-    #  path: /
-    #  appsec_config: crowdsecurity/virtual-patching
-    #  labels:
-    #    type: appsec
+  acquisitions:
+    - source: appsec
+      listen_addr: "0.0.0.0:7422"
+      path: /
+      appsec_config: crowdsecurity/appsec-default
+      labels:
+        type: appsec
   # -- appsec_configs (https://docs.crowdsec.net/docs/next/appsec/configuration): key is the filename, value is the config content
   configs: {}
     #mycustom-appsec-config.yaml: |
@@ -660,29 +662,16 @@ appsec:
   # -- resources for appsec pods
   resources:
     limits:
-      memory: 250Mi
+      memory: 256Mi
       cpu: 500m
     requests:
-      cpu: 500m
-      memory: 250Mi
+      cpu: 50m
+      memory: 128Mi
 
   # -- environment variables
-  env: []
-    # -- COLLECTIONS to install, separated by space (value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-crs")
-    #- name: COLLECTIONS
-    #  value: "crowdsecurity/appsec-virtual-patching"
-    # -- APPSEC_CONFIGS files to install, separated by space (value: "crowdsecurity/config-1 crowdsecurity/config-2")
-    #- name: APPSEC_CONFIGS
-    #  value: "crowdsecurity/appsec-default"
-    # -- APPSEC_RULES files to install, separated by space (value: "crowdsecurity/rules-1 crowdsecurity/rules-2")
-    #- name: APPSEC_RULES
-    #  value: ""
-    # -- DISABLE_APPSEC_RULES files to disable, separated by space (value: "crowdsecurity/rules-1 crowdsecurity/rules-2")
-    #- name: DISABLE_APPSEC_RULES
-    #  value: ""
-    # -- DISABLE_APPSEC_CONFIGS files to disable, separated by space (value: "crowdsecurity/config-1 crowdsecurity/config-2")
-    #- name: DISABLE_APPSEC_CONFIGS
-    #  value: ""
+  env:
+    - name: COLLECTIONS
+      value: "crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules"
 
   # -- nodeSelector for appsec
   nodeSelector: {}
@@ -731,8 +720,9 @@ appsec:
     # -- See the documentation: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack#prometheusioscrape
     # -- See also: https://github.com/prometheus-community/helm-charts/issues/106#issuecomment-700847774
     serviceMonitor:
-      enabled: false
-      additionalLabels: {}
+      enabled: true
+      additionalLabels:
+        release: kube-prometheus-stack
     # -- Creates a PodMonitor so Prometheus will monitor all AppSec PODs
     # -- Prometheus needs to be configured to watch on all namespaces for PodMonitors
     # -- See the documentation: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack#prometheusioscrape

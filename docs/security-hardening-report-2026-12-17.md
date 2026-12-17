@@ -115,7 +115,44 @@ Après remise en état complète, **les seules ressources non prêtes sur l'ense
 
 ---
 
-## 6. Vague 3 — Fenêtre de maintenance (aperçu)
+## 6. Vague 2 — Actions implémentées (points 2, 3, 4, 6, 7)
+
+Les points **2, 3, 4, 6 et 7** de la Vague 2 ont été déployés (les points **1** Authentik et **5** conflit IP `192.168.1.5` restent volontairement en attente de validation opérateur) :
+
+- **Point 2 — Nettoyage Vault live :**
+  - Vérification de l'accès OIDC admin (`identity/group/name/admin` → policy `admin`, alias `authentik Admins`).
+  - Suppression sur l'instance Vault live de `auth/kubernetes/role/rlall` et de la policy `plcall`.
+  - Révocation du root token persistant (`vault token revoke -self`) et suppression de `/home/vault/.vault-token` (`vault token lookup` retourne désormais `403 permission denied`).
+  - *Action opérateur restante :* exécuter `vault operator rekey` depuis le poste admin avec 2 des 3 clés d'unseal Bitwarden pour renouveler les parts Shamir sans jamais les exposer dans un pod.
+- **Point 3 — Rotation du mot de passe superuser PostgreSQL :**
+  - Nouveau mot de passe 32 caractères généré en mémoire et poussé dans `kv-v2/postgresql/superuser` (version 2).
+  - Ajout du label `cnpg.io/reload: "true"` dans `kubernetes/apps/database/cnpg/resources/cnpg-superuser-secret.yaml` pour que CloudNativePG propage automatiquement les futures rotations VSO.
+  - Rechargement vérifié sur `cnpg-cluster` et `postgis-cluster` (`superuserSecretVersion: 326248378`) et validé de bout en bout par un job `pg-dump-rotate-verify` (`done`, sans fuite de mot de passe).
+  - *Action opérateur restante :* mettre à jour `DB-superuser-password` dans `kubernetes/apps/vault/vault/app/vault-secret.sops.yaml` depuis un poste disposant de `sops` + clé `age` pour une éventuelle reconstruction complète, et planifier la rotation des identifiants externes historiquement exposés dans l'historique Git.
+- **Point 4 — RBAC scopé pour le workspace Coder :**
+  - Création de `kubernetes/apps/default/coder/app/workspace-rbac.yaml` (`ServiceAccount`, `Secret` token, `ClusterRole` et `ClusterRoleBinding` `coder-workspace-operator` : exploitation workloads/Flux/CRDs autorisée, lecture seule sur `secrets`/`rbac`/`nodes`/`CRDs`, aucun droit d'écriture sur `secrets` ou `rbac`, aucun `impersonate`/`escalate`, aucun `system:masters`).
+  - Remplacement du kubeconfig `/home/coder/.kube/config` (`chmod 600`) par le token révocable `coder-workspace-operator`.
+- **Point 6 — CrowdSec AppSec (WAF en ligne fail-open) :**
+  - Activation d'`appsec.enabled: true` (`crowdsecurity/appsec-virtual-patching`, `crowdsecurity/appsec-generic-rules`) et des `ServiceMonitor` (`release: kube-prometheus-stack`) dans `kubernetes/apps/network/crowdsec/app/helm-values.yaml`.
+  - Configuration côté Traefik dans `kubernetes/apps/network/traefik/resources/traefik-plugin-crowdsec.yaml` avec `crowdsecAppsecEnabled: true` et paramètres fail-open (`crowdsecAppsecFailureBlock: false`, `crowdsecAppsecUnreachableBlock: false`, `crowdsecAppsecUnreadableBodyBlock: false`).
+- **Point 7 — Cardinalité Prometheus & alertes plateforme :**
+  - Passage de `cAdvisorInterval` à `30s` et filtrage `metricRelabelings` des buckets d'histogrammes bruyants (`apiserver`, `kubelet`, `csi`, `workqueue`, `rest_client`, `etcd`) et métriques `go_gc_duration_seconds`/`go_memstats_*` et `container_*` dans `kubernetes/apps/observability/kube-prometheus-stack/app/helm-values.yaml`.
+  - Création de `kubernetes/apps/observability/kube-prometheus-stack/app/homelab-alerts.yaml` (`PrometheusRule/homelab-platform-alerts`) couvrant Flux (`FluxResourceNotReady`, `FluxHelmReleaseUpgradeOrRollbackFailed`), CNPG & sauvegardes (`CNPGPodCrashLooping`, `CNPGPodNotReady`, `DatabaseBackupJobFailed`) et sécurité (`CrowdSecAgentDaemonSetUnavailable`, `CrowdSecAppSecDown`, `AuthentikServerDegraded`).
+
+---
+
+## 7. Bonnes pratiques Vault init & stockage dans Bitwarden
+
+Pour récupérer les clés d'unseal et le root token lors d'une initialisation (ou d'un `rekey`) sans jamais les écrire dans `/var/tmp` ni dans les logs du pod :
+
+1. **Ne plus automatiser `vault operator init` dans `postStart` :** démarrer `vault-0` puis initialiser **en interactif depuis le poste admin** (`kubectl -n vault exec -it vault-0 -- vault operator init -key-shares=3 -key-threshold=2`) : les clés ne s'affichent que dans le terminal local pour être copiées directement dans Bitwarden.
+2. **Option encore plus sûre — chiffrement PGP (`-pgp-keys`) :** passer les clés publiques GPG/PGP des opérateurs à `vault operator init -pgp-keys=...` ou `vault operator rekey -pgp-keys=...`. Même en cas de capture d'écran ou de buffer terminal, les parts Shamir restent chiffrées et déchiffrables uniquement sur le poste de l'opérateur.
+3. **Auto-Unseal (Zéro manipulation régulière) :** en homelab, utiliser le mode Transit (ou KMS externe) permet d'éviter de saisir les clés d'unseal après chaque redémarrage de nœud tout en conservant la clé de récupération au coffre Bitwarden.
+4. **Root token à usage unique :** ne jamais conserver le root token dans Bitwarden pour l'usage courant ni dans `/home/vault/.vault-token`. S'en servir uniquement pour configurer l'auth OIDC (`authentik Admins` → policy `admin`) et les rôles Kubernetes, puis le révoquer (`vault token revoke -self`). En cas d'urgence absolue sans OIDC, un root token temporaire peut être régénéré à la demande via `vault operator generate-root` avec 2/3 clés d'unseal.
+
+---
+
+## 8. Vague 3 — Fenêtre de maintenance (aperçu)
 
 - **Durcissement Talos** (avec `talhelper genconfig` + `talosctl validate` + diff avant apply) : correction de `eth0` → `enp2s0` dans `talos/patches/nucsamere.yaml`, pare-feu ingress Talos, bind localhost des métriques control-plane, `kubeReserved`/`systemReserved`, taint control-plane et rééquilibrage des workloads hors `nucoumouk`.
 - **Migration CNI Flannel → Cilium (chart officielle)** avec remplacement de `kube-proxy`, puis déploiement progressif de `CiliumNetworkPolicy` (default-deny + egress restreint).
