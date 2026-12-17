@@ -69,7 +69,9 @@ controllers:
             worktree=/work/repo
             rm -rf "$worktree"
             mkdir -p "$HOME"
-            export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/gitlab/known_hosts -o IdentitiesOnly=yes -i /config/key'
+            install -m 0600 /config/key /work/ssh_key
+            trap 'rm -f /work/ssh_key' EXIT
+            export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/gitlab/known_hosts -o IdentitiesOnly=yes -i /work/ssh_key'
 
             git config --global user.name "home-ops backup"
             git config --global user.email "home-ops-backup@noreply.invalid"
