@@ -5,7 +5,7 @@ metadata:
   labels:
     blueprints.goauthentik.io/instantiate: "true"
 entries:
-  - model: authentik_core.brand
+  - model: authentik_brands.brand
     state: present
     identifiers:
       domain: authentik-default
