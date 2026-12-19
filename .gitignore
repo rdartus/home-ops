@@ -1,3 +1,5 @@
 *db
 app-template/
 talos/clusterconfig/
+talos/output/
+talos/talosconfig

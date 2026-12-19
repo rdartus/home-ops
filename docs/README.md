@@ -15,10 +15,10 @@ Cette documentation décrit le dépôt GitOps, le cluster Kubernetes et les outi
 ## Sources de vérité
 
 - L'état désiré Kubernetes et Flux est dans `kubernetes/`.
-- La définition Talos du cluster est dans `talos/talconfig.yaml` et `talos/patches/`.
+- La définition Talos du cluster est dans `talos/topf.yaml`, `talos/schematics/` et les patchs en couches (`talos/all/`, `talos/control-plane/`, `talos/node/`).
 - Le provisioning historique et les procédures WSL/Ansible sont dans `ansible/README.md` et `ansible/`.
 - Les contrôles automatisés sont dans `scripts/`, `.githooks/` et `.github/workflows/gitops-validate.yaml`.
-- Les versions déclarées du cluster sont dans `talos/talconfig.yaml`.
+- Les versions déclarées du cluster sont dans `talos/topf.yaml`.
 - Les secrets doivent rester chiffrés selon `.sops.yaml`.
 
 ## Statut documentaire

@@ -48,9 +48,9 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Version Talos OS — talos/talconfig.yaml (source unique)",
+      "description": "Version Talos OS — talos/topf.yaml (source unique)",
       "managerFilePatterns": [
-        "/(^|/)talos/talconfig\\.yaml$/"
+        "/(^|/)talos/topf\\.yaml$/"
       ],
       "matchStrings": [
         "talosVersion:\\s*[\"']?(?<currentValue>v\\d+\\.\\d+\\.\\d+)[\"']?"
@@ -62,9 +62,9 @@
     },
     {
       "customType": "regex",
-      "description": "Version Kubernetes — talos/talconfig.yaml (source unique)",
+      "description": "Version Kubernetes — talos/topf.yaml (source unique)",
       "managerFilePatterns": [
-        "/(^|/)talos/talconfig\\.yaml$/"
+        "/(^|/)talos/topf\\.yaml$/"
       ],
       "matchStrings": [
         "kubernetesVersion:\\s*[\"']?(?<currentValue>v\\d+\\.\\d+\\.\\d+)[\"']?"

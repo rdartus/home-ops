@@ -43,18 +43,20 @@ Le script lit les `ks.yaml`, extrait les `dependsOn` et remplace le bloc Mermaid
 
 ## Modifier Talos
 
-Après modification de `talos/talconfig.yaml` ou d'un patch :
+Après modification de `talos/topf.yaml`, de `talos/schematics/` ou d'un patch (`talos/all/`, `talos/control-plane/`, `talos/node/`) :
 
 ```bash
 cd talos
-talhelper genconfig
-talosctl validate --config clusterconfig/klusterfox-nucoumouk.yaml --mode metal
-talosctl validate --config clusterconfig/klusterfox-nucsamere.yaml --mode metal
+topf schematic-ids
+topf render -o output
+talosctl validate --config output/nucoumouk.yaml --mode metal
+talosctl validate --config output/nucsamere.yaml --mode metal
+topf apply --dry-run
 ```
 
-Comparer ensuite la configuration générée avec la configuration déployée avant application. Pour un changement day-2, la procédure documentée utilise `talhelper gencommand apply | bash`. Pour une reconstruction complète, vérifier l'endpoint control plane avant toute commande de reset, confirmer explicitement qu'un wipe est voulu, puis appliquer la génération et le bootstrap dans l'ordre décrit dans `ansible/README.md`.
+Comparer ensuite le diff affiché par `topf apply --dry-run` (code de sortie `2` si un diff est présent) avec la configuration déployée avant application. Pour un changement day-2, utiliser `topf apply` (ou `topf upgrade --nodes-filter '^<host>$'` pour un upgrade Talos nœud par nœud). Pour une reconstruction complète, vérifier l'endpoint control plane avant toute commande de reset, confirmer explicitement qu'un wipe est voulu, puis appliquer la configuration et le bootstrap dans l'ordre décrit dans `docs/runbooks/upgrade-talos.md`.
 
-Ne pas lancer `talhelper gensecret` sur le cluster existant ; cette opération est réservée à une reconstruction complète volontaire.
+Ne pas régénérer `talos/talsecret.sops.yaml` sur le cluster existant ; cette opération est réservée à une reconstruction complète volontaire.
 
 ## Gérer les secrets
 
@@ -164,12 +166,12 @@ Renovate est configuré par `renovate.json` et `.renovate/packageRules.json`.
 - La règle historique `mysql` sous `kubotheque` limite la version à `>=8.0 <8.1`.
 - Les limites Renovate sont désactivées par heure, avec au plus 25 PR et 25 branches concurrentes ; la création des PR est immédiate.
 
-Les managers regex suivent aussi les versions Talos dans `talos/talconfig.yaml` et `talos/patches/*.yaml`, ainsi que la version Kubernetes dans `talos/talconfig.yaml`.
+Les managers regex suivent aussi les versions Talos et Kubernetes dans `talos/topf.yaml`.
 
 ### Upgrade Talos via PR Renovate
 
-Une PR Talos doit suivre la procédure injectée par les règles Renovate : régénérer et valider les configurations, utiliser `talhelper gencommand upgrade --extra-flags "--preserve"`, vérifier l'endpoint control plane, puis contrôler les versions des nœuds et l'état des pods. L'option `--preserve` est obligatoire pour tenir compte du stockage Longhorn avec réplica unique sur la même partition que l'OS.
+Une PR Talos doit suivre la procédure décrite dans `docs/runbooks/upgrade-talos.md` : vérifier les hashes et les rendus (`topf render`), exécuter `topf apply --dry-run` et `topf upgrade --dry-run`, puis upgrader nœud par nœud (`topf upgrade --nodes-filter '^nucsamere$'` puis `'^nucoumouk$'`) sans `--preserve` (supprimé en Talos 1.14).
 
 ### Upgrade Kubernetes via PR Renovate
 
-Une PR Kubernetes doit régénérer la configuration avec `talhelper genconfig`, produire puis vérifier `talhelper gencommand upgrade-k8s`, et contrôler ensuite `kubectl version` ainsi que les pods `kube-system`.
+Une PR Kubernetes doit exécuter `talosctl upgrade-k8s --to <VERSION_SANS_V> --dry-run`, puis lancer l'upgrade réel, aligner `kubernetesVersion` dans `talos/topf.yaml` et contrôler `kubectl version`, `talosctl health` ainsi que les pods non-Running.

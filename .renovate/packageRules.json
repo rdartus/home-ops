@@ -70,14 +70,14 @@
       "matchPackageNames": ["siderolabs/talos"],
       "commitMessageTopic": "Talos",
       "prBodyNotes": [
-        "### 🔧 Checklist upgrade Talos (klusterfox)\n\n📖 Runbook complet : [docs/runbooks/upgrade-talos.md](https://github.com/rdartus/home-ops/blob/main/docs/runbooks/upgrade-talos.md)\n\n- [ ] Snapshot `etcd` + backup volumes critiques Longhorn (`replica=1`)\n- [ ] `cd talos && talhelper genconfig` puis `validate` et `diff` (vérifier `machine.install.image`)\n- [ ] Upgrade **nœud par nœud** (sans `--preserve`, supprimé en 1.14) : **`nucsamere` (.20, worker)** puis **`nucoumouk` (.21, control-plane)**\n- [ ] Entre chaque nœud : `talosctl health` + vérification volumes Longhorn `Healthy`/`Attached`\n- [ ] Vérifier `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`"
+        "### 🔧 Checklist upgrade Talos (klusterfox)\n\n📖 Runbook complet : [docs/runbooks/upgrade-talos.md](https://github.com/rdartus/home-ops/blob/main/docs/runbooks/upgrade-talos.md)\n\n- [ ] Snapshot `etcd` + backup volumes critiques Longhorn (`replica=1`)\n- [ ] `cd talos && topf render` puis `topf apply --dry-run` et `topf upgrade --dry-run`\n- [ ] Upgrade **nœud par nœud** : `topf upgrade --drain=false --nodes-filter '^nucsamere$'` (.20, worker) puis `topf upgrade --drain=false --nodes-filter '^nucoumouk$'` (.21, control-plane) (`--drain=false` : PDBs Longhorn `replica=1` / CNPG primary à `allowedDisruptions: 0`)\n- [ ] Entre chaque nœud : `talosctl health` + vérification volumes Longhorn `Healthy`/`Attached`\n- [ ] Vérifier `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`"
       ]
     },
     {
       "matchPackageNames": ["kubernetes/kubernetes"],
       "commitMessageTopic": "Kubernetes",
       "prBodyNotes": [
-        "### 🔧 Checklist upgrade Kubernetes (klusterfox)\n\n📖 Runbook complet : [docs/runbooks/upgrade-talos.md](https://github.com/rdartus/home-ops/blob/main/docs/runbooks/upgrade-talos.md)\n\n- [ ] Vérifier la matrice de compatibilité Talos + Longhorn avant de monter de mineure (jamais sauter une mineure)\n- [ ] Snapshot `etcd`\n- [ ] `cd talos && talhelper genconfig` puis `talhelper gencommand upgrade-k8s --extra-flags \"--dry-run\"`\n- [ ] Lancer `upgrade-k8s` réel puis vérifier `kubectl version`, `talosctl health` et `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`"
+        "### 🔧 Checklist upgrade Kubernetes (klusterfox)\n\n📖 Runbook complet : [docs/runbooks/upgrade-talos.md](https://github.com/rdartus/home-ops/blob/main/docs/runbooks/upgrade-talos.md)\n\n- [ ] Vérifier la matrice de compatibilité Talos + Longhorn avant de monter de mineure (jamais sauter une mineure)\n- [ ] Snapshot `etcd`\n- [ ] `talosctl upgrade-k8s --to <VERSION_SANS_V> --dry-run`\n- [ ] Lancer `upgrade-k8s` réel puis mettre à jour `kubernetesVersion` dans `talos/topf.yaml` et vérifier `kubectl version`, `talosctl health` et `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`"
       ]
     }
   ]
