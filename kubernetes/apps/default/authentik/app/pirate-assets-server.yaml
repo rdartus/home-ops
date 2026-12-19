@@ -35,7 +35,7 @@ spec:
             - "8080"
           env:
             - name: SHIP_X
-              value: "960"
+              value: "1180"
           ports:
             - name: http
               containerPort: 8080
