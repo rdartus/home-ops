@@ -21,10 +21,6 @@ spec:
       namespace: network
     - name: metallb-resources
       namespace: network
-  decryption:
-    provider: sops
-    secretRef:
-      name: sops-age
   sourceRef:
     kind: GitRepository
     name: flux-system
