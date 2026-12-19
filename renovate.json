@@ -48,14 +48,12 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Version Talos OS — talconfig.yaml + tag d'image dans les patches par nœud",
+      "description": "Version Talos OS — talos/talconfig.yaml (source unique)",
       "managerFilePatterns": [
-        "/(^|/)talos/talconfig\\.yaml$/",
-        "/(^|/)talos/patches/.+\\.yaml$/"
+        "/(^|/)talos/talconfig\\.yaml$/"
       ],
       "matchStrings": [
-        "talosVersion:\\s*[\"']?(?<currentValue>v\\d+\\.\\d+\\.\\d+)[\"']?",
-        "image:\\s*[\"']?factory\\.talos\\.dev/[^:\\s]+:(?<currentValue>v\\d+\\.\\d+\\.\\d+)[\"']?"
+        "talosVersion:\\s*[\"']?(?<currentValue>v\\d+\\.\\d+\\.\\d+)[\"']?"
       ],
       "depNameTemplate": "talos",
       "packageNameTemplate": "siderolabs/talos",
@@ -64,7 +62,7 @@
     },
     {
       "customType": "regex",
-      "description": "Version Kubernetes — talconfig.yaml",
+      "description": "Version Kubernetes — talos/talconfig.yaml (source unique)",
       "managerFilePatterns": [
         "/(^|/)talos/talconfig\\.yaml$/"
       ],

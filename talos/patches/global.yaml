@@ -4,7 +4,6 @@ machine:
     - talos.dartus.fr
     - 192.168.1.3
     - 192.168.1.21
-    - 192.168.1.4
   kubelet:
     defaultRuntimeSeccompProfileEnabled: true
     disableManifestsDirectory: true
@@ -40,7 +39,6 @@ cluster:
       - klusterfox.dartus.fr
       - talos.dartus.fr
       - 192.168.1.3
-      - 192.168.1.4
       - 192.168.1.21
   controllerManager:
     extraArgs:

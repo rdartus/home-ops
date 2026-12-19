@@ -20,13 +20,7 @@
       "allowedVersions": ">=8.0 <8.1"
     },
     {
-      "description": "Talos / Kubernetes : patchs visibles mais fusion manuelle uniquement",
-      "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
-      "matchUpdateTypes": ["patch"],
-      "automerge": false
-    },
-    {
-      "description": "Vault : le chart et les images épinglées dans les values (serveur, injecteur, CSI) évoluent ensemble, en une seule PR",
+      "description": "Vault : le chart et les images épinglées dans les values évoluent ensemble, en une seule PR",
       "matchFileNames": ["kubernetes/apps/vault/vault/**"],
       "matchPackageNames": ["/(^|/)vault$/", "/(^|/)hashicorp/vault(-k8s|-csi-provider)?$/"],
       "groupName": "vault",
@@ -35,7 +29,7 @@
       "automerge": false
     },
     {
-      "description": "Vault Secrets Operator : le chart (RBAC, CRD) doit suivre l'image de l'opérateur, sinon le pod plante faute de droits",
+      "description": "Vault Secrets Operator : le chart (RBAC, CRD) doit suivre l'image de l'opérateur",
       "matchFileNames": ["kubernetes/apps/vault/vault-secrets-operator/**"],
       "matchPackageNames": ["/(^|/)vault-secrets-operator$/", "/(^|/)hashicorp/vault-secrets-operator(-csi)?$/"],
       "groupName": "vault-secrets-operator",
@@ -44,7 +38,7 @@
       "automerge": false
     },
     {
-      "description": "kube-prometheus-stack : les bumps majeurs sont fréquents et assimilables à des mineures → automerge autorisé",
+      "description": "kube-prometheus-stack : les bumps majeurs sont assimilables à des mineures -> automerge autorisé",
       "matchPackageNames": ["/(^|/)kube-prometheus-stack$/"],
       "matchUpdateTypes": ["major"],
       "enabled": true,
@@ -59,17 +53,31 @@
       "enabled": false
     },
     {
+      "description": "Talos & Kubernetes : séparation par branche mineure, rebase auto si main avance, jamais d'automerge",
+      "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
+      "separateMultipleMinor": true,
+      "separateMinorPatch": true,
+      "rebaseWhen": "behind-base-branch",
+      "automerge": false
+    },
+    {
+      "description": "Talos & Kubernetes : approbation explicite dans le Dependency Dashboard pour les montées mineures/majeures",
+      "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
+      "matchUpdateTypes": ["major", "minor"],
+      "dependencyDashboardApproval": true
+    },
+    {
       "matchPackageNames": ["siderolabs/talos"],
       "commitMessageTopic": "Talos",
       "prBodyNotes": [
-        "### 🔧 Procédure d'upgrade Talos (klusterfox)\n\n⚠️ **Longhorn (replica=1, même partition que l'OS) → toujours utiliser `--preserve`, sinon risque de perte de données au reboot.**\n\n```bash\ncd talos\ntalhelper genconfig\ntalosctl validate --config clusterconfig/klusterfox-nucoumouk.yaml --mode metal\ntalosctl validate --config clusterconfig/klusterfox-nucsamere.yaml --mode metal\n\ntalhelper gencommand upgrade --extra-flags \"--preserve\"\n# vérifier la commande affichée (endpoint = control-plane) puis relancer avec | bash\n\n# attendre le reboot (~5 min), puis vérifier :\ntalosctl --talosconfig ./clusterconfig/talosconfig -n 192.168.1.21 -e 192.168.1.21 version\ntalosctl --talosconfig ./clusterconfig/talosconfig -n 192.168.1.20 -e 192.168.1.21 version\nkubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded   # doit être vide\n```"
+        "### 🔧 Checklist upgrade Talos (klusterfox)\n\n📖 Runbook complet : [docs/runbooks/upgrade-talos.md](https://github.com/rdartus/home-ops/blob/main/docs/runbooks/upgrade-talos.md)\n\n- [ ] Snapshot `etcd` + backup volumes critiques Longhorn (`replica=1`)\n- [ ] `cd talos && talhelper genconfig` puis `validate` et `diff` (vérifier `machine.install.image`)\n- [ ] Upgrade **nœud par nœud** (sans `--preserve`, supprimé en 1.14) : **`nucsamere` (.20, worker)** puis **`nucoumouk` (.21, control-plane)**\n- [ ] Entre chaque nœud : `talosctl health` + vérification volumes Longhorn `Healthy`/`Attached`\n- [ ] Vérifier `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`"
       ]
     },
     {
       "matchPackageNames": ["kubernetes/kubernetes"],
       "commitMessageTopic": "Kubernetes",
       "prBodyNotes": [
-        "### 🔧 Procédure d'upgrade Kubernetes (klusterfox)\n\n```bash\ncd talos\ntalhelper genconfig\ntalhelper gencommand upgrade-k8s\n# vérifier la commande affichée puis relancer avec | bash\n\nkubectl version\nkubectl get pods -n kube-system\n```"
+        "### 🔧 Checklist upgrade Kubernetes (klusterfox)\n\n📖 Runbook complet : [docs/runbooks/upgrade-talos.md](https://github.com/rdartus/home-ops/blob/main/docs/runbooks/upgrade-talos.md)\n\n- [ ] Vérifier la matrice de compatibilité Talos + Longhorn avant de monter de mineure (jamais sauter une mineure)\n- [ ] Snapshot `etcd`\n- [ ] `cd talos && talhelper genconfig` puis `talhelper gencommand upgrade-k8s --extra-flags \"--dry-run\"`\n- [ ] Lancer `upgrade-k8s` réel puis vérifier `kubectl version`, `talosctl health` et `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`"
       ]
     }
   ]

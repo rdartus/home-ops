@@ -8,16 +8,17 @@ Cette documentation décrit le dépôt GitOps, le cluster Kubernetes et les outi
 2. [Inventaire du dépôt et du cluster](inventory.md)
 3. [Procédures d'exploitation](operations.md)
 4. [Contexte structuré pour IA](ai-context.md)
-5. [Rapport d'audit sécurité et plan d'action (2026-12-17)](security-hardening-report-2026-12-17.md)
-6. [Spine d'architecture](../_bmad-output/initiative-home-ops/architecture-home-ops-2026-10-01/architecture-home-ops-2026-10-01.md)
+5. [Runbook upgrade Talos & Kubernetes](runbooks/upgrade-talos.md)
+6. [Rapport d'audit sécurité et plan d'action (2026-12-17)](security-hardening-report-2026-12-17.md)
+7. [Spine d'architecture](../_bmad-output/initiative-home-ops/architecture-home-ops-2026-10-01/architecture-home-ops-2026-10-01.md)
 
 ## Sources de vérité
 
 - L'état désiré Kubernetes et Flux est dans `kubernetes/`.
-- La définition Talos du cluster est dans `talos/talconfig.yaml`, `talos/talenv.yaml` et `talos/patches/`.
+- La définition Talos du cluster est dans `talos/talconfig.yaml` et `talos/patches/`.
 - Le provisioning historique et les procédures WSL/Ansible sont dans `ansible/README.md` et `ansible/`.
 - Les contrôles automatisés sont dans `scripts/`, `.githooks/` et `.github/workflows/gitops-validate.yaml`.
-- Les versions déclarées du cluster sont dans `talos/talconfig.yaml` et `talos/talenv.yaml`.
+- Les versions déclarées du cluster sont dans `talos/talconfig.yaml`.
 - Les secrets doivent rester chiffrés selon `.sops.yaml`.
 
 ## Statut documentaire
