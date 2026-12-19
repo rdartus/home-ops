@@ -12,4 +12,4 @@ spec:
     operation: copy
   url: oci://ghcr.io/goauthentik/helm-charts/authentik
   ref:
-    tag: "2026.11.0"
+    tag: "2026.11.1"
