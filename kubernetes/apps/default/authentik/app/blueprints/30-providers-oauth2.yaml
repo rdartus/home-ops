@@ -1,0 +1,792 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+version: 1
+metadata:
+  name: HomeOps - OAuth2 Providers
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: HomeOps - Core
+      required: true
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider Tor OIDC
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/tor/client_id
+      client_secret: !File /secrets/oidc/tor/client_secret
+      redirect_uris:
+        - url: "https://tor.dartus.fr/api/auth/oidc/callback"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, Group Membership]]
+        - !Find [authentik_core.propertymapping, [name, OIDC-Email-Verified]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for autobrr
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/autobrr/client_id
+      client_secret: !File /secrets/oidc/autobrr/client_secret
+      redirect_uris: []
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for books2
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/books/client_id
+      client_secret: !File /secrets/oidc/books/client_secret
+      redirect_uris:
+        - url: "https://books.dartus.fr/.*"
+          matching_mode: regex
+          redirect_uri_type: authorization
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for christmas
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/christmas/client_id
+      client_secret: !File /secrets/oidc/christmas/client_secret
+      redirect_uris:
+        - url: "https://christmas.dartus.fr/auth/oidc/redirect"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for coder
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/coder/client_id
+      client_secret: !File /secrets/oidc/coder/client_secret
+      redirect_uris:
+        - url: "https://code.dartus.fr/api/v2/users/oidc/callback"
+          matching_mode: strict
+          redirect_uri_type: authorization
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: hours=2
+      access_token_validity: hours=2
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=3
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, Group Membership]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for dawarich
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/dawarich/client_id
+      client_secret: !File /secrets/oidc/dawarich/client_secret
+      redirect_uris:
+        - url: "https://dawarich.dartus.fr/users/auth/openid_connect/callback"
+          matching_mode: strict
+          redirect_uri_type: authorization
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for filebrowser
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/filebrowser/client_id
+      client_secret: !File /secrets/oidc/filebrowser/client_secret
+      redirect_uris:
+        - url: "https://cloud.dartus.fr/api/auth/oidc/callback"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+      jwt_federation_sources:
+        - !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for ghostfolio
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/ghostfolio/client_id
+      client_secret: !File /secrets/oidc/ghostfolio/client_secret
+      redirect_uris:
+        - url: "https://budget.dartus.fr/api/auth/oidc/callback"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for grafana
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/grafana/client_id
+      client_secret: !File /secrets/oidc/grafana/client_secret
+      redirect_uris:
+        - url: "https://grafana.dartus.fr/login/generic_oauth"
+          matching_mode: strict
+        - url: https//grafana.dartus.fr/login/generic_oauth
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+      jwt_federation_sources:
+        - !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for home assistant
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/home-assistant/client_id
+      client_secret: !File /secrets/oidc/home-assistant/client_secret
+      redirect_uris: []
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: true
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for immich
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/immich/client_id
+      client_secret: !File /secrets/oidc/immich/client_secret
+      redirect_uris:
+        - url: "https://immich.dartus.fr/auth/login"
+          matching_mode: strict
+        - url: "app.immich:///oauth-callback"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+      jwt_federation_sources:
+        - !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for jellyfin
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/jellyfin/client_id
+      client_secret: !File /secrets/oidc/jellyfin/client_secret
+      redirect_uris:
+        - url: "https://stream.dartus.fr/sso/OID/redirect/Authentik"
+          matching_mode: regex
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, Group Membership]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+      jwt_federation_sources:
+        - !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for kavita
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/kavita/client_id
+      client_secret: !File /secrets/oidc/kavita/client_secret
+      redirect_uris:
+        - url: "https://kavita.dartus.fr/signin-oidc"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, Group Membership]]
+        - !Find [authentik_core.propertymapping, [name, OIDC-Email-Verified]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'offline_access'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+      jwt_federation_sources:
+        - !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for livres2
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/livres/client_id
+      client_secret: !File /secrets/oidc/livres/client_secret
+      redirect_uris:
+        - url: "https://livres.dartus.fr/.*"
+          matching_mode: regex
+          redirect_uri_type: authorization
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for mealie
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/mealie/client_id
+      client_secret: !File /secrets/oidc/mealie/client_secret
+      redirect_uris:
+        - url: "https://mealie.dartus.fr/login"
+          matching_mode: strict
+          redirect_uri_type: authorization
+        - url: "https://tandoor.dartus.fr/accounts/oidc/oidc/login/callback/"
+          matching_mode: strict
+          redirect_uri_type: authorization
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, OIDC-Email-Verified]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'offline_access'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+      authentication_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for paperless
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/paperless/client_id
+      client_secret: !File /secrets/oidc/paperless/client_secret
+      redirect_uris:
+        - url: "https://scan.dartus.fr/accounts/oidc/oidc/login/callback/"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for pgadmin
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/pgadmin/client_id
+      client_secret: !File /secrets/oidc/pgadmin/client_secret
+      redirect_uris:
+        - url: "https://pgadmin.dartus.fr/oauth2/authorize"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for tailscale
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/tailscale/client_id
+      client_secret: !File /secrets/oidc/tailscale/client_secret
+      redirect_uris:
+        - url: "https://tailscale.dartus.fr/admin/oidc/callback"
+          matching_mode: strict
+          redirect_uri_type: authorization
+        - url: "https://tailscale.dartus.fr/oidc/callback"
+          matching_mode: strict
+          redirect_uri_type: authorization
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+      jwt_federation_sources:
+        - !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for trek
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/trek/client_id
+      client_secret: !File /secrets/oidc/trek/client_secret
+      redirect_uris:
+        - url: "https://trek.dartus.fr/api/auth/oidc/callback"
+          matching_mode: strict
+          redirect_uri_type: authorization
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for upsnap
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - implicit
+        - hybrid
+        - refresh_token
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+      client_id: !File /secrets/oidc/upsnap/client_id
+      client_secret: !File /secrets/oidc/upsnap/client_secret
+      redirect_uris:
+        - url: "https://wol.dartus.fr/api/oauth2-redirect"
+          matching_mode: strict
+          redirect_uri_type: authorization
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: hours=1
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, OIDC-Email-Verified]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+  - model: authentik_providers_oauth2.oauth2provider
+    state: present
+    identifiers:
+      name: Provider for vault
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      client_type: confidential
+      grant_types:
+        - authorization_code
+        - hybrid
+        - implicit
+        - client_credentials
+        - password
+        - "urn:ietf:params:oauth:grant-type:device_code"
+        - refresh_token
+      client_id: !File /secrets/oidc/vault/client_id
+      client_secret: !File /secrets/oidc/vault/client_secret
+      redirect_uris:
+        - url: "https://vault.dartus.fr/ui/vault/auth/oidc/oidc/callback"
+          matching_mode: strict
+        - url: "https://vault.dartus.fr/oidc/callback"
+          matching_mode: strict
+        - url: "http://vault.dartus.fr/ui/vault/auth/oidc/oidc/callback"
+          matching_mode: strict
+        - url: "http://vault.dartus.fr/oidc/callback"
+          matching_mode: strict
+        - url: "http://localhost:8250/oidc/callback"
+          matching_mode: strict
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: minutes=5
+      refresh_token_validity: days=30
+      refresh_token_threshold: seconds=0
+      refresh_token_revoke_family_on_reuse: false
+      refresh_token_reuse_grace_period: seconds=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'offline_access'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+      authentication_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]

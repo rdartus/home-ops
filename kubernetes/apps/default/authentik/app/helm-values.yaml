@@ -202,6 +202,12 @@ global:
   volumeMounts:
     - name: authentik-data
       mountPath: /data
+    - name: authentik-config-secrets
+      mountPath: /secrets/authentik-config
+      readOnly: true
+    - name: authentik-oidc-secrets
+      mountPath: /secrets/oidc
+      readOnly: true
 
   # -- Additional volumes to all deployed Deployments.
   # @default -- `[]` (See [values.yaml])
@@ -209,6 +215,164 @@ global:
     - name: authentik-data
       persistentVolumeClaim:
         claimName: pvc-authentik-data
+    - name: authentik-config-secrets
+      secret:
+        secretName: authentik-key-secret
+        items:
+          - key: _gsuite-id
+            path: _gsuite-id
+          - key: _gsuite-secret
+            path: _gsuite-secret
+    - name: authentik-oidc-secrets
+      projected:
+        sources:
+          - secret:
+              name: authentik-oidc-autobrr
+              items:
+                - key: client_id
+                  path: autobrr/client_id
+                - key: client_secret
+                  path: autobrr/client_secret
+          - secret:
+              name: authentik-oidc-books
+              items:
+                - key: client_id
+                  path: books/client_id
+                - key: client_secret
+                  path: books/client_secret
+          - secret:
+              name: authentik-oidc-christmas
+              items:
+                - key: client_id
+                  path: christmas/client_id
+                - key: client_secret
+                  path: christmas/client_secret
+          - secret:
+              name: authentik-oidc-coder
+              items:
+                - key: client_id
+                  path: coder/client_id
+                - key: client_secret
+                  path: coder/client_secret
+          - secret:
+              name: authentik-oidc-dawarich
+              items:
+                - key: client_id
+                  path: dawarich/client_id
+                - key: client_secret
+                  path: dawarich/client_secret
+          - secret:
+              name: authentik-oidc-filebrowser
+              items:
+                - key: client_id
+                  path: filebrowser/client_id
+                - key: client_secret
+                  path: filebrowser/client_secret
+          - secret:
+              name: authentik-oidc-ghostfolio
+              items:
+                - key: client_id
+                  path: ghostfolio/client_id
+                - key: client_secret
+                  path: ghostfolio/client_secret
+          - secret:
+              name: authentik-oidc-grafana
+              items:
+                - key: client_id
+                  path: grafana/client_id
+                - key: client_secret
+                  path: grafana/client_secret
+          - secret:
+              name: authentik-oidc-home-assistant
+              items:
+                - key: client_id
+                  path: home-assistant/client_id
+                - key: client_secret
+                  path: home-assistant/client_secret
+          - secret:
+              name: authentik-oidc-immich
+              items:
+                - key: client_id
+                  path: immich/client_id
+                - key: client_secret
+                  path: immich/client_secret
+          - secret:
+              name: authentik-oidc-jellyfin
+              items:
+                - key: client_id
+                  path: jellyfin/client_id
+                - key: client_secret
+                  path: jellyfin/client_secret
+          - secret:
+              name: authentik-oidc-kavita
+              items:
+                - key: client_id
+                  path: kavita/client_id
+                - key: client_secret
+                  path: kavita/client_secret
+          - secret:
+              name: authentik-oidc-livres
+              items:
+                - key: client_id
+                  path: livres/client_id
+                - key: client_secret
+                  path: livres/client_secret
+          - secret:
+              name: authentik-oidc-mealie
+              items:
+                - key: client_id
+                  path: mealie/client_id
+                - key: client_secret
+                  path: mealie/client_secret
+          - secret:
+              name: authentik-oidc-paperless
+              items:
+                - key: client_id
+                  path: paperless/client_id
+                - key: client_secret
+                  path: paperless/client_secret
+          - secret:
+              name: authentik-oidc-pgadmin
+              items:
+                - key: client_id
+                  path: pgadmin/client_id
+                - key: client_secret
+                  path: pgadmin/client_secret
+          - secret:
+              name: authentik-oidc-tailscale
+              items:
+                - key: client_id
+                  path: tailscale/client_id
+                - key: client_secret
+                  path: tailscale/client_secret
+          - secret:
+              name: authentik-oidc-tor
+              items:
+                - key: client_id
+                  path: tor/client_id
+                - key: client_secret
+                  path: tor/client_secret
+          - secret:
+              name: authentik-oidc-trek
+              items:
+                - key: client_id
+                  path: trek/client_id
+                - key: client_secret
+                  path: trek/client_secret
+          - secret:
+              name: authentik-oidc-upsnap
+              items:
+                - key: client_id
+                  path: upsnap/client_id
+                - key: client_secret
+                  path: upsnap/client_secret
+          - secret:
+              name: authentik-oidc-vault
+              items:
+                - key: client_id
+                  path: vault/client_id
+                - key: client_secret
+                  path: vault/client_secret
 
 
 ## Authentik configuration
@@ -285,6 +449,7 @@ blueprints:
   # Only keys in the configMap ending with `.yaml` will be discovered and applied.
   configMaps:
     - authentik-pirate-blueprint
+    - authentik-config-blueprints
   # -- List of secrets to mount blueprints from.
   # Only keys in the secret ending with `.yaml` will be discovered and applied.
   secrets: []

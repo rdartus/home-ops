@@ -1,0 +1,621 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+version: 1
+metadata:
+  name: HomeOps - Applications
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: HomeOps - Core
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: HomeOps - Proxy Providers
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: HomeOps - OAuth2 Providers
+      required: true
+  - model: authentik_core.application
+    state: present
+    id: app-alertmanager
+    identifiers:
+      slug: alertmanager
+    attrs:
+      name: alertmanager
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for alertmanager]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-alertmanager
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-autobrr
+    identifiers:
+      slug: autobrr
+    attrs:
+      name: autobrr
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for autobrr]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-autobrr
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-books
+    identifiers:
+      slug: books
+    attrs:
+      name: books
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for books2]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-books
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-christmas
+    identifiers:
+      slug: christmas
+    attrs:
+      name: christmas
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for christmas]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-christmas
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-coder
+    identifiers:
+      slug: coder
+    attrs:
+      name: coder
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for coder]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-coder
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-dawarich
+    identifiers:
+      slug: dawarich
+    attrs:
+      name: dawarich
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for dawarich]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-dawarich
+      order: 0
+      group: !Find [authentik_core.group, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-filebrowser
+    identifiers:
+      slug: filebrowser
+    attrs:
+      name: filebrowser
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for filebrowser]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-filebrowser
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-ghostfolio
+    identifiers:
+      slug: ghostfolio
+    attrs:
+      name: ghostfolio
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for ghostfolio]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-ghostfolio
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-grafana
+    identifiers:
+      slug: grafana
+    attrs:
+      name: grafana
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for grafana]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-grafana
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-home-assistant
+    identifiers:
+      slug: home-assistant
+    attrs:
+      name: home assistant
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for home assistant]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-home-assistant
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-immich
+    identifiers:
+      slug: immich
+    attrs:
+      name: immich
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for immich]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-immich
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-jellyfin
+    identifiers:
+      slug: jellyfin
+    attrs:
+      name: jellyfin
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for jellyfin]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-jellyfin
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-kavita
+    identifiers:
+      slug: kavita
+    attrs:
+      name: kavita
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for kavita]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-kavita
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-livres
+    identifiers:
+      slug: livres
+    attrs:
+      name: livres
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for livres2]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-livres
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-longhorn
+    identifiers:
+      slug: longhorn
+    attrs:
+      name: longhorn
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for longhorn]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-longhorn
+      order: 0
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-mealie
+    identifiers:
+      slug: mealie
+    attrs:
+      name: mealie
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for mealie]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-mealie
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-paperless
+    identifiers:
+      slug: paperless
+    attrs:
+      name: paperless
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for paperless]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-paperless
+      order: 0
+      group: !Find [authentik_core.group, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-pgadmin
+    identifiers:
+      slug: pgadmin
+    attrs:
+      name: pgadmin
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for pgadmin]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-pgadmin
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-prometheus
+    identifiers:
+      slug: prometheus
+    attrs:
+      name: prometheus
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for prometheus]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-prometheus
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-prowlarr
+    identifiers:
+      slug: prowlarr
+    attrs:
+      name: prowlarr
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for prowlarr]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+      group: arr
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-prowlarr
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-prowlarr
+      order: 1
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, bypass local ip]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-radarr
+    identifiers:
+      slug: radarr
+    attrs:
+      name: radarr
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for radarr]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+      group: arr
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-radarr
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-sonarr
+    identifiers:
+      slug: sonarr
+    attrs:
+      name: sonarr
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for sonarr]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+      group: arr
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-sonarr
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-tailscale
+    identifiers:
+      slug: tailscale
+    attrs:
+      name: tailscale
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for tailscale]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+      meta_launch_url: "https://headscale.dartus.fr/admin/"
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-tailscale
+      order: 0
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, Pecor]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-tor
+    identifiers:
+      slug: tor
+    attrs:
+      name: tor
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider Tor OIDC]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+      group: arr
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-tor
+      order: 0
+      group: !Find [authentik_core.group, [name, Pirates]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-trek
+    identifiers:
+      slug: trek
+    attrs:
+      name: trek
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for trek]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_core.application
+    state: present
+    id: app-upsnap
+    identifiers:
+      slug: upsnap
+    attrs:
+      name: upsnap
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for upsnap]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-upsnap
+      order: 0
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
+    id: app-vault
+    identifiers:
+      slug: vault
+    attrs:
+      name: vault
+      provider: !Find [authentik_providers_oauth2.oauth2provider, [name, Provider for vault]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-vault
+      order: 0
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false

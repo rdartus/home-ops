@@ -156,6 +156,69 @@ data:
     path "kv-v2/data/zitadel" {
       capabilities = ["read"]
     }
+    path "kv-v2/data/autobrr" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/books/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/christmas" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/coder" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/dawarich/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/filebrowser" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/ghostfolio" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/homeassistant/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/immich" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/jellyfin/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/kavita/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/kubeprom/grafana" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/livres/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/mealie" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/paperless" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/pgadmin" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/scale/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/tor/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/trek/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/upsnap/config" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/vault/oidc" {
+      capabilities = ["read"]
+    }
   kubeprom-policy.json: |
 
     path "kv-v2/data/kubeprom/*" {

@@ -1,0 +1,158 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+version: 1
+metadata:
+  name: HomeOps - Users
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: HomeOps - Core
+      required: true
+  - model: authentik_core.user
+    state: present
+    identifiers:
+      username: caro.sacre@gmail.com
+    attrs:
+      name: Caroline Sacre
+      email: caro.sacre@gmail.com
+      is_active: true
+      path: goauthentik.io/sources/google
+      type: internal
+      groups:
+        - !Find [authentik_core.group, [name, Pecor]]
+      attributes:
+        goauthentik.io/user/sources:
+          - GoogleAuth
+  - model: authentik_core.user
+    state: present
+    identifiers:
+      username: chevauche.marie@gmail.com
+    attrs:
+      name: "Marie Chevauché"
+      email: chevauche.marie@gmail.com
+      is_active: true
+      path: goauthentik.io/sources/google
+      type: internal
+      groups:
+        - !Find [authentik_core.group, [name, Pirates]]
+      attributes:
+        email_verified: true
+        goauthentik.io/user/sources:
+          - GoogleAuth
+  - model: authentik_core.user
+    state: present
+    identifiers:
+      username: chevauche.romain@hotmail.fr
+    attrs:
+      name: Romain Chevauche
+      email: chevauche.romain@hotmail.fr
+      is_active: true
+      path: goauthentik.io
+      type: internal
+      groups:
+        - !Find [authentik_core.group, [name, Pecor]]
+  - model: authentik_core.user
+    state: present
+    identifiers:
+      username: dartus.thierry@gmail.com
+    attrs:
+      name: Thierry Dartus
+      email: dartus.thierry@gmail.com
+      is_active: true
+      path: goauthentik.io/sources/google
+      type: internal
+      groups:
+        - !Find [authentik_core.group, [name, Pecor]]
+      attributes:
+        goauthentik.io/user/sources:
+          - GoogleAuth
+  - model: authentik_core.user
+    state: present
+    identifiers:
+      username: hallais.elliot@gmail.com
+    attrs:
+      name: Elliot Hallais
+      email: hallais.elliot@gmail.com
+      is_active: true
+      path: goauthentik.io/sources/google
+      type: internal
+      groups:
+        - !Find [authentik_core.group, [name, Pirates]]
+      attributes:
+        goauthentik.io/user/sources:
+          - GoogleAuth
+  - model: authentik_core.user
+    state: present
+    identifiers:
+      username: pm@dartus.fr
+    attrs:
+      name: Pierre-Marie Dartus
+      email: pm@dartus.fr
+      is_active: true
+      path: goauthentik.io/sources/google
+      type: internal
+      groups:
+        - !Find [authentik_core.group, [name, Pecor]]
+      attributes:
+        goauthentik.io/user/sources:
+          - GoogleAuth
+  - model: authentik_core.user
+    state: present
+    identifiers:
+      username: richard.dartus@gmail.com
+    attrs:
+      name: Richard Dartus
+      email: richard.dartus@gmail.com
+      is_active: true
+      path: goauthentik.io/sources/google
+      type: internal
+      groups:
+        - !Find [authentik_core.group, [name, authentik Admins]]
+      attributes:
+        email_verified: true
+        goauthentik.io/user/sources:
+          - GoogleAuth
+  - model: authentik_sources_oauth.useroauthsourceconnection
+    state: present
+    identifiers:
+      user: !Find [authentik_core.user, [username, caro.sacre@gmail.com]]
+      source: !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+      identifier: "103682698152272657071"
+    attrs: {}
+  - model: authentik_sources_oauth.useroauthsourceconnection
+    state: present
+    identifiers:
+      user: !Find [authentik_core.user, [username, chevauche.marie@gmail.com]]
+      source: !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+      identifier: "106338120951681454660"
+    attrs: {}
+  - model: authentik_sources_oauth.useroauthsourceconnection
+    state: present
+    identifiers:
+      user: !Find [authentik_core.user, [username, dartus.thierry@gmail.com]]
+      source: !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+      identifier: "108376954997624475600"
+    attrs: {}
+  - model: authentik_sources_oauth.useroauthsourceconnection
+    state: present
+    identifiers:
+      user: !Find [authentik_core.user, [username, hallais.elliot@gmail.com]]
+      source: !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+      identifier: "103930241850680380826"
+    attrs: {}
+  - model: authentik_sources_oauth.useroauthsourceconnection
+    state: present
+    identifiers:
+      user: !Find [authentik_core.user, [username, pm@dartus.fr]]
+      source: !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+      identifier: "103369146570062827632"
+    attrs: {}
+  - model: authentik_sources_oauth.useroauthsourceconnection
+    state: present
+    identifiers:
+      user: !Find [authentik_core.user, [username, richard.dartus@gmail.com]]
+      source: !Find [authentik_sources_oauth.oauthsource, [slug, google]]
+      identifier: "102842956537797516434"
+    attrs: {}

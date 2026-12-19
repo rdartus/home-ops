@@ -1,0 +1,159 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+version: 1
+metadata:
+  name: HomeOps - Core
+  labels:
+    blueprints.goauthentik.io/instantiate: "true"
+entries:
+  - model: authentik_core.group
+    state: present
+    id: group-pecor
+    identifiers:
+      name: Pecor
+    attrs:
+      is_superuser: false
+  - model: authentik_core.group
+    state: present
+    id: group-pirates
+    identifiers:
+      name: Pirates
+    attrs:
+      is_superuser: false
+      parents:
+        - !KeyOf group-pecor
+  - model: authentik_providers_oauth2.scopemapping
+    state: present
+    identifiers:
+      name: Group Membership
+    attrs:
+      scope_name: groups
+      expression: "return [group.name for group in user.ak_groups.all()]"
+      description: See Which Groups you belong to
+  - model: authentik_providers_oauth2.scopemapping
+    state: present
+    identifiers:
+      name: OIDC-Email-Verified
+    attrs:
+      scope_name: email
+      expression: |-
+        return {
+            "email": request.user.email,
+            "email_verified": request.user.attributes.get("email_verified", False)
+        }
+  - model: authentik_policies_expression.expressionpolicy
+    state: present
+    id: policy-pirates
+    identifiers:
+      name: Pirates
+    attrs:
+      execution_logging: false
+      expression: "return any(ak_is_group_member(request.user, name=group) for group in [\"Pirates\", \"authentik Admins\"])"
+  - model: authentik_policies_expression.expressionpolicy
+    state: present
+    id: policy-pecor
+    identifiers:
+      name: Pecor
+    attrs:
+      execution_logging: true
+      expression: "return any(ak_is_group_member(request.user, name=group) for group in [\"Pecor\", \"Pirates\", \"authentik Admins\"])"
+  - model: authentik_policies_expression.expressionpolicy
+    state: present
+    id: policy-bypass-local-ip
+    identifiers:
+      name: bypass local ip
+    attrs:
+      execution_logging: true
+      expression: |-
+        if request.http_request.client_ip == "192.168.1.16":
+             return True
+        elif request.http_request.client_ip == "192.168.1.14":
+             return True
+        else :
+          return False
+  - model: authentik_policies_expression.expressionpolicy
+    state: present
+    id: policy-name-google
+    identifiers:
+      name: NameGoogle
+    attrs:
+      execution_logging: false
+      expression: |-
+        email = request.context["prompt_data"]["email"]
+        # Direct set username to email
+        request.context["prompt_data"]["username"] = email
+        # Set username to email without domain
+        # request.context["prompt_data"]["username"] = email.split("@")[0]
+        return False
+  - model: authentik_sources_oauth.oauthsource
+    state: present
+    id: source-google
+    identifiers:
+      slug: google
+    attrs:
+      name: GoogleAuth
+      enabled: true
+      provider_type: google
+      authentication_flow: !Find [authentik_flows.flow, [slug, default-source-authentication]]
+      enrollment_flow: !Find [authentik_flows.flow, [slug, default-source-enrollment]]
+      user_matching_mode: identifier
+      group_matching_mode: identifier
+      user_path_template: "goauthentik.io/sources/%(slug)s"
+      policy_engine_mode: any
+      consumer_key: !File /secrets/authentik-config/_gsuite-id
+      consumer_secret: !File /secrets/authentik-config/_gsuite-secret
+      authorization_url: "https://accounts.google.com/o/oauth2/v2/auth"
+      access_token_url: "https://oauth2.googleapis.com/token"
+      profile_url: "https://openidconnect.googleapis.com/v1/userinfo"
+      oidc_jwks_url: "https://www.googleapis.com/oauth2/v3/certs"
+      authorization_code_auth_method: basic_auth
+      pkce: none
+  - model: authentik_stages_identification.identificationstage
+    state: present
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      user_fields:
+        - username
+        - email
+      password_stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+      case_insensitive_matching: true
+      show_matched_user: true
+      show_source_labels: true
+      sources:
+        - !KeyOf source-google
+  - model: authentik_stages_user_write.userwritestage
+    state: present
+    identifiers:
+      name: default-source-enrollment-write
+    attrs:
+      user_creation_mode: always_create
+      create_users_group: !KeyOf group-pecor
+  - model: authentik_stages_prompt.promptstage
+    state: present
+    id: stage-enrollment-prompt
+    identifiers:
+      name: default-source-enrollment-prompt
+    attrs:
+      fields:
+        - !Find [authentik_stages_prompt.prompt, [name, default-source-enrollment-field-username]]
+      validation_policies:
+        - !KeyOf policy-name-google
+  - model: authentik_flows.flowstagebinding
+    state: present
+    id: enrollment-prompt-binding
+    identifiers:
+      target: !Find [authentik_flows.flow, [slug, default-source-enrollment]]
+      stage: !KeyOf stage-enrollment-prompt
+      order: 0
+    attrs: {}
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf enrollment-prompt-binding
+      policy: !KeyOf policy-name-google
+      order: 0
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false

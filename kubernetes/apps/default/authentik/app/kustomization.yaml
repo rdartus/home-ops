@@ -10,6 +10,7 @@ resources:
   - ./authentik-secret-db.yaml
   - ./authentik-secret-default.yaml
   - ./authentik-secret-key.yaml
+  - ./authentik-secrets-oidc.yaml
   - ./authentik-secret-smtp.yaml
   - ./pvc-authentik-data.yaml
   - ./pirate-assets-server.yaml
@@ -24,6 +25,15 @@ configMapGenerator:
   - name: authentik-pirate-blueprint
     files:
       - pirate-branding.yaml=./blueprints/pirate-branding.yaml
+    options:
+      disableNameSuffixHash: true
+  - name: authentik-config-blueprints
+    files:
+      - 00-core.yaml=./blueprints/00-core.yaml
+      - 10-users.yaml=./blueprints/10-users.yaml
+      - 20-providers-proxy.yaml=./blueprints/20-providers-proxy.yaml
+      - 30-providers-oauth2.yaml=./blueprints/30-providers-oauth2.yaml
+      - 40-applications.yaml=./blueprints/40-applications.yaml
     options:
       disableNameSuffixHash: true
 configurations:
