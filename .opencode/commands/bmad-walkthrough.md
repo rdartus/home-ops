@@ -1,5 +1,7 @@
 ---
-description: "Walk the user through reviewing a change: what it is for, what to look at closely, and how to test it. Use when the user says \"walkthrough\", \"walk me through this change\", or \"human review\""
+description: "Guide a human review of a commit, PR, file, or directory. Use when invoked by name"
 ---
 
-@skills/bmad-walkthrough
+Load and follow `.agents/skills/bmad-walkthrough/SKILL.md` completely.
+
+User request: $ARGUMENTS

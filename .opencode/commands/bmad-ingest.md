@@ -1,0 +1,7 @@
+---
+description: "Turns a transcript, thread, voice memo or long document into a cited note agents can act on. Use when the user says \"ingest this\", \"process this transcript\", \"make notes from this thread or recording\" or \"what came out of this meeting\"."
+---
+
+Load and follow `.agents/skills/bmad-ingest/SKILL.md` completely.
+
+User request: $ARGUMENTS

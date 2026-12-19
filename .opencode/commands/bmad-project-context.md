@@ -2,4 +2,6 @@
 description: "Set up, adopt, refresh, or audit a repository's agent instructions (the AGENTS.md block) so AI agents work well in that repo. Also records observed agent mistakes as pitfalls. Use when invoked by name"
 ---
 
-@skills/bmad-project-context
+Load and follow `.agents/skills/bmad-project-context/SKILL.md` completely.
+
+User request: $ARGUMENTS

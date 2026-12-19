@@ -1,5 +1,7 @@
 ---
-description: "Generate automated API and end-to-end tests for implemented features. Use when the user says \"create qa automated tests for [feature]\""
+description: "Add end-to-end and API tests for features that already work, following the project's existing test harness. Use when the user asks for e2e tests, API tests, or automated coverage of an existing feature, or says \"create qa automated tests for [feature]\". Not for unit tests on work in flight, which the build writes."
 ---
 
-@skills/bmad-qa-generate-e2e-tests
+Load and follow `.agents/skills/bmad-qa-generate-e2e-tests/SKILL.md` completely.
+
+User request: $ARGUMENTS

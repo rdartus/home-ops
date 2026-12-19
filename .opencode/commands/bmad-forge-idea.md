@@ -1,5 +1,7 @@
 ---
-description: "Test a half-formed idea in a questioning conversation, with different personas probing its weak points, until the user can act on it or drop it with confidence. Optionally writes a short brief for planning skills to build on. Use when the user says 'forge an idea', 'pressure-test this idea', 'stress-test my thinking', or 'harden this idea'"
+description: "Test a half-formed idea in a questioning conversation, with different personas probing its weak points, until the user can act on it or drop it with confidence. Leaves a short record of what survived, which planning skills can build on. Use when the user says 'forge an idea', 'pressure-test this idea', 'stress-test my thinking', or 'harden this idea'"
 ---
 
-@skills/bmad-forge-idea
+Load and follow `.agents/skills/bmad-forge-idea/SKILL.md` completely.
+
+User request: $ARGUMENTS

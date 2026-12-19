@@ -9,7 +9,7 @@ Cette documentation décrit le dépôt GitOps, le cluster Kubernetes et les outi
 3. [Procédures d'exploitation](operations.md)
 4. [Contexte structuré pour IA](ai-context.md)
 5. [Rapport d'audit sécurité et plan d'action (2026-12-17)](security-hardening-report-2026-12-17.md)
-6. [Spine d'architecture](../_bmad-output/planning-artifacts/architecture/architecture-home-ops-2026-10-01/ARCHITECTURE-SPINE.md)
+6. [Spine d'architecture](../_bmad-output/initiative-home-ops/architecture-home-ops-2026-10-01/architecture-home-ops-2026-10-01.md)
 
 ## Sources de vérité
 
