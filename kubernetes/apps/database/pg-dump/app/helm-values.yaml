@@ -274,7 +274,7 @@ controllers:
           # -- image repository
           repository: postgres
           # -- image tag
-          tag: 18@sha256:22c89fe0d0f507606260237fd55e51f6137f58b2d5bcf6152242b96d9fe8f9a4
+          tag: 19@sha256:20b384dbfbfa8097f8714aac02995252948d22b8592121637f3dac525d031752
           # -- image pull policy
           pullPolicy: IfNotPresent
 
