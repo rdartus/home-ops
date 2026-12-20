@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = []
+# ///
 """Generate clean, CSS-animated pirate ship SVGs synchronized with Paris solar ephemeris.
 
 Produces:

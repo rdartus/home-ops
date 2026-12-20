@@ -21,8 +21,13 @@ if [[ ! -f "$SCRIPT" ]]; then
   exit 0
 fi
 
+if ! command -v uv >/dev/null 2>&1; then
+  echo "[pre-commit] uv is required to run flux-graph.py (https://docs.astral.sh/uv/), aborting commit." >&2
+  exit 1
+fi
+
 echo "[pre-commit] Regenerating Flux dependency graph…"
-python3 "$SCRIPT" --update-readme
+uv run "$SCRIPT" --update-readme
 
 # Stage the README so the updated graph is included in the commit
 git add README.md

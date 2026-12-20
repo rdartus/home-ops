@@ -1,13 +1,19 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#     "pyyaml",
+# ]
+# ///
 """
 flux-graph.py — Generate a Mermaid dependency graph from Flux Kustomization files.
 
 Usage:
-  python3 scripts/flux-graph.py                  # simple graph (default)
-  python3 scripts/flux-graph.py --full           # full graph: subgraphs + all edges
-  python3 scripts/flux-graph.py --update-readme  # patch the README in-place
-  python3 scripts/flux-graph.py --namespace default  # filter to one namespace
-  python3 scripts/flux-graph.py --include-archive    # include _archive/ files
+  uv run scripts/flux-graph.py                  # simple graph (default)
+  uv run scripts/flux-graph.py --full           # full graph: subgraphs + all edges
+  uv run scripts/flux-graph.py --update-readme  # patch the README in-place
+  uv run scripts/flux-graph.py --namespace default  # filter to one namespace
+  uv run scripts/flux-graph.py --include-archive    # include _archive/ files
 
 Simple mode (default):
   - Flat graph, no subgraphs.
@@ -28,7 +34,7 @@ from pathlib import Path
 try:
     import yaml
 except ImportError:
-    sys.exit("PyYAML is required: pip install pyyaml")
+    sys.exit("PyYAML is required: run with `uv run scripts/flux-graph.py`")
 
 # ── config ────────────────────────────────────────────────────────────────────
 

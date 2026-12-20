@@ -16,6 +16,7 @@ spec:
       retries: 0
   upgrade:
     cleanupOnFail: true
+    force: true
     remediation:
       strategy: rollback
       retries: 0

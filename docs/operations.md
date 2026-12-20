@@ -14,7 +14,7 @@ Le hook pre-commit valide les références Kustomize staged, régénère le grap
 
 ## Hooks Git et intégrité documentaire
 
-Le hook `pre-commit` est bloquant : il exige `scripts/validate-kustomization-paths.sh`, valide les Kustomizations staged, puis exécute `python3 scripts/flux-graph.py --update-readme` et ajoute `README.md` au commit. Le graphe Mermaid de `README.md` ne doit donc pas être modifié manuellement.
+Le hook `pre-commit` est bloquant : il exige `scripts/validate-kustomization-paths.sh` et `uv`, valide les Kustomizations staged, puis exécute `uv run scripts/flux-graph.py --update-readme` et ajoute `README.md` au commit. Le graphe Mermaid de `README.md` ne doit donc pas être modifié manuellement.
 
 Le hook `pre-push` est bloquant : il exige `scripts/flux-preflight.sh` et lance le build Flux dry-run sur les Kustomizations actives. Les deux hooks utilisent `set -euo pipefail` ; une dépendance manquante ou une validation en échec arrête l'opération.
 
@@ -36,7 +36,7 @@ bash scripts/flux-preflight.sh --include-archive
 ## Mettre à jour le graphe
 
 ```bash
-python3 scripts/flux-graph.py --update-readme
+uv run scripts/flux-graph.py --update-readme
 ```
 
 Le script lit les `ks.yaml`, extrait les `dependsOn` et remplace le bloc Mermaid de la section `Cluster layout` dans `README.md`.
