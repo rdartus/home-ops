@@ -351,7 +351,7 @@ additionalPrometheusRulesMap:
               description: "local-path ne fait respecter aucun quota — namespace {{ $labels.namespace }}, risque de saturation silencieuse du disque hôte."
             expr: |
               (
-                kubelet_volume_stats_used_bytes
+                max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)
                 / on(namespace, persistentvolumeclaim)
                 kube_persistentvolumeclaim_resource_requests_storage_bytes
               ) * on(namespace, persistentvolumeclaim) group_left(storageclass)
