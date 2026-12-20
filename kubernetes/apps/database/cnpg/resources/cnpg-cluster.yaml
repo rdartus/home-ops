@@ -20,9 +20,6 @@ spec:
   # imageName: ghcr.io/cloudnative-pg/postgresql:17.0
 
   imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1@sha256:392b53675b403d6a2c72b673cc488a7c272514755dd818c622fb9ce4665193c4
-  postgresql:
-    shared_preload_libraries:
-      - "vchord.so"
 
 
   primaryUpdateStrategy: unsupervised
@@ -85,14 +82,7 @@ spec:
       passwordSecret:
         name: vauban-secret
     - name: mich
-      connectionLimit: -1
-      inherit: true
-      ensure: present
-      comment: immich user - needs admin for backup 
-      login: true
-      superuser: true
-      passwordSecret:
-        name: mich-secret
+      ensure: absent
     - name: paper
       connectionLimit: -1
       inherit: true
@@ -133,9 +123,6 @@ spec:
       owner: postgres
       secret:
         name: superuser-secret
-      postInitSQL:
-        - ALTER SYSTEM SET search_path TO "$user", public, vectors;
-        - CREATE EXTENSION IF NOT EXISTS vchord CASCADE;
 
   # env:
   #   - name: LD_PRELOAD
