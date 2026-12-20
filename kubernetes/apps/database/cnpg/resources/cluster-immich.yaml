@@ -7,7 +7,7 @@ metadata:
   namespace: database
 spec:
   instances: 1
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1@sha256:392b53675b403d6a2c72b673cc488a7c272514755dd818c622fb9ce4665193c4
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-202612140810-minimal-trixie@sha256:bd26815770c863bc4b93365fa90a978b7c82003e4795bd371250cecc5de6637b
 
   primaryUpdateStrategy: unsupervised
   enableSuperuserAccess: true
@@ -16,7 +16,14 @@ spec:
 
   postgresql:
     shared_preload_libraries:
-      - "vchord.so"
+      - "vchord"
+    extensions:
+      - name: pgvector
+        image:
+          reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-19-trixie@sha256:791583eba7f8ac1c213baf1aa411fe32c736ae3f8f10c6f3ab921c362d79358f
+      - name: vchord
+        image:
+          reference: ghcr.io/pgsty/cnpg/vchord:1.5.0-19@sha256:b153163e0c6d131f946849c9fb18b4e40bd5da375d83585a0bcc45af84c0893f
     parameters:
       max_connections: "200"
       shared_buffers: "512MB"
