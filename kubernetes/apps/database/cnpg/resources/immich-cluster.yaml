@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/refs/heads/main/postgresql.cnpg.io/cluster_v1.json
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: immich-cluster
+  namespace: database
+spec:
+  instances: 1
+  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1@sha256:392b53675b403d6a2c72b673cc488a7c272514755dd818c622fb9ce4665193c4
+
+  primaryUpdateStrategy: unsupervised
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: superuser-secret
+
+  postgresql:
+    shared_preload_libraries:
+      - "vchord.so"
+    parameters:
+      max_connections: "200"
+      shared_buffers: "512MB"
+      effective_io_concurrency: "200"
+
+  bootstrap:
+    initdb:
+      database: immich
+      owner: mich
+      secret:
+        name: mich-secret
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS vchord CASCADE;
+        - CREATE EXTENSION IF NOT EXISTS earthdistance CASCADE;
+        - CREATE EXTENSION IF NOT EXISTS pg_trgm;
+        - CREATE EXTENSION IF NOT EXISTS unaccent;
+        - CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+  managed:
+    roles:
+      - name: mich
+        connectionLimit: -1
+        inherit: true
+        ensure: present
+        comment: "immich dedicated owner (isolated cluster)"
+        login: true
+        superuser: true
+        passwordSecret:
+          name: mich-secret
+
+  storage:
+    size: 1Gi
+
+  resources:
+    requests:
+      memory: 512Mi
+    limits:
+      memory: 2Gi
