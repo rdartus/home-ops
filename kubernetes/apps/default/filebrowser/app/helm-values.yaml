@@ -29,7 +29,7 @@ controllers:
         env:
           FILEBROWSER_CONFIG: "/config/config.yaml"
           # FILEBROWSER_DATABASE: "/database/filebrowser.sqlite"
-          FILEBROWSER_DEVMODE: true 
+          FILEBROWSER_DEVMODE: false 
           FILEBROWSER_ADMIN_PASSWORD: 
             valueFrom:
               secretKeyRef:
