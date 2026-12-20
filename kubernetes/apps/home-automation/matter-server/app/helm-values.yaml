@@ -35,7 +35,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/matter-js/matterjs-server
-          tag: 1.6.1
+          tag: 1.6.2@sha256:586a52ccca1f6818f852751c0df6668a5111fc25384bb24478a27b566b994dbb
         env:
           TZ: Europe/Paris
           LOG_LEVEL: info

@@ -1,201 +1,201 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
 ---
 controllers:
-  main:
-    enabled: true
-    type: cronjob
-    cronjob:
-      concurrencyPolicy: Forbid
-      startingDeadlineSeconds: 900
-      successfulJobsHistory: 1
-      failedJobsHistory: 3
-      schedule: "20 * * * *"
-    containers:
-      main:
-        dependsOn: []
-        image:
-          repository: postgres
-          tag: 18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
-          # -- image pull policy
-          pullPolicy: IfNotPresent
-        command:
-          - /bin/sh
-          - -c
-          - |
-            set -eu
-            mkdir -p /nas
-            find /nas -maxdepth 1 -type f -name '.dump_*.tmp' -delete
-            found=0
-            for source in /db/dump_*; do
-              [ -f "$source" ] || continue
-              found=1
-              name=${source##*/}
-              temporary="/nas/.${name}.tmp"
-              target="/nas/${name}"
-              rm -f "$temporary"
-              cp "$source" "$temporary"
-              mv -f "$temporary" "$target"
-            done
-            find /nas -maxdepth 1 -type f -name 'dump_*' -mtime +30 -delete
-            [ "$found" -eq 1 ]
+main:
+  enabled: true
+  type: cronjob
+  cronjob:
+    concurrencyPolicy: Forbid
+    startingDeadlineSeconds: 900
+    successfulJobsHistory: 1
+    failedJobsHistory: 3
+    schedule: "20 * * * *"
+  containers:
+    main:
+      dependsOn: []
+      image:
+        repository: postgres
+        tag: 18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        # -- image pull policy
+        pullPolicy: IfNotPresent
+      command:
+        - /bin/sh
+        - -c
+        - |
+          set -eu
+          mkdir -p /nas
+          find /nas -maxdepth 1 -type f -name '.dump_*.tmp' -delete
+          found=0
+          for source in /db/dump_*; do
+            [ -f "$source" ] || continue
+            found=1
+            name=${source##*/}
+            temporary="/nas/.${name}.tmp"
+            target="/nas/${name}"
+            rm -f "$temporary"
+            cp "$source" "$temporary"
+            mv -f "$temporary" "$target"
+          done
+          find /nas -maxdepth 1 -type f -name 'dump_*' -mtime +30 -delete
+          [ "$found" -eq 1 ]
 
-  publisher:
-    # Publie une fois par jour l'ensemble des dumps horaires, après le dump de minuit.
-    enabled: true
-    type: cronjob
-    cronjob:
-      concurrencyPolicy: Forbid
-      startingDeadlineSeconds: 900
-      successfulJobsHistory: 1
-      failedJobsHistory: 3
-      schedule: "30 0 * * *"
-    containers:
-      main:
-        image:
-          # Image générique : git + git-lfs + openssh installés au démarrage (voir ligne apk).
-          # Recommandé : une image préconstruite avec ces 3 paquets, et supprimer la ligne apk.
-          repository: docker.io/library/alpine
-          tag: 3.25
-          pullPolicy: IfNotPresent
-        command:
-          - /bin/sh
-          - -c
-          - |
-            set -eu
-            apk add --no-cache git git-lfs openssh-client >/dev/null
+publisher:
+  # Publie une fois par jour l'ensemble des dumps horaires, après le dump de minuit.
+  enabled: true
+  type: cronjob
+  cronjob:
+    concurrencyPolicy: Forbid
+    startingDeadlineSeconds: 900
+    successfulJobsHistory: 1
+    failedJobsHistory: 3
+    schedule: "30 0 * * *"
+  containers:
+    main:
+      image:
+        # Image générique : git + git-lfs + openssh installés au démarrage (voir ligne apk).
+        # Recommandé : une image préconstruite avec ces 3 paquets, et supprimer la ligne apk.
+        repository: docker.io/library/alpine
+        tag: 3.25
+        pullPolicy: IfNotPresent
+      command:
+        - /bin/sh
+        - -c
+        - |
+          set -eu
+          apk add --no-cache git git-lfs openssh-client >/dev/null
 
-            export HOME=/work/home
-            repository="git@gitlab.com:k3s-pi1/dump-k3s.git"
-            worktree=/work/repo
-            rm -rf "$worktree"
-            mkdir -p "$HOME"
-            install -m 0600 /config/key /work/ssh_key
-            trap 'rm -f /work/ssh_key' EXIT
-            export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/gitlab/known_hosts -o IdentitiesOnly=yes -i /work/ssh_key'
+          export HOME=/work/home
+          repository="git@gitlab.com:k3s-pi1/dump-k3s.git"
+          worktree=/work/repo
+          rm -rf "$worktree"
+          mkdir -p "$HOME"
+          install -m 0600 /config/key /work/ssh_key
+          trap 'rm -f /work/ssh_key' EXIT
+          export GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/gitlab/known_hosts -o IdentitiesOnly=yes -i /work/ssh_key'
 
-            git config --global user.name "home-ops backup"
-            git config --global user.email "home-ops-backup@noreply.invalid"
-            # Sans ça, `git add` n'applique pas le filtre clean et commit les dumps bruts au lieu de pointeurs LFS
-            git lfs install --skip-repo
+          git config --global user.name "home-ops backup"
+          git config --global user.email "home-ops-backup@noreply.invalid"
+          # Sans ça, `git add` n'applique pas le filtre clean et commit les dumps bruts au lieu de pointeurs LFS
+          git lfs install --skip-repo
 
-            # Pas besoin de télécharger les anciens dumps : on les remplace tous
-            GIT_LFS_SKIP_SMUDGE=1 git clone --branch main --single-branch "$repository" "$worktree"
-            cd "$worktree"
+          # Pas besoin de télécharger les anciens dumps : on les remplace tous
+          GIT_LFS_SKIP_SMUDGE=1 git clone --branch main --single-branch "$repository" "$worktree"
+          cd "$worktree"
 
-            main_sha=$(git rev-parse HEAD)
-            git fetch origin refs/heads/previous:refs/remotes/origin/previous 2>/dev/null || true
-            previous_sha=$(git rev-parse --verify -q refs/remotes/origin/previous || true)
+          main_sha=$(git rev-parse HEAD)
+          git fetch origin refs/heads/previous:refs/remotes/origin/previous 2>/dev/null || true
+          previous_sha=$(git rev-parse --verify -q refs/remotes/origin/previous || true)
 
-            git lfs track 'dump_*'
+          git lfs track 'dump_*'
 
-            find . -maxdepth 1 -type f -name 'dump_*' -delete
-            found=0
-            for source in /db/dump_*; do
-              [ -f "$source" ] || continue
-              found=1
-              name=${source##*/}
-              cp "$source" "./.${name}.tmp"
-              mv "./.${name}.tmp" "./${name}"
-            done
-            if [ "$found" -ne 1 ]; then
-              echo "Aucun dump trouvé dans /db" >&2
-              exit 1
-            fi
+          find . -maxdepth 1 -type f -name 'dump_*' -delete
+          found=0
+          for source in /db/dump_*; do
+            [ -f "$source" ] || continue
+            found=1
+            name=${source##*/}
+            cp "$source" "./.${name}.tmp"
+            mv "./.${name}.tmp" "./${name}"
+          done
+          if [ "$found" -ne 1 ]; then
+            echo "Aucun dump trouvé dans /db" >&2
+            exit 1
+          fi
 
-            git add -A -- .
-            changed=0
-            if [ -n "$(git status --porcelain)" ]; then
-              changed=1
-              git commit -m "Publish PostgreSQL dumps"
-              git lfs push origin HEAD
-            fi
+          git add -A -- .
+          changed=0
+          if [ -n "$(git status --porcelain)" ]; then
+            changed=1
+            git commit -m "Publish PostgreSQL dumps"
+            git lfs push origin HEAD
+          fi
 
-            # Le 1er du mois : on fige l'état précédent de main dans la branche "previous"
-            if [ "$(date +%d)" = "01" ]; then
-              git push origin "$main_sha:refs/heads/previous" \
-                --force-with-lease="refs/heads/previous:${previous_sha}"
-            fi
+          # Le 1er du mois : on fige l'état précédent de main dans la branche "previous"
+          if [ "$(date +%d)" = "01" ]; then
+            git push origin "$main_sha:refs/heads/previous" \
+              --force-with-lease="refs/heads/previous:${previous_sha}"
+          fi
 
-            if [ "$changed" -eq 1 ]; then
-              git push origin HEAD:refs/heads/main
-            fi
+          if [ "$changed" -eq 1 ]; then
+            git push origin HEAD:refs/heads/main
+          fi
 
-  sync:
-    # Publish the completed hourly dump set once per day, after the midnight dump.
-    enabled: true
-    type: cronjob
-    cronjob:
-      concurrencyPolicy: Forbid
-      startingDeadlineSeconds: 900
-      successfulJobsHistory: 1
-      failedJobsHistory: 3
-      schedule: "30 0 * * *"
-    containers:
-      gitsync:
-        dependsOn: []
-        image:
-          repository: ghcr.io/rdartus/git-sync
-          tag: latest@sha256:4d002b01767e44a2e8727b1680f983cafe2e886f24b2c006844f8ba8cae10c9a
-          # -- image pull policy
-          pullPolicy: IfNotPresent
-        args: 
-          - --repo=git@gitlab.com:k3s-pi1/dump-k3s.git
-          - --depth=1
-          - --period=1500s
-          - --link=dump-k3s
-          - --ref=main
-          - --root=/data
-          - --ssh-known-hosts=false
-          - --git-config-add=safe.directory:/data
-          - --ssh-key-file=/config/key
-          - --git-lfs=true
-          - --verbose=9
-          - --exechook-timeout=300s
-          - --sync-timeout=300s
-          - --one-time
+sync:
+  # Publish the completed hourly dump set once per day, after the midnight dump.
+  enabled: true
+  type: cronjob
+  cronjob:
+    concurrencyPolicy: Forbid
+    startingDeadlineSeconds: 900
+    successfulJobsHistory: 1
+    failedJobsHistory: 3
+    schedule: "30 0 * * *"
+  containers:
+    gitsync:
+      dependsOn: []
+      image:
+        repository: ghcr.io/rdartus/git-sync
+        tag: latest@sha256:4d002b01767e44a2e8727b1680f983cafe2e886f24b2c006844f8ba8cae10c9a
+        # -- image pull policy
+        pullPolicy: IfNotPresent
+      args: 
+        - --repo=git@gitlab.com:k3s-pi1/dump-k3s.git
+        - --depth=1
+        - --period=1500s
+        - --link=dump-k3s
+        - --ref=main
+        - --root=/data
+        - --ssh-known-hosts=false
+        - --git-config-add=safe.directory:/data
+        - --ssh-key-file=/config/key
+        - --git-lfs=true
+        - --verbose=9
+        - --exechook-timeout=300s
+        - --sync-timeout=300s
+        - --one-time
 
 configMaps:
-  known-hosts:
-    enabled: true
-    data:
-      known_hosts: |
-        gitlab.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCsj2bNKTBSpIYDEGk9KxsGh3mySTRgMtXL583qmBpzeQ+jqCMRgBqB98u3z++J1sKlXHWfM9dyhSevkMwSbhoR8XIq/U0tCNyokEi/ueaBMCvbcTHhO7FcwzY92WK4Yt0aGROY5qX2UKSeOvuP4D6TPqKF1onrSzH9bx9XUf2lEdWT/ia1NEKjunUqu1xOB/StKDHMoX4/OKyIzuS0q/T1zOATthvasJFoPrAjkohTyaDUz2LN5JoH839hViyEG82yB+MjcFV5MU3N1l1QL3cVUCh93xSaua1N85qivl+siMkPGbO5xR/En4iEY6K2XPASUEMaieWVNTRCtJ4S8H+9
-        gitlab.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFSMqzJeV9rUzU4kWitGjeR4PWSa29SPqJ1fVkhtj3Hw9xjLVXVYrU9QlYWrOLXBpQ6KWjbjTDTdDkoohFzgbEY=
-        gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf
+known-hosts:
+  enabled: true
+  data:
+    known_hosts: |
+      gitlab.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCsj2bNKTBSpIYDEGk9KxsGh3mySTRgMtXL583qmBpzeQ+jqCMRgBqB98u3z++J1sKlXHWfM9dyhSevkMwSbhoR8XIq/U0tCNyokEi/ueaBMCvbcTHhO7FcwzY92WK4Yt0aGROY5qX2UKSeOvuP4D6TPqKF1onrSzH9bx9XUf2lEdWT/ia1NEKjunUqu1xOB/StKDHMoX4/OKyIzuS0q/T1zOATthvasJFoPrAjkohTyaDUz2LN5JoH839hViyEG82yB+MjcFV5MU3N1l1QL3cVUCh93xSaua1N85qivl+siMkPGbO5xR/En4iEY6K2XPASUEMaieWVNTRCtJ4S8H+9
+      gitlab.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFSMqzJeV9rUzU4kWitGjeR4PWSa29SPqJ1fVkhtj3Hw9xjLVXVYrU9QlYWrOLXBpQ6KWjbjTDTdDkoohFzgbEY=
+      gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf
 
 persistence:
-  known-hosts:
-    enabled: true
-    type: configMap
-    identifier: known-hosts
-    advancedMounts:
-      publisher:
-        main:
-          - path: /etc/ssh/gitlab
-            readOnly: true
-  db:
-    enabled: true
-    type: persistentVolumeClaim
-    existingClaim: pvc-db-tmp
-  nas:
-    enabled: true
-    type: persistentVolumeClaim
-    existingClaim: pvc-db-backups
-    globalMounts:
-      - path: /nas
-  config:
-    enabled: true
-    type: secret
-    name: ssh-secret
-    globalMounts:
-      - path: /config
-  work:
-    enabled: true
-    type: emptyDir
-    globalMounts:
-      - path: /work
-  data :
-    enabled: true
-    type: emptyDir
-    globalMounts:
-      - path: /data
+known-hosts:
+  enabled: true
+  type: configMap
+  identifier: known-hosts
+  advancedMounts:
+    publisher:
+      main:
+        - path: /etc/ssh/gitlab
+          readOnly: true
+db:
+  enabled: true
+  type: persistentVolumeClaim
+  existingClaim: pvc-db-tmp
+nas:
+  enabled: true
+  type: persistentVolumeClaim
+  existingClaim: pvc-db-backups
+  globalMounts:
+    - path: /nas
+config:
+  enabled: true
+  type: secret
+  name: ssh-secret
+  globalMounts:
+    - path: /config
+work:
+  enabled: true
+  type: emptyDir
+  globalMounts:
+    - path: /work
+data :
+  enabled: true
+  type: emptyDir
+  globalMounts:
+    - path: /data
