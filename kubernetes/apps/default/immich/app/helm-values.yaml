@@ -21,29 +21,29 @@ controllers:
       main:
         image:
           repository: ghcr.io/immich-app/immich-server
-          tag: v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440
+          tag: v4.0.0@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
         env:
-          <<: &env-common
-            IMMICH_CONFIG_FILE: /conf/immich.json
-            IMMICH_IGNORE_MOUNT_CHECK_ERRORS: true
-            DB_HOSTNAME: "immich-cluster-rw.database.svc.cluster.local"
-            DB_PORT: 5432
-            DB_USERNAME: 
-              valueFrom:
-                secretKeyRef:
-                  name: immich-db-secret
-                  key: username
-            DB_DATABASE_NAME: immich
-            DB_PASSWORD:
-              valueFrom:
-                secretKeyRef:
-                  name: immich-db-secret
-                  key: password
+          TZ: Europe/Paris
+          IMMICH_CONFIG_FILE: /conf/immich.json
+          IMMICH_IGNORE_MOUNT_CHECK_ERRORS: "true"
+          DB_HOSTNAME: "immich-cluster-rw.database.svc.cluster.local"
+          DB_PORT: "5432"
+          DB_DATABASE_NAME: immich
+          DB_USERNAME:
+            valueFrom:
+              secretKeyRef:
+                name: immich-db-secret
+                key: username
+          DB_PASSWORD:
+            valueFrom:
+              secretKeyRef:
+                name: immich-db-secret
+                key: password
           REDIS_URL:
-              valueFrom:
-                secretKeyRef:
-                  name: immich-redis-secret
-                  key: REDIS_URL
+            valueFrom:
+              secretKeyRef:
+                name: immich-redis-secret
+                key: REDIS_URL
 
   machine-learning:
     strategy: Recreate
@@ -52,10 +52,9 @@ controllers:
       main:
         image:
           repository: ghcr.io/immich-app/immich-machine-learning
-          tag: v3.4.3@sha256:a8a8c972335745250e80b45d4bbaa5f011c3d66f17729f4ecb0ce9147d07525d
+          tag: v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
         env:
-          <<: *env-common
-          # MPLCONFIGDIR: "/cache/matplotlib"
+          TZ: Europe/Paris
 
 service:
   server:
@@ -96,18 +95,30 @@ ingress:
 persistence:
   photo:
     enabled: true
-    type : persistentVolumeClaim
+    type: persistentVolumeClaim
     existingClaim: pvc-photo
-    globalMounts:
-      - path: /usr/src/app/upload
-        subPath: Photo
-        readOnly: false
+    advancedMounts:
+      server:
+        main:
+          - path: /usr/src/app/upload
+            subPath: Photo
+            readOnly: false
+
   config:
     enabled: true
-    type : secret
+    type: secret
     name: immich-secret
-    globalMounts:
-      - path: /conf
+    advancedMounts:
+      server:
+        main:
+          - path: /conf
+
+  server-cache:
+    type: emptyDir
+    advancedMounts:
+      server:
+        main:
+          - path: /cache
 
   cache:
     type: persistentVolumeClaim
@@ -134,5 +145,3 @@ persistence:
         main:
           - path: /usr/src/app/.reverse-geocoding-dump
             subPath: geocoding
-          - path: /usr/src/app/.transformers_cache
-            subPath: transformers
