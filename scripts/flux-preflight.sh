@@ -18,7 +18,7 @@ require_cmd() {
 }
 
 require_cmd flux
-require_cmd yq
+require_cmd uv
 
 if [[ "$INCLUDE_ARCHIVE" == true ]]; then
   mapfile -t KS_FILES < <(find kubernetes -type f -name 'ks.yaml' | sort)
@@ -31,38 +31,60 @@ if [[ "${#KS_FILES[@]}" -eq 0 ]]; then
   exit 0
 fi
 
+entries="$(
+  uv run --no-project --quiet --with pyyaml python - "${KS_FILES[@]}" <<'PY'
+import sys
+from pathlib import Path
+
+import yaml
+
+failed = False
+for ks_file in sys.argv[1:]:
+    try:
+        with Path(ks_file).open("r", encoding="utf-8") as handle:
+            docs = list(yaml.safe_load_all(handle))
+    except yaml.YAMLError as exc:
+        print(f"[flux-preflight] [ERROR] Failed to parse YAML in {ks_file}: {exc}", file=sys.stderr)
+        failed = True
+        continue
+
+    for doc in docs:
+        if not isinstance(doc, dict):
+            continue
+        api_version = doc.get("apiVersion") or ""
+        if doc.get("kind") != "Kustomization" or not str(api_version).startswith(
+            "kustomize.toolkit.fluxcd.io/"
+        ):
+            continue
+        metadata = doc.get("metadata") or {}
+        spec = doc.get("spec") or {}
+        name = metadata.get("name") or ""
+        namespace = metadata.get("namespace") or "flux-system"
+        path = spec.get("path") or ""
+        print(f"{ks_file}\t{name}\t{namespace}\t{path}")
+
+if failed:
+    sys.exit(1)
+PY
+)"
+
 failures=0
 count=0
 
-for file in "${KS_FILES[@]}"; do
-  while IFS=$'\t' read -r name namespace path; do
-    [[ -z "$name" || -z "$path" ]] && continue
+while IFS=$'\t' read -r file name namespace path; do
+  [[ -z "$name" || -z "$path" ]] && continue
 
-    count=$((count + 1))
-    echo "[flux-preflight] Building $namespace/$name from $file"
+  count=$((count + 1))
+  echo "[flux-preflight] Building $namespace/$name from $file"
 
-    if ! flux -n "$namespace" build kustomization "$name" \
-      --path "$path" \
-      --kustomization-file "$file" \
-      --dry-run >/dev/null; then
-      echo "  [ERROR] flux build failed for $namespace/$name"
-      failures=1
-    fi
-  done < <(
-    yq -r '
-      select(
-        (.kind == "Kustomization") and
-        ((.apiVersion // "") | startswith("kustomize.toolkit.fluxcd.io/"))
-      )
-      | [
-          (.metadata.name // ""),
-          (.metadata.namespace // "flux-system"),
-          (.spec.path // "")
-        ]
-      | @tsv
-    ' "$file"
-  )
-done
+  if ! flux -n "$namespace" build kustomization "$name" \
+    --path "$path" \
+    --kustomization-file "$file" \
+    --dry-run >/dev/null; then
+    echo "  [ERROR] flux build failed for $namespace/$name"
+    failures=1
+  fi
+done <<< "$entries"
 
 if [[ "$count" -eq 0 ]]; then
   echo "[flux-preflight] No Flux Kustomization objects found in ks.yaml files."

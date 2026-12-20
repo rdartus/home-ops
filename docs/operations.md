@@ -2,7 +2,7 @@
 
 ## Pré-requis locaux
 
-Les scripts de validation nécessitent `bash`, `git`, `yq`, `kubectl`, `flux` et, selon l'audit, `ssh`, `psql`, `jq` et les utilitaires POSIX. Les versions exactes des binaires locaux ne sont pas centralisées dans le dépôt.
+Les scripts de validation nécessitent `bash`, `git`, `uv`, `kubectl`, `flux` et, selon l'audit, `ssh`, `psql`, `jq` et les utilitaires POSIX. Les versions exactes des binaires locaux ne sont pas centralisées dans le dépôt.
 
 ## Activer les hooks
 
@@ -150,7 +150,7 @@ Ce homelab ne définit pas de RPO/RTO formels et accepte de l'indisponibilité. 
 
 ## CI
 
-`.github/workflows/gitops-validate.yaml` installe `jq`, `yq`, `kubectl` et Flux, puis exécute la validation Kustomize et le preflight Flux pour les changements sous `kubernetes/`, `scripts/`, `.githooks/` ou le workflow lui-même.
+`.github/workflows/gitops-validate.yaml` installe `uv`, `kubectl` et Flux, puis exécute la validation Kustomize et le preflight Flux pour les changements sous `kubernetes/`, `scripts/`, `.githooks/` ou le workflow lui-même.
 
 ## Renovate et mises à jour
 
