@@ -9,4 +9,4 @@ spec:
   name: autobrr
   owner: arr
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

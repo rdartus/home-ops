@@ -9,4 +9,4 @@ spec:
   name: onlyoffice
   owner: onlyoffice
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

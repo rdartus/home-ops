@@ -26,7 +26,7 @@ controllers:
           TZ: Europe/Paris
           IMMICH_CONFIG_FILE: /conf/immich.json
           IMMICH_IGNORE_MOUNT_CHECK_ERRORS: "true"
-          DB_HOSTNAME: "immich-cluster-rw.database.svc.cluster.local"
+          DB_HOSTNAME: "cluster-immich-rw.database.svc.cluster.local"
           DB_PORT: "5432"
           DB_DATABASE_NAME: immich
           DB_USERNAME:

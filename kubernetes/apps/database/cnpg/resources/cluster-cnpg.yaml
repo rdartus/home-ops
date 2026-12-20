@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/refs/heads/main/postgresql.cnpg.io/cluster_v1.json
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: cluster-cnpg
+  namespace: database
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-wave: "6"
+
+spec:
+  instances: 2
+  certificates:
+    serverTLSSecret: cnpg-server-cert
+    serverCASecret: cnpg-server-cert
+    clientCASecret: cnpg-client-cert
+    replicationTLSSecret: cnpg-client-cert
+  # imageName: ghcr.io/cloudnative-pg/postgresql:17.0
+
+  imageName: ghcr.io/cloudnative-pg/postgresql:18@sha256:899d3ed526b659d77935dde0e6bf2d69dbbf17d3d8c6486ca8cfd04bd3c18533
+
+  primaryUpdateStrategy: unsupervised
+  enableSuperuserAccess: true
+  superuserSecret:
+    name: superuser-secret
+
+  managed:
+    services:
+      additional:
+        - selectorType: rw
+          serviceTemplate:
+            metadata:
+              name: cluster-cnpg-rw-lb
+              annotations:
+                metallb.universe.tf/loadBalancerIPs: 192.168.1.5
+            spec:
+              type: LoadBalancer
+              externalTrafficPolicy: Local
+
+    roles:
+    - name: arr
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: "*arr user"
+      login: true
+      passwordSecret:
+        name: arr-secret
+    - name: auth
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: authentik user
+      passwordSecret:
+        name: auth-secret
+      login: true
+    - name: tand
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: tandoor user
+      login: true
+      passwordSecret:
+        name: tand-secret
+    - name: chef
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: mealie user
+      login: true
+      passwordSecret:
+        name: chef-secret
+    - name: vauban
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: zitadel user
+      login: true
+      passwordSecret:
+        name: vauban-secret
+    - name: paper
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: paperless user - needs admin for backup
+      login: true
+      superuser: true
+      passwordSecret:
+        name: paper-secret
+    - name: ghost
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: ghostfolio user
+      login: true
+      passwordSecret:
+        name: ghost-secret
+    - name: onlyoffice
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: onlyoffice user
+      login: true
+      passwordSecret:
+        name: office-secret
+    - name: coder
+      connectionLimit: -1
+      inherit: true
+      ensure: present
+      comment: coder user
+      login: true
+      passwordSecret:
+        name: coder-secret
+
+  bootstrap:
+    initdb:
+      database: default
+      owner: postgres
+      secret:
+        name: superuser-secret
+
+  # Require 1Gi of space
+  storage:
+    size: 1Gi

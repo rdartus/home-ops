@@ -9,4 +9,4 @@ spec:
   name: mealie
   owner: chef
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

@@ -35,7 +35,7 @@ controllers:
                 name: paperless-redis-secret
                 key: REDIS_URL
 
-          PAPERLESS_DBHOST: cnpg-cluster-rw.database.svc.cluster.local
+          PAPERLESS_DBHOST: cluster-cnpg-rw.database.svc.cluster.local
           PAPERLESS_DBENGINE: postgresql
           PAPERLESS_DBNAME: paperless
           PAPERLESS_DBUSER: 

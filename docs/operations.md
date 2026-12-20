@@ -118,7 +118,7 @@ temporairement `./pg-restore-test/ks.yaml` dans
 `kubernetes/apps/database/kustomization.yaml`, puis valider et pousser le
 changement. Le Job utilise le même dépôt Git LFS, `ssh-secret` et
 `pvc-db-tmp` que les sauvegardes, mais démarre PostgreSQL sur un `emptyDir` et
-ne contacte jamais `cnpg-cluster`.
+ne contacte jamais `cluster-cnpg`.
 
 Le dump sélectionné est la valeur `DUMP_NAME` dans
 `kubernetes/apps/database/pg-restore-test/app/helm-values.yaml` (par défaut

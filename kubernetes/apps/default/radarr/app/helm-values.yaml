@@ -286,7 +286,7 @@ controllers:
                 name: arr-conf-secret
                 key: radarrKey
           RADARR__POSTGRES__PORT: "5432"
-          RADARR__POSTGRES__HOST: cnpg-cluster-rw.database.svc.cluster.local
+          RADARR__POSTGRES__HOST: cluster-cnpg-rw.database.svc.cluster.local
           RADARR__AUTH__METHOD: "External"
           RADARR__AUTH__REQUIRED: DisabledForLocalAddresses
           RADARR__POSTGRES__USER:

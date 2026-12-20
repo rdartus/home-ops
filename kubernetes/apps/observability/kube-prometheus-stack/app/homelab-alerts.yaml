@@ -33,7 +33,7 @@ spec:
       rules:
         - alert: CNPGPodCrashLooping
           expr: |
-            increase(kube_pod_container_status_restarts_total{namespace="database",pod=~"(cnpg|postgis)-cluster-.*"}[15m]) >= 3
+            increase(kube_pod_container_status_restarts_total{namespace="database",pod=~"cluster-(cnpg|immich|postgis)-.*"}[15m]) >= 3
           for: 5m
           labels:
             severity: critical
@@ -42,7 +42,7 @@ spec:
             description: "Pod {{ $labels.pod }} in database namespace restarted >= 3 times in 15m."
         - alert: CNPGPodNotReady
           expr: |
-            kube_pod_status_ready{namespace="database",pod=~"(cnpg|postgis)-cluster-.*",condition="true"} == 0
+            kube_pod_status_ready{namespace="database",pod=~"cluster-(cnpg|immich|postgis)-.*",condition="true"} == 0
           for: 5m
           labels:
             severity: critical

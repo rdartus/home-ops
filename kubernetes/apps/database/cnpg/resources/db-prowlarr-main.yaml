@@ -9,4 +9,4 @@ spec:
   name: prowlarr-main
   owner: arr
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

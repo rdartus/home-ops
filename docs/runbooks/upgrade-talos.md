@@ -78,7 +78,7 @@ topf upgrade --dry-run
 topf upgrade --drain=false --nodes-filter '^nucsamere$'
 ```
 
-> Note : `--drain=false` est requis sur ce cluster 2 nœuds car plusieurs PDBs (`longhorn-system/instance-manager-*`, `database/cnpg-cluster-primary`, `database/postgis-cluster-primary`) ont `allowedDisruptions: 0` ; un drain gracieux bloquerait l'upgrade et laisserait le nœud en `SchedulingDisabled`.
+> Note : `--drain=false` est requis sur ce cluster 2 nœuds car plusieurs PDBs (`longhorn-system/instance-manager-*`, `database/cluster-cnpg-primary`, `database/cluster-immich-primary`, `database/cluster-postgis-primary`) ont `allowedDisruptions: 0` ; un drain gracieux bloquerait l'upgrade et laisserait le nœud en `SchedulingDisabled`.
 
    **Gate intermédiaire** : attendre le reboot, puis vérifier `talosctl health`, la nouvelle version sur `192.168.1.20`, et que tous les volumes Longhorn sont revenus `healthy`/`attached`.
 

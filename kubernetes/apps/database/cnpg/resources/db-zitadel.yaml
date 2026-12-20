@@ -9,4 +9,4 @@ spec:
   name: zitadel
   owner: vauban
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

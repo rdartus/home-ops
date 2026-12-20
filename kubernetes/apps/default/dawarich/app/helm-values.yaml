@@ -51,7 +51,7 @@ controllers:
           ALLOW_EMAIL_PASSWORD_LOGIN: "false"
           <<: &env-common
             DOMAIN: dawarich.dartus.fr
-            DATABASE_HOST: postgis-cluster-rw.database.svc.cluster.local
+            DATABASE_HOST: cluster-postgis-rw.database.svc.cluster.local
             DATABASE_PORT: "5432"
             DATABASE_NAME: dawarich
             SELF_HOSTED: "true"

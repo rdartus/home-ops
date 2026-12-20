@@ -125,7 +125,7 @@ serverDefinitions:
   #     Name: "CNPG"
   #     Group: "Servers"
   #     Username: "postgres"
-  #     Host: "cnpg-cluster-rw.database.svc.cluster.local"
+  #     Host: "cluster-cnpg-rw.database.svc.cluster.local"
   #     Port: 5432
   #     SSLMode: "prefer"
   #     MaintenanceDB: "default"

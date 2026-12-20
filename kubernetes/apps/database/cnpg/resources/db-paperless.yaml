@@ -9,4 +9,4 @@ spec:
   name: paperless
   owner: paper
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

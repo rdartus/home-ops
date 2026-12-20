@@ -9,4 +9,4 @@ spec:
   name: sonarr-log
   owner: arr
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

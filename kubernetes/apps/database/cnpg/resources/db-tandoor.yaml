@@ -9,4 +9,4 @@ spec:
   name: tandoor
   owner: tand
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

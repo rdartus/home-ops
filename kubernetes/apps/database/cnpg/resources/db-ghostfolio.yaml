@@ -9,4 +9,4 @@ spec:
   name: ghostfolio
   owner: ghost
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

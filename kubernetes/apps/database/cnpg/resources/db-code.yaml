@@ -9,4 +9,4 @@ spec:
   name: code
   owner: coder
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

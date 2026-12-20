@@ -9,4 +9,4 @@ spec:
   name: sonarr-main
   owner: arr
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

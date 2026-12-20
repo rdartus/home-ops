@@ -9,4 +9,4 @@ spec:
   name: authentik
   owner: auth
   cluster:
-    name: cnpg-cluster
+    name: cluster-cnpg

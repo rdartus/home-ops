@@ -127,7 +127,7 @@ global:
     - name: AUTHENTIK_POSTGRESQL__NAME
       value : "authentik"
     - name: AUTHENTIK_POSTGRESQL__HOST
-      value : cnpg-cluster-rw.database.svc.cluster.local
+      value : cluster-cnpg-rw.database.svc.cluster.local
     - name: AUTHENTIK_POSTGRESQL__USER
       valueFrom:
         secretKeyRef:

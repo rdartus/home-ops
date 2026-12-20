@@ -9,7 +9,7 @@ spec:
   name: dawarich
   owner: dawa
   cluster:
-    name: postgis-cluster
+    name: cluster-postgis
   extensions:
     - name: postgis
       version: "3.6.4"

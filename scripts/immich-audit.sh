@@ -15,7 +15,7 @@
 #   - psql   (paquet postgresql-client) — sauf si kubectl dispo (kubectl exec fallback)
 #
 # Connexion DB auto-détectée :
-#   1. IP MetalLB du service cnpg-cluster-rw-lb si le NAS est joignable
+#   1. IP MetalLB du service cluster-cnpg-rw-lb si le NAS est joignable
 #   2. Sinon : kubectl exec sur le pod primaire CNPG (aucun port-forward)
 #   Les credentials sont auto-lus depuis le secret k8s immich-db-secret.
 #
@@ -148,7 +148,7 @@ trap 'rm -rf "$TMPDIR_WORK"' EXIT
 
 # Auto-detect connectivity: direct LB IP si joignable, sinon kubectl exec
 if [[ "$DB_HOST" == "localhost" ]] && command -v kubectl &>/dev/null; then
-  svcip=$(kubectl get svc cnpg-cluster-rw-lb -n database \
+  svcip=$(kubectl get svc cluster-cnpg-rw-lb -n database \
             -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
   if [[ -n "$svcip" ]]; then
     if ping -c1 -W1 "$svcip" &>/dev/null 2>&1; then
@@ -158,7 +158,7 @@ if [[ "$DB_HOST" == "localhost" ]] && command -v kubectl &>/dev/null; then
       echo "[base]  IP LB ${svcip} injoignable (WSL/réseau isolé) — kubectl exec fallback"
       USE_KUBECTL_EXEC=true
       CNPG_POD=$(kubectl get pods -n database \
-        -l cnpg.io/instanceRole=primary \
+        -l cnpg.io/cluster=cluster-immich,cnpg.io/instanceRole=primary \
         -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
       if [[ -z "$CNPG_POD" ]]; then
         echo "ERREUR : impossible de trouver le pod primaire CNPG." >&2; exit 1
@@ -225,7 +225,7 @@ echo "[base]  Connexion à ${DB_HOST}:${DB_PORT}/${DB_NAME} …"
 if ! psql_q -c "SELECT 1" &>/dev/null; then
   echo "ERREUR : impossible de se connecter à PostgreSQL." >&2
   echo "  → vérifier que le service est accessible (port‑forward ou IP LB)" >&2
-  echo "    kubectl get svc cnpg-cluster-rw-lb -n database" >&2
+  echo "    kubectl get svc cluster-cnpg-rw-lb -n database" >&2
   exit 1
 fi
 

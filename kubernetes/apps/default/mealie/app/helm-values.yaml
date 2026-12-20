@@ -18,7 +18,7 @@ controllers:
           TZ: Europe/Paris
           DEFAULT_GROUP: Nourir les Dragons
           # Database Settings
-          POSTGRES_SERVER: cnpg-cluster-rw.database.svc.cluster.local
+          POSTGRES_SERVER: cluster-cnpg-rw.database.svc.cluster.local
           POSTGRES_PORT: 5432
           POSTGRES_DB: mealie
           DB_ENGINE: postgres

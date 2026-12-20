@@ -296,7 +296,7 @@ controllers:
           # AUTOBRR__SESSION_SECRET: string
           # AUTOBRR__CUSTOM_DEFINITIONS: string
           AUTOBRR__DATABASE_TYPE: postgres
-          AUTOBRR__POSTGRES_HOST: cnpg-cluster-rw.database.svc.cluster.local
+          AUTOBRR__POSTGRES_HOST: cluster-cnpg-rw.database.svc.cluster.local
           AUTOBRR__POSTGRES_PORT: "5432"
           AUTOBRR__POSTGRES_DATABASE: autobrr
           AUTOBRR__POSTGRES_USER: 
