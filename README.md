@@ -100,6 +100,7 @@ graph TD;
   cert_manager__cert_manager_issuers["cert-manager-issuers"]
   cert_manager__cert_manager_webhook["cert-manager-webhook"]
   default__christmas["christmas"]
+  kube_system__cilium["cilium"]
   flux_system__cluster_apps["cluster-apps"]
   flux_system__cluster_meta["cluster-meta"]
   database__cnpg["cnpg"]
@@ -168,6 +169,7 @@ graph TD;
   flux_controller --> flux_system__cluster_meta
   flux_controller --> flux_system__flux_instance
   flux_controller --> flux_system__flux_operator
+  flux_controller --> kube_system__cilium
   flux_controller --> kube_system__kubernetes_replicator
   flux_controller --> longhorn_system__local_path_provisioner
   flux_controller --> network__metallb
@@ -284,7 +286,7 @@ graph TD;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
   class gpu__automate_wx cls_gpu;
   class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;
-  class kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
+  class kube_system__cilium,kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
   class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__metallb,network__metallb_resources,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
   class observability__grafana,observability__kromgo,observability__kube_prometheus_stack cls_observability;

@@ -6,6 +6,7 @@ resources:
   - ./app-template.yaml
   - ./authentik.yaml
   - ./cert-manager.yaml
+  - ./cilium.yaml
   - ./cloudnative-pg.yaml
   - ./coder.yaml
   - ./crowdsec.yaml
