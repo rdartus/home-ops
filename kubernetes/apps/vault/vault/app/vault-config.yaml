@@ -239,6 +239,13 @@ data:
     path "kv-v2/data/ssh" {
       capabilities = ["read"]
     }
+  backup-policy.json: |
+      path "kv-v2/data/backup" {
+        capabilities = ["read"]
+      }
+      path "kv-v2/data/backup/*" {
+        capabilities = ["read"]
+      }
   tandoor-policy.json: |
     path "kv-v2/data/tandoor" {
       capabilities = ["read"]
@@ -465,6 +472,7 @@ data:
         vault kv put kv-v2/postgresql/dawa username="@/config/cred/DB-dawa-user" password="@/config/cred/DB-dawa-password"
         vault kv put kv-v2/postgresql/office username="@/config/cred/DB-office-user" password="@/config/cred/DB-office-password" token="@/config/cred/office-token" amqp="@/config/cred/office-amqp"
         vault kv put kv-v2/ssh key="@/config/cred/key"
+        vault kv put kv-v2/backup restic_password="@/config/cred/restic-password" infomaniak_token="@/config/cred/infomaniak_token"
         vault kv put kv-v2/arr/config sonarrKey="@/config/cred/sonarrKey" prowlarrKey="@/config/cred/prowlarrKey" radarrKey="@/config/cred/radarrKey" yggUsername="@/config/cred/yggUsername" yggPassword="@/config/cred/yggPassword"
         vault kv put kv-v2/default/config username="admin" password="@/config/cred/default-password" passwordPBKDF2="@/config/cred/default-passwordPBKDF2" secpassword="@/config/cred/default-sec-password" email="@/config/cred/gmail-user"
         vault kv put kv-v2/default/smb username="jeank" password="@/config/cred/jeank-smb"
@@ -511,6 +519,7 @@ data:
         vault policy write plccnpg /config/scripts/cnpg-policy.json
         vault policy write plcpgsql /config/scripts/pgsql-policy.json
         vault policy write plcssh /config/scripts/ssh-policy.json
+        vault policy write plcbackup /config/scripts/backup-policy.json
         vault policy write plcpgadmin /config/scripts/pgadmin-policy.json
         vault policy write plcimmich /config/scripts/immich-policy.json
         vault policy write plcpaperless /config/scripts/paperless-policy.json
@@ -564,6 +573,13 @@ data:
         bound_service_account_namespaces=database \
         policies=plcssh \
         audience=vault\
+        ttl=24h
+
+        vault write auth/kubernetes/role/rlbackup \
+        bound_service_account_names=default \
+        bound_service_account_namespaces=database \
+        policies=plcbackup \
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlcrowdsec \
