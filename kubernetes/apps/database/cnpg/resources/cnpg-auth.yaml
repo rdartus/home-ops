@@ -13,8 +13,6 @@ spec:
   mount: kubernetes
   kubernetes:
     role: rlcnpg
-    # TODO: passer a cluster-cnpg apres mise a jour du role Vault rlcnpg
-    # (bound_service_account_names=cnpg-cluster,cluster-cnpg)
-    serviceAccount: cnpg-cluster
+    serviceAccount: cluster-cnpg
     audiences:
       - vault

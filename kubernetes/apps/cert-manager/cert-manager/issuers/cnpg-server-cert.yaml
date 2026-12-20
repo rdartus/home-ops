@@ -19,17 +19,6 @@ spec:
     - cluster-cnpg-ro
     - cluster-cnpg-ro.database
     - cluster-cnpg-ro.database.svc
-    # Temporaire pendant la cohabitation avec cnpg-cluster (a retirer apres suppression)
-    - cnpg-cluster-lb.dartus.fr
-    - cnpg-cluster-rw
-    - cnpg-cluster-rw.database
-    - cnpg-cluster-rw.database.svc
-    - cnpg-cluster-r
-    - cnpg-cluster-r.database
-    - cnpg-cluster-r.database.svc
-    - cnpg-cluster-ro
-    - cnpg-cluster-ro.database
-    - cnpg-cluster-ro.database.svc
   commonName: cluster-cnpg-lb.dartus.fr
   issuerRef:
     name: selfsigned

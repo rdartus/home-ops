@@ -546,7 +546,7 @@ data:
         vault policy write admin /config/scripts/admin-policy.json
 
         vault write auth/kubernetes/role/rlcnpg \
-        bound_service_account_names=cnpg-cluster,cluster-cnpg \
+        bound_service_account_names=cluster-cnpg \
         bound_service_account_namespaces=database \
         policies=plccnpg \
         audience=vault\
