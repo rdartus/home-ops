@@ -33,6 +33,5 @@ resources:
   - ./db-onlyoffice.yaml
   - ./db-paperless.yaml
   - ./db-ghostfolio.yaml
-  - ./db-immich.yaml
   - ./db-mealie.yaml
   - ./db-code.yaml
