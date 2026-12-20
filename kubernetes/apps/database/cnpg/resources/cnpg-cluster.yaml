@@ -19,7 +19,7 @@ spec:
     replicationTLSSecret: cnpg-client-cert
   # imageName: ghcr.io/cloudnative-pg/postgresql:17.0
 
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1@sha256:392b53675b403d6a2c72b673cc488a7c272514755dd818c622fb9ce4665193c4
+  imageName: ghcr.io/cloudnative-pg/postgresql:18@sha256:899d3ed526b659d77935dde0e6bf2d69dbbf17d3d8c6486ca8cfd04bd3c18533
 
 
   primaryUpdateStrategy: unsupervised
@@ -81,8 +81,6 @@ spec:
       login: true
       passwordSecret:
         name: vauban-secret
-    - name: mich
-      ensure: absent
     - name: paper
       connectionLimit: -1
       inherit: true
