@@ -189,7 +189,7 @@ controllers:
               echo "selected dump is missing: ${dump_path}" >&2
               exit 1
             fi
-            export PGDATA=/var/lib/postgresql/data
+            export PGDATA=/var/lib/postgresql/data/pgdata
             docker-entrypoint.sh postgres &
             server=$!
             trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true' EXIT
