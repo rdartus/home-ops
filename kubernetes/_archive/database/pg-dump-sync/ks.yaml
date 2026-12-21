@@ -10,7 +10,7 @@ spec:
     labels:
       app.kubernetes.io/name: *app
   interval: 7m
-  path: ./kubernetes/apps/database/pg-dump-sync/app
+  path: ./kubernetes/_archive/database/pg-dump-sync/app
   dependsOn:
     - name: vault-secrets-operator
       namespace: vault

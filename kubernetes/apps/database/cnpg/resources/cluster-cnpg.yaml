@@ -25,6 +25,16 @@ spec:
   superuserSecret:
     name: superuser-secret
 
+  postgresql:
+    pg_hba:
+      - hostssl all all 192.168.1.0/24 scram-sha-256
+      - hostssl all all 100.64.0.0/10 scram-sha-256
+      - host all all 10.244.0.0/16 scram-sha-256
+      - host all all 127.0.0.1/32 scram-sha-256
+      - host all all ::1/128 scram-sha-256
+      - host all all 0.0.0.0/0 reject
+      - host all all ::/0 reject
+
   managed:
     services:
       additional:
@@ -83,9 +93,8 @@ spec:
       connectionLimit: -1
       inherit: true
       ensure: present
-      comment: paperless user - needs admin for backup
+      comment: paperless user
       login: true
-      superuser: true
       passwordSecret:
         name: paper-secret
     - name: ghost

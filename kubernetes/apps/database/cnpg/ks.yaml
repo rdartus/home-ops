@@ -41,6 +41,8 @@ spec:
   dependsOn:
     - name: cnpg
       namespace: *namespace
+    - name: vault-secrets-operator
+      namespace: vault
     - name: kubernetes-replicator
       namespace: kube-system
     - name: cert-manager-issuers
