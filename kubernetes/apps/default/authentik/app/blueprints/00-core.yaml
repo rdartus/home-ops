@@ -92,6 +92,7 @@ entries:
     attrs:
       name: Google
       enabled: true
+      promoted: true
       provider_type: google
       authentication_flow: !Find [authentik_flows.flow, [slug, default-source-authentication]]
       enrollment_flow: !Find [authentik_flows.flow, [slug, default-source-enrollment]]
