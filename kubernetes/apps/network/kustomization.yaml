@@ -8,7 +8,6 @@ resources:
   - ./traefik/ks.yaml
   - ./crowdsec/ks.yaml
   - ./ddns-updater/ks.yaml
-  - ./metallb/ks.yaml
   - ./uptime-kuma/ks.yaml
   - ./headscale/ks.yaml
   - ./headplane/ks.yaml

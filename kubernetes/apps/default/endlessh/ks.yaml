@@ -13,8 +13,8 @@ spec:
   path: ./kubernetes/apps/default/endlessh/app
   prune: true
   dependsOn:
-    - name: metallb-resources
-      namespace: network
+    - name: cilium-resources
+      namespace: kube-system
 #OPTIONAL
     - name: books
       namespace: default

@@ -19,8 +19,8 @@ spec:
       namespace: observability
     - name: traefik
       namespace: network
-    - name: metallb-resources
-      namespace: network
+    - name: cilium-resources
+      namespace: kube-system
   decryption:
     provider: sops
     secretRef:

@@ -17,8 +17,8 @@ spec:
     - name: traefik-resources
       namespace: network
     # OPTIONAL
-    - name: metallb
-      namespace: network
+    - name: cilium-resources
+      namespace: kube-system
   prune: true
   healthCheckExprs:
     - apiVersion: longhorn.io/v1beta2

@@ -69,3 +69,8 @@ hubble:
       enabled: true
       labels:
         release: kube-prometheus-stack
+l2announcements:
+  enabled: true
+k8sClientRateLimit:
+  qps: 20
+  burst: 40

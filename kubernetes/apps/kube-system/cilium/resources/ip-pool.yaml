@@ -1,0 +1,50 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumloadbalancerippool_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: traefik-pool
+spec:
+  blocks:
+    - cidr: "192.168.1.4/32"
+  serviceSelector:
+    matchLabels:
+      io.kubernetes.service.namespace: network
+      io.kubernetes.service.name: traefik
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumloadbalancerippool_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: cnpg-pool
+spec:
+  blocks:
+    - cidr: "192.168.1.5/32"
+  serviceSelector:
+    matchLabels:
+      io.kubernetes.service.namespace: database
+      io.kubernetes.service.name: cluster-cnpg-rw-lb
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumloadbalancerippool_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: endlessh-pool
+spec:
+  blocks:
+    - cidr: "192.168.1.6/32"
+  serviceSelector:
+    matchLabels:
+      io.kubernetes.service.namespace: default
+      io.kubernetes.service.name: endlessh
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/cilium.io/ciliumloadbalancerippool_v2.json
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: spare-pool
+spec:
+  # Spare/reserved IP (disabled to prevent auto-assignment)
+  disabled: true
+  blocks:
+    - cidr: "192.168.1.7/32"

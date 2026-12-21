@@ -101,6 +101,7 @@ graph TD;
   cert_manager__cert_manager_webhook["cert-manager-webhook"]
   default__christmas["christmas"]
   kube_system__cilium["cilium"]
+  kube_system__cilium_resources["cilium-resources"]
   flux_system__cluster_apps["cluster-apps"]
   flux_system__cluster_meta["cluster-meta"]
   database__cnpg["cnpg"]
@@ -134,8 +135,6 @@ graph TD;
   longhorn_system__longhorn_restore["longhorn-restore"]
   home_automation__matter_server["matter-server"]
   default__mealie["mealie"]
-  network__metallb["metallb"]
-  network__metallb_resources["metallb-resources"]
   home_automation__mosquitto["mosquitto"]
   default__onlyoffice["onlyoffice"]
   home_automation__otbr["otbr"]
@@ -172,7 +171,6 @@ graph TD;
   flux_controller --> kube_system__cilium
   flux_controller --> kube_system__kubernetes_replicator
   flux_controller --> longhorn_system__local_path_provisioner
-  flux_controller --> network__metallb
   flux_controller --> network__traefik
   flux_controller --> vault__vault
 
@@ -218,6 +216,8 @@ graph TD;
   home_automation__mosquitto --> home_automation__home_assistant
   home_automation__mosquitto --> home_automation__zigbee2mqtt
   home_automation__otbr --> home_automation__home_assistant
+  kube_system__cilium --> kube_system__cilium_resources
+  kube_system__cilium_resources --> network__traefik_resources
   kube_system__csi_driver_smb_ressources --> database__pg_dump_sync
   kube_system__csi_driver_smb_ressources --> default__filebrowser
   kube_system__kubernetes_replicator --> database__cnpg_resources
@@ -237,10 +237,6 @@ graph TD;
   network__crowdsec --> network__traefik_resources
   network__headscale --> network__headplane
   network__headscale --> network__tailscale
-  network__metallb --> network__metallb_resources
-  network__metallb --> network__traefik_resources
-  network__metallb_resources --> observability__grafana
-  network__metallb_resources --> observability__kromgo
   network__traefik --> default__hajimari
   network__traefik --> kube_system__csi_driver_smb
   network__traefik --> kube_system__csi_driver_smb_ressources
@@ -286,9 +282,9 @@ graph TD;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
   class gpu__automate_wx cls_gpu;
   class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;
-  class kube_system__cilium,kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
+  class kube_system__cilium,kube_system__cilium_resources,kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
-  class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__metallb,network__metallb_resources,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
+  class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
   class observability__grafana,observability__kromgo,observability__kube_prometheus_stack cls_observability;
   class vault__vault,vault__vault_external_secrets_operator,vault__vault_secrets_operator cls_vault;
 ```

@@ -15,7 +15,7 @@
 #   - psql   (paquet postgresql-client) — sauf si kubectl dispo (kubectl exec fallback)
 #
 # Connexion DB auto-détectée :
-#   1. IP MetalLB du service cluster-cnpg-rw-lb si le NAS est joignable
+#   1. IP LoadBalancer du service cluster-cnpg-rw-lb si le NAS est joignable
 #   2. Sinon : kubectl exec sur le pod primaire CNPG (aucun port-forward)
 #   Les credentials sont auto-lus depuis le secret k8s immich-db-secret.
 #
