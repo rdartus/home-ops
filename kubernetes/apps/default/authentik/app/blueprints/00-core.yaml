@@ -118,7 +118,7 @@ entries:
       password_stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
       case_insensitive_matching: true
       show_matched_user: true
-      show_source_labels: false
+      show_source_labels: true
       sources:
         - !KeyOf source-google
   - model: authentik_stages_user_write.userwritestage
