@@ -1770,7 +1770,7 @@ def _build_http_server(default_ship_x: float) -> type[BaseHTTPRequestHandler]:
             if path in ("/pirate-assets/pirate-scene.svg", "/pirate-scene.svg"):
                 svg = render_scene_svg(dt_utc, ship_x=ship_x, moon_phase_override=moon_phase_override)
             elif path in ("/pirate-assets/pirate-icon.svg", "/pirate-icon.svg"):
-                svg = render_icon_svg(dt_utc, moon_phase_override=moon_phase_override)
+                svg = render_icon_svg()
             else:
                 self.send_error(404, "Not Found")
                 return
@@ -1890,7 +1890,7 @@ def main() -> None:
     eff_phase = (args.moon_phase % 1.0) if args.moon_phase is not None else m_phase
 
     if args.mode in ("all", "icon"):
-        atomic_write(args.out_dir / args.icon_name, render_icon_svg(dt_utc, moon_phase_override=args.moon_phase))
+        atomic_write(args.out_dir / args.icon_name, render_icon_svg())
     if args.mode in ("all", "scene"):
         atomic_write(
             args.out_dir / args.scene_name,
