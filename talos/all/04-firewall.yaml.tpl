@@ -102,4 +102,29 @@ portSelector:
 ingress:
   - subnet: 10.244.0.0/16
   - subnet: 192.168.1.0/24
+---
+# CoreDNS (10.244.0.0/16) forwards upstream DNS queries to Talos hostDNS (169.254.116.108:53).
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: talos-host-dns-udp
+portSelector:
+  ports:
+    - 53
+  protocol: udp
+ingress:
+  - subnet: 10.244.0.0/16
+  - subnet: 192.168.1.20/32
+  - subnet: 192.168.1.21/32
+---
+apiVersion: v1alpha1
+kind: NetworkRuleConfig
+name: talos-host-dns-tcp
+portSelector:
+  ports:
+    - 53
+  protocol: tcp
+ingress:
+  - subnet: 10.244.0.0/16
+  - subnet: 192.168.1.20/32
+  - subnet: 192.168.1.21/32
 {{- end }}
