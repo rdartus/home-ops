@@ -1,4 +1,5 @@
 ---
+# PSA "privileged" requis : Longhorn CSI, iSCSI et instance-manager nécessitent privileged et hostPath.
 apiVersion: v1
 kind: Namespace
 metadata:

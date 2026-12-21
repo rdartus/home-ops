@@ -11,7 +11,6 @@ resources:
   - ./coder.yaml
   - ./crowdsec.yaml
   - ./desec-webhook.yaml
-  - ./external-secrets.yaml
   - ./grafana.yaml
   - ./kube-prometheus-stack.yaml
   - ./pgadmin4.yaml

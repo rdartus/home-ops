@@ -1,4 +1,6 @@
 ---
+# PSA "privileged" requis : crowdsec-agent (hostPath /var/log), tailscale (hostPath /dev/net/tun, NET_ADMIN/NET_RAW)
+# et upsnap (hostNetwork, NET_RAW).
 apiVersion: v1
 kind: Namespace
 metadata:

@@ -146,7 +146,7 @@ preferences:
   #  misc:user_interface:theme: dark
 
 networkPolicy:
-  enabled: true
+  enabled: false
 
 ## Ingress
 ## Ref: https://kubernetes.io/docs/concepts/services-networking/ingress/
@@ -160,6 +160,8 @@ ingress:
     hajimari.io/group: "Management"
     hajimari.io/icon: "database-edit"
     cert-manager.io/cluster-issuer: zerossl-prod
+    traefik.ingress.kubernetes.io/router.middlewares: network-admin-ipallowlist@kubernetescrd
+    acme.cert-manager.io/http01-edit-in-place: "false"
   ingressClassName: traefik-ingresses
     # kubernetes.io/ingress.class: nginx
     # kubernetes.io/tls-acme: "true"

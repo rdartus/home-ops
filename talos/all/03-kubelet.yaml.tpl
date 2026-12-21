@@ -6,6 +6,14 @@ defaultRuntimeSeccompProfileEnabled: true
 config:
   imageGCHighThresholdPercent: 50
   imageGCLowThresholdPercent: 40
+  systemReserved:
+    cpu: "100m"
+    memory: "256Mi"
+    ephemeral-storage: "1Gi"
+  kubeReserved:
+    cpu: "200m"
+    memory: "512Mi"
+    ephemeral-storage: "1Gi"
 extraArgs:
   allowed-unsafe-sysctls: net.ipv4.ip_forward,net.ipv6.conf.all.forwarding
 ---
@@ -23,6 +31,14 @@ machine:
     extraConfig:
       imageGCHighThresholdPercent: 50
       imageGCLowThresholdPercent: 40
+      systemReserved:
+        cpu: "100m"
+        memory: "256Mi"
+        ephemeral-storage: "1Gi"
+      kubeReserved:
+        cpu: "200m"
+        memory: "512Mi"
+        ephemeral-storage: "1Gi"
     extraArgs:
       allowed-unsafe-sysctls: net.ipv4.ip_forward,net.ipv6.conf.all.forwarding
     extraMounts:
