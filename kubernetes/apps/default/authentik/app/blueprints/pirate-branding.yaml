@@ -103,7 +103,7 @@ entries:
           order: 1 !important;
           text-align: center !important;
           justify-content: center !important;
-          padding-bottom: 1rem !important;
+          padding-bottom: 1.25rem !important;
         }
 
         :host(ak-flow-card) .pf-c-login__main-footer,
@@ -111,8 +111,13 @@ entries:
         :host(ak-stage-identification) .pf-c-login__main-footer,
         ak-stage-identification .pf-c-login__main-footer {
           order: 2 !important;
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 0.75rem !important;
           padding-top: 0 !important;
-          padding-bottom: 0 !important;
+          padding-bottom: 1.5rem !important;
+          margin-bottom: 0 !important;
+          border-bottom: 1px solid var(--ps-divider) !important;
         }
 
         :host(ak-flow-card) .pf-c-login__main-body,
@@ -120,7 +125,7 @@ entries:
         :host(ak-stage-identification) .pf-c-login__main-body,
         ak-stage-identification .pf-c-login__main-body {
           order: 3 !important;
-          padding-top: 1.25rem !important;
+          padding-top: 1.5rem !important;
         }
 
         :host(ak-flow-card) .pf-c-login__main-footer-band,
@@ -128,64 +133,84 @@ entries:
           order: 4 !important;
         }
 
-        /* --- 3. Bloc et bouton Google (action principale) --- */
+        /* --- 3. Conteneur et bouton Google (bleu vif qui ressort sur fond sombre) --- */
+        :host(ak-stage-identification) [slot="footer"],
         :host(ak-stage-identification) .pf-c-login__main-footer-links,
-        ak-stage-identification .pf-c-login__main-footer-links {
+        .pf-c-login__main-footer-links {
           display: flex !important;
           flex-direction: column !important;
+          align-items: stretch !important;
           gap: 0.75rem !important;
           width: 100% !important;
           margin: 0 !important;
-          padding: 0 0 1.25rem 0 !important;
-          border-bottom: 1px solid var(--ps-divider);
+          padding: 0 !important;
+          list-style: none !important;
         }
 
-        :host(ak-stage-identification) .pf-c-login__main-footer-links-item,
-        ak-stage-identification .pf-c-login__main-footer-links-item {
+        :host(ak-stage-identification) [slot="footer"] li,
+        .pf-c-login__main-footer-links-item {
           width: 100% !important;
           margin: 0 !important;
+          padding: 0 !important;
+          display: flex !important;
         }
 
-        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button,
-        ak-stage-identification .pf-c-login__main-footer-links-item .pf-c-button,
-        :host(ak-stage-identification) .pf-c-login__main-footer-links button,
-        ak-stage-identification .pf-c-login__main-footer-links button {
+        :host(ak-stage-identification) [slot="footer"] button,
+        :host(ak-stage-identification) [slot="footer"] a,
+        :host(ak-stage-identification) .source-button,
+        .pf-c-login__main-footer-links-item button,
+        .pf-c-login__main-footer-links-item a,
+        .pf-c-login__main-footer-links-item-link,
+        .source-button {
           width: 100% !important;
+          min-height: 46px !important;
           display: inline-flex !important;
           align-items: center !important;
           justify-content: center !important;
           gap: 0.75rem !important;
-          padding: 0.75rem 1.25rem !important;
+          padding: 0.7rem 1.25rem !important;
           font-size: 1rem !important;
           font-weight: 600 !important;
+          line-height: 1.2 !important;
           color: #ffffff !important;
-          background-color: #1a73e8 !important;
-          border: 1px solid rgba(255, 255, 255, 0.18) !important;
+          text-decoration: none !important;
+          background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+          border: 1px solid rgba(147, 197, 253, 0.40) !important;
           border-radius: 10px !important;
-          box-shadow: 0 6px 18px rgba(26, 115, 232, 0.30) !important;
-          transition: transform 0.12s ease, background-color 0.15s ease !important;
+          box-shadow: 0 8px 22px rgba(37, 99, 235, 0.42) !important;
+          cursor: pointer !important;
+          transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease !important;
         }
 
-        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button:hover,
-        ak-stage-identification .pf-c-login__main-footer-links-item .pf-c-button:hover,
-        :host(ak-stage-identification) .pf-c-login__main-footer-links button:hover,
-        ak-stage-identification .pf-c-login__main-footer-links button:hover {
-          background-color: #1557b0 !important;
+        :host(ak-stage-identification) [slot="footer"] button:hover,
+        :host(ak-stage-identification) [slot="footer"] a:hover,
+        :host(ak-stage-identification) .source-button:hover,
+        .pf-c-login__main-footer-links-item button:hover,
+        .pf-c-login__main-footer-links-item a:hover,
+        .pf-c-login__main-footer-links-item-link:hover,
+        .source-button:hover {
+          background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+          box-shadow: 0 10px 26px rgba(59, 130, 246, 0.55) !important;
           transform: translateY(-1px);
+          color: #ffffff !important;
         }
 
-        /* Pastille blanche sous le logo Google */
-        :host(ak-stage-identification) .pf-c-login__main-footer-links-item img,
-        ak-stage-identification .pf-c-login__main-footer-links-item img,
-        :host(ak-stage-identification) .pf-c-login__main-footer-links-item svg,
-        ak-stage-identification .pf-c-login__main-footer-links-item svg {
-          width: 28px !important;
-          height: 28px !important;
+        /* Pastille blanche propre derrière le logo Google */
+        :host(ak-stage-identification) [slot="footer"] img,
+        :host(ak-stage-identification) [slot="footer"] svg,
+        .pf-c-login__main-footer-links-item img,
+        .pf-c-login__main-footer-links-item svg,
+        .source-button img,
+        .source-button svg {
+          width: 26px !important;
+          height: 26px !important;
           padding: 4px !important;
+          margin: 0 !important;
           background-color: #ffffff !important;
           border-radius: 6px !important;
           box-sizing: border-box !important;
           filter: none !important;
+          flex-shrink: 0 !important;
         }
 
         /* --- 4. Formulaire local en second + séparateur --- */
@@ -194,7 +219,8 @@ entries:
           content: "Local login";
           display: block;
           text-align: center;
-          margin-bottom: 1rem;
+          margin-top: 0.25rem;
+          margin-bottom: 1.25rem;
           font-size: 0.78rem;
           font-weight: 600;
           letter-spacing: 0.08em;
@@ -232,8 +258,9 @@ entries:
           outline: none !important;
         }
 
-        :host(ak-stage-identification) .pf-c-button.pf-m-primary,
-        ak-stage-identification .pf-c-button.pf-m-primary {
+        /* Bouton "Se connecter" local uniquement (ne touche pas le bouton Google) */
+        :host(ak-stage-identification) form.pf-c-form .pf-c-button.pf-m-primary,
+        ak-stage-identification form.pf-c-form .pf-c-button.pf-m-primary {
           background-color: var(--ps-sec-bg) !important;
           color: var(--ps-sec-text) !important;
           border: 1px solid var(--ps-sec-border) !important;
@@ -243,7 +270,7 @@ entries:
           transition: background-color 0.15s ease !important;
         }
 
-        :host(ak-stage-identification) .pf-c-button.pf-m-primary:hover,
-        ak-stage-identification .pf-c-button.pf-m-primary:hover {
+        :host(ak-stage-identification) form.pf-c-form .pf-c-button.pf-m-primary:hover,
+        ak-stage-identification form.pf-c-form .pf-c-button.pf-m-primary:hover {
           background-color: var(--ps-sec-bg-hover) !important;
         }
