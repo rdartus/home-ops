@@ -147,13 +147,13 @@ context: []
 - [x] **CrowdSec AppSec (WAF) & Observabilité :** `appsec.enabled: true` (`crowdsecurity/appsec-virtual-patching` + `crowdsecurity/appsec-generic-rules`) + ServiceMonitors activés dans `crowdsec/app/helm-values.yaml`, bouncer Traefik configuré en fail-open (`traefik-plugin-crowdsec.yaml`) ; cardinalité `kubeApiServer` et `kubelet` réduite dans `kube-prometheus-stack/app/helm-values.yaml` + `PrometheusRule/homelab-platform-alerts` ajoutée.
 
 #### Wave 3 — Fenêtre de maintenance (Talos & CNI)
-- [ ] **Durcissement Talos (`talhelper genconfig` + `talosctl validate` + diff avant apply) :** firewall ingress Talos, bind localhost des métriques control-plane, `kubeReserved`/`systemReserved`, taint control-plane et rééquilibrage des workloads.
-- [ ] **Migration CNI Flannel -> Cilium (chart officielle Cilium) :** remplacement `kube-proxy`, puis déploiement progressif de `CiliumNetworkPolicy` (default-deny + egress restreint).
-- [ ] **Pod Security Admission :** vérification et resserrement progressif des labels PSA par namespace (`enforce=baseline` partout où les workloads le permettent).
+- [x] **Durcissement Talos (`topf render` + `talosctl validate --strict` + `apply-config --dry-run`) :** firewall ingress Talos (`NetworkDefaultActionConfig` + `NetworkRuleConfig`), `kubeReserved`/`systemReserved` dans `talos/all/03-kubelet.yaml.tpl` (métriques control-plane conservées sur `0.0.0.0` mais filtrées par le firewall pour préserver le scraping Prometheus ; taint `NoSchedule` sur `nucoumouk` reporté tant que le cluster n'a que 2 nœuds). *À appliquer par l'opérateur :* `cd talos && topf apply`.
+- [x] **Migration CNI Flannel -> Cilium (chart officielle Cilium) :** remplacement `kube-proxy` effectué (`1d847fac`, `3a2634e1`) ; Tier 1 de `CiliumNetworkPolicy` déployé pour `vault` (`vault-server-isolation`, `vso-isolation`) et `database` (`cnpg-instances-ingress`, `pgadmin-ingress`). *Reste (vagues suivantes) :* policies Cilium pour les autres namespaces.
+- [x] **Pod Security Admission :** `enforce=baseline` (+ `warn=restricted`) appliqué sur `cert-manager`, `database` et `vault` (0 violation vérifiée) ; maintien de `enforce=privileged` documenté sur `gpu`, `longhorn-system`, `network`, `observability` (et `home-automation`).
 
 #### Extension du plan — Deltas sécurité validés (2026-12-18)
 
-- [ ] **Δ1 — Cloisonnement IP (`IPAllowList` LAN `192.168.1.0/24` + Tailscale `100.64.0.0/10`) sur les interfaces admin retenues :**
+- [x] **Δ1 — Cloisonnement IP (`IPAllowList` LAN `192.168.1.0/24` + Tailscale `100.64.0.0/10`) sur les interfaces admin retenues :**
   - Créer/réutiliser un middleware Traefik `network/admin-ipallowlist` (`192.168.1.0/24`, `100.64.0.0/10`) et l'attacher à :
     - `database/pgadmin-pgadmin4` (`pgadmin.dartus.fr`)
     - `observability/kube-prometheus-stack-prometheus` (`prometheus.dartus.fr`, chaîné avant `authentik-forward-auth`)
@@ -161,27 +161,53 @@ context: []
     - `network/headplane` (`tailscale.dartus.fr/admin` uniquement ; conserver `headscale` `/` accessible depuis Internet pour les clients Tailscale)
   - *Exclusions explicites (conservés accessibles de l'extérieur via OIDC/ForwardAuth) :* `piege.dartus.fr`, `wol.dartus.fr` (`upsnap`), `z2m.dartus.fr`, `*arr` (`prowlarr`, `radarr`, `sonarr`), `tor.dartus.fr` (`qui`). (`longhorn.dartus.fr` est déjà protégé par `longhorn-ipallowlist`.)
 
-- [ ] **Δ3 — Chiffrement asymétrique `age` des dumps GitLab & durcissement SSH (`pg-dump-sync`, `pg-restore-test`, `pg-restore`) :**
+- [ ] **Δ3 — *(reporté — branche dédiée utilisateur)* Chiffrement asymétrique `age` des dumps GitLab & durcissement SSH (`pg-dump-sync`, `pg-restore-test`, `pg-restore`) :**
   - Générer une paire de clés `age` dédiée aux backups : stocker la clé privée (`AGE-SECRET-KEY-1...`) dans Vault (`kv-v2/backup/age-key`) **et** une copie de secours hors cluster dans Bitwarden (DR) ; exposer uniquement la clé publique (`age1...`) au job `publisher`.
   - **Chiffrement dans `kubernetes/apps/database/pg-dump-sync/app/helm-values.yaml` (`publisher`) :** ajouter `age` au `apk add --no-cache`, chiffrer chaque `/db/dump_*` vers `./.${name}.age.tmp` (`age -r "$AGE_PUBLIC_KEY"`) puis renommer en `./${name}.age`, suivre `dump_*.age` dans Git LFS et purger les anciens fichiers `dump_*` en clair sur `main` (les dumps locaux `/db` et copie NAS `main` restent inchangés).
   - **Déchiffrement dans les jobs d'intégration/restauration (`pg-restore-test` et `pg-restore`) :** ajouter un `initContainer: decrypt` (image Alpine + `age`, Secret VSO `backup-age-key` issu de Vault) entre `gitsync` et le conteneur `postgres:18` pour déchiffrer `/data/dump-k3s/dump_*.age` vers un `emptyDir` en mémoire (`medium: Memory`, `/decrypted/`).
   - **Hygiène associée :** activer `--ssh-known-hosts=true` + ConfigMap `known-hosts` (GitLab) sur les `gitsync` de `pg-dump-sync/sync`, `pg-restore-test` et `pg-restore` ; remplacer `postgres://$SUPERUSER:$PASSWORD@...` par `/tmp/.pgpass` (`umask 077`) dans `pg-restore`.
 
-- [ ] **Δ4 — Rôles PostgreSQL `cnpg-cluster` & exposition LAN (`database`) :**
+- [ ] **Δ4 — *(reporté — branche dédiée utilisateur)* Rôles PostgreSQL `cnpg-cluster` & exposition LAN (`database`) :**
   - **Immich (`mich`) :** **conserver `superuser: true`** (requis par défaut par la documentation officielle Immich pour gérer/mettre à jour les extensions `vchord`/`earthdistance` sans intervention manuelle ; mettre à jour le commentaire dans `kubernetes/apps/database/cnpg/resources/cnpg-cluster.yaml`).
   - **Paperless-ngx (`paper`) :** **retirer `superuser: true`** dans `cnpg-cluster.yaml` (la doc officielle Paperless-ngx confirme qu'un rôle PostgreSQL standard propriétaire de sa base suffit — le « superuser » Paperless est uniquement applicatif Django ; vérifier `OWNER` sur la base `paperless` avant retrait).
   - **Durcissement `cnpg-cluster-rw-lb` (`192.168.1.5:5432`) :** après bascule VIP Talos (`192.168.1.3`), restreindre `pg_hba` (`hostssl` obligatoire + CIDRs LAN/cluster autorisés) ou évaluer la suppression du LoadBalancer LAN si non indispensable.
 
-- [ ] **Δ5 — Nettoyage opérateurs Vault inutilisés & TLS interne Vault (`vault`) :**
-  - **Lot 5a (GitOps sans coupure) :** désactiver `vault-agent-injector` (`injector.enabled: false` dans `kubernetes/apps/vault/vault/app/helm-values.yaml` — 0 annotation `agent-inject` dans le dépôt) et retirer `vault-external-secrets-operator` (`kubernetes/apps/vault/kustomization.yaml`, dossier associé et `kubernetes/flux/meta/repositories/oci/external-secrets.yaml` — 0 `ExternalSecret`/`SecretStore` dans le dépôt, 100 % VSO).
-  - **Lot 5b (avec présence opérateur pour `vault operator unseal`) :** activer le TLS interne Vault (`global.tlsDisable: false`) avec un `Certificate` `cert-manager` (`vault-internal-tls`), configurer `defaultVaultConnection` dans `vault-secrets-operator` (`https://vault.vault.svc.cluster.local:8200` + `caCertSecret`), et ajouter un `ServersTransport` Traefik pour `vault.dartus.fr`.
+- [x] **Δ5 — Nettoyage opérateurs Vault inutilisés (Lot 5a) & préparation PKI TLS interne Vault (Lot 5b-1) :**
+  - [x] **Lot 5a (GitOps sans coupure) :** désactiver `vault-agent-injector` (`injector.enabled: false` dans `kubernetes/apps/vault/vault/app/helm-values.yaml` — 0 annotation `agent-inject` dans le dépôt) et archiver `vault-external-secrets-operator` sous `kubernetes/_archive/vault/vault-external-secrets-operator` et `kubernetes/_archive/flux/meta/repositories/oci/external-secrets.yaml` (retiré de `kubernetes/apps/vault/kustomization.yaml` et `kubernetes/flux/meta/repositories/oci/kustomization.yaml` — 0 `ExternalSecret`/`SecretStore` dans le dépôt, 100 % VSO).
+  - [x] **Lot 5b-1 (préparation PKI sans coupure) :** `vault-internal-ca` (`Certificate` + `Issuer`), `vault-internal-tls` (`Certificate`) et `ServersTransport/vault-internal-tls` créés dans `kubernetes/apps/vault/vault/app/vault-tls.yaml`.
+  - [ ] **Lot 5b-2 (bascule opérateur avec 2/3 clés Bitwarden) :** passer `global.tlsDisable: false` + monter `vault-internal-tls` dans le listener Vault, basculer `defaultVaultConnection` VSO sur `https://vault.vault.svc.cluster.local:8200` + `caCertSecret: vault-internal-tls`, référencer le `ServersTransport` sur l'Ingress `vault.dartus.fr`, puis supprimer `vault-0` et effectuer `vault operator unseal`.
 
-- [ ] **Δ6 — Politique certificats (décision d'architecture) :**
+- [x] **Δ6 — Politique certificats (décision d'architecture) :**
   - **Conserver HTTP-01** pour l'ensemble des Ingresses et **DNS-01 (`desec-webhook`) uniquement pour `code.dartus.fr` / `*.code.dartus.fr`** (pas de migration wildcard globale).
-  - *Nettoyage mineur optionnel :* corriger ou supprimer `ClusterIssuer/letsencrypt-prod` (`kubernetes/apps/cert-manager/cert-manager/issuers/issuer-prod.yaml`) qui pointe actuellement vers l'URL ACME *staging* alors que tout utilise `zerossl-prod`.
+  - [x] *Archivage effectué :* `ClusterIssuer/letsencrypt-prod` archivé sous `kubernetes/_archive/cert-manager/issuer-prod.yaml` (retiré de `kubernetes/apps/cert-manager/cert-manager/issuers/kustomization.yaml` ; pointait vers l'URL *staging* et n'avait aucune référence).
 
 - [ ] **Δ7 — Supply chain, Admission Control & hygiène Pods (découpé par niveau de risque Talos) :**
   - **Lot 7a — Supply chain Flux & Images (0 risque Talos) :** migration des charts OCI-capables vers `OCIRepository` avec vérification Cosign (`app-template`, `external-secrets`) effectuée (`32786060`). *Reste :* épingler l'image `home-automation/otbr` (`docker.io/openthread/border-router:latest` -> tag/digest explicite) ; activer progressivement le pinning par digest `@sha256` via Renovate.
   - **Lot 7b — Hygiène Pods applicatifs (0 risque Talos, progressif par app) :** passer `automountServiceAccountToken: false`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]` et `readOnlyRootFilesystem: true` (+ `emptyDir` `/tmp`) sur les apps stateless/compatibles hors namespaces système.
   - **Lot 7c — Admission Control natif K8s 1.36 (`ValidatingAdmissionPolicy`) — démarrage en `Warn`/`Audit` uniquement :** bloquer les régressions (`:latest`, `privileged: true`, `hostPath` imprévus) en mode `Warn`/`Audit` d'abord et en excluant explicitement les namespaces système/Talos (`kube-system`, `longhorn-system`, `home-automation`, `gpu`, `network`) avant tout passage éventuel en `Deny`.
   - **Lot 7d — Durcissement spécifique Talos (rattaché à la fenêtre de maintenance Vague 3) :** vérifier la dépendance réelle de `tailscale`/`otbr` avant de restreindre `allowed-unsafe-sysctls` dans `talos/patches/global.yaml` ; évaluer la collecte/export des logs d'audit `kube-apiserver` (`/var/log/audit/kube/kube-apiserver.log`).
+
+---
+
+### Suivi d'exécution — 2026-12-21 (Wave 3 + Δ1, Δ5, Δ6)
+
+- **Δ1 (IPAllowList) :** création de `network/admin-ipallowlist` (`192.168.1.0/24`, `100.64.0.0/10`) et attachement à `database/pgadmin`, `observability/prometheus` et `observability/alertmanager` (chaîné avant `authentik-forward-auth`), et `network/headplane` (`/admin` uniquement ; `headscale` `/` reste public). `acme.cert-manager.io/http01-edit-in-place: "false"` positionné sur `pgadmin` et `headplane` pour ne pas bloquer le renouvellement ZeroSSL. Routes exclues intactes.
+- **Δ5 (Vault) :**
+  - **Lot 5a (sans coupure) :** `injector.enabled: false` dans `vault/app/helm-values.yaml` ; archivage de `vault-external-secrets-operator` et de l'OCIRepository `external-secrets` sous `kubernetes/_archive/`.
+  - **Lot 5b-1 (PKI sans coupure) :** `vault-internal-ca` (`Certificate` + `Issuer`), `vault-internal-tls` (`Certificate`) et `ServersTransport/vault-internal-tls` ajoutés dans `kubernetes/apps/vault/vault/app/vault-tls.yaml`.
+  - **Lot 5b-2 (bascule opérateur requise) :** `vault` tourne en standalone (`updateStrategyType: OnDelete`) avec unseal manuel — ne basculer `global.tlsDisable: false` et `defaultVaultConnection` VSO en `https://` que lors d'une présence opérateur (avec 2/3 clés Bitwarden) :
+    1. Configurer le listener Vault avec `tls_disable = 0`, `tls_cert_file` / `tls_key_file` (`/vault/userconfig/vault-internal-tls/tls.crt|.key`), et monter le secret `vault-internal-tls` (`global.tlsDisable: false`).
+    2. Configurer l'Ingress `vault.dartus.fr` avec `traefik.ingress.kubernetes.io/service.serverstransport: vault-vault-internal-tls@kubernetescrd` et `traefik.ingress.kubernetes.io/service.serversscheme: https`.
+    3. Passer `defaultVaultConnection.address` à `https://vault.vault.svc.cluster.local:8200` et `caCertSecret: vault-internal-tls` dans `vault-secrets-operator/app/helm-values.yaml`.
+    4. Supprimer `vault-0` puis effectuer `vault operator unseal` (2/3 clés Bitwarden) et vérifier `VaultConnection/default` Ready.
+- **Δ6 (Certificats) :** archivage de `issuer-prod.yaml` sous `kubernetes/_archive/cert-manager/issuer-prod.yaml` (`letsencrypt-prod` pointait vers *staging*, 0 référence).
+- **Δ3 & Δ4 :** reportés à la demande de l'utilisateur (branche dédiée en cours).
+- **Wave 3A (PSA) :** `enforce=baseline` (`latest`) + `warn=restricted` (`latest`) activés sur `cert-manager`, `database` et `vault` (0 violation sur les pods/CronJobs live). Commentaires justificatifs ajoutés sur `gpu`, `longhorn-system`, `network` et `observability` (maintien `enforce=privileged`).
+- **Wave 3B (CiliumNetworkPolicy — Tier 1) :**
+  - `vault` : `vault-server-isolation` et `vso-isolation` (ingress/egress restreints).
+  - `database` : `cnpg-instances-ingress` (ingress depuis `database`, `default:5432`, `prometheus:9187`, `host:8000`, LAN/tailnet `:5432`) ; `networkPolicy.enabled: false` sur `pgadmin` (la policy Helm par défaut autorisait tout le cluster sur TCP 80) remplacé par `pgadmin-ingress` (`traefik` et `host` uniquement).
+- **Wave 3C (Talos — non appliqué à chaud) :**
+  - `talos/all/03-kubelet.yaml.tpl` : ajout de `systemReserved` (`100m`/`256Mi`/`1Gi`) et `kubeReserved` (`200m`/`512Mi`/`1Gi`).
+  - Firewall ingress Talos v1.14 (`talos/all/04-firewall.yaml.tpl`, `talos/control-plane/05-firewall-cp.yaml.tpl`, `talos/node/nucsamere/03-firewall-worker.yaml.tpl`) validé via `topf render`, `talosctl validate --strict` et `talosctl apply-config --dry-run` (sans reboot).
+  - *Décisions d'architecture :* les métriques control-plane (`2381`, `10257`, `10259`) restent bindées sur `0.0.0.0` (Prometheus est non-`hostNetwork`) mais sont filtrées au pare-feu (`10.244.0.0/16`, `192.168.1.20/32`, `192.168.1.21/32`). Le taint `NoSchedule` sur `nucoumouk` est volontairement reporté (cluster 2 nœuds : le basculement porterait `nucsamere` à ~87% des requests mémoire et bloquerait les workloads HA à 2 réplicas).
+  - *Application opérateur :* vérifier le diff ci-dessus puis lancer `cd talos && topf apply`.

@@ -5,6 +5,8 @@ kind: Kustomization
 resources:
   - ./vault-secret.sops.yaml
   - ./vault-config.yaml
+  - ./vault-tls.yaml
+  - ./cilium-network-policy.yaml
   - ./helmrelease.yaml
 configMapGenerator:
   - name: vault-helm-values

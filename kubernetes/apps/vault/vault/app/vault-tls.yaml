@@ -1,0 +1,61 @@
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vault-internal-ca
+  namespace: vault
+spec:
+  isCA: true
+  secretName: vault-internal-ca
+  commonName: vault-internal-ca
+  issuerRef:
+    name: selfsigned
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: vault-internal-ca
+  namespace: vault
+spec:
+  ca:
+    secretName: vault-internal-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vault-internal-tls
+  namespace: vault
+spec:
+  secretName: vault-internal-tls
+  commonName: vault.vault.svc.cluster.local
+  usages:
+    - server auth
+  dnsNames:
+    - vault
+    - vault.vault
+    - vault.vault.svc
+    - vault.vault.svc.cluster.local
+    - vault-internal
+    - vault-internal.vault
+    - vault-internal.vault.svc
+    - vault-internal.vault.svc.cluster.local
+    - vault-0.vault-internal
+    - localhost
+  ipAddresses:
+    - 127.0.0.1
+  issuerRef:
+    name: vault-internal-ca
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: vault-internal-tls
+  namespace: vault
+spec:
+  serverName: vault.vault.svc.cluster.local
+  rootCAsSecrets:
+    - vault-internal-tls

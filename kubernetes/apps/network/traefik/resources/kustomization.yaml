@@ -3,6 +3,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - ./admin-ipallowlist.yaml
   - ./dashboard-ingress.yaml
   - ./admin-ip-bypass-ingressroutes.yaml
   - ./middleware-onlyoffice.yaml
