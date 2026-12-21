@@ -3,16 +3,13 @@
 apiVersion: secrets.hashicorp.com/v1beta1
 kind: VaultAuth
 metadata:
-  name: pgsql-auth
+  name: backup-auth
   namespace: database
-  annotations:
-    argocd.argoproj.io/sync-wave: "8"
-    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
   method: kubernetes
   mount: kubernetes
   kubernetes:
-    role: rlpgsql
+    role: rlbackup
     serviceAccount: default
     audiences:
       - vault

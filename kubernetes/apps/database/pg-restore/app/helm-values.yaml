@@ -1,5 +1,11 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
 ---
+defaultPodOptions:
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+
 controllers:
   main:
     type: job
@@ -8,8 +14,13 @@ controllers:
         image:
           repository: ghcr.io/tofran/restic-rclone
           tag: 0.20.0_1.76.1
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         env:
-          RESTIC_REPOSITORY: rclone:kdrive: # ou /nas/restic (en ajoutant persistence.nas)
+          RESTIC_REPOSITORY: "rclone:kdrive:" # ou /nas/restic (en ajoutant persistence.nas)
           RESTIC_HOST: cnpg
           RESTIC_CACHE_DIR: /cache
           RCLONE_CONFIG: /tmp/rclone.conf
@@ -23,11 +34,12 @@ controllers:
           - -c
           - |
             set -eu
-            if [ -f /rclone-bootstrap/rclone.conf ]; then
+            trap 'rm -f "$RCLONE_CONFIG"' EXIT
+            (
+              umask 077
               cp /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
-              chmod 600 "$RCLONE_CONFIG"
-            fi
-            restic restore latest --target /data
+            )
+            restic restore latest --host "$RESTIC_HOST" --target /data
             ls -la /data
 
     containers:
@@ -35,6 +47,11 @@ controllers:
         image:
           repository: postgres
           tag: 19@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         env:
           SUPERUSER:
             valueFrom:
@@ -53,11 +70,13 @@ controllers:
           - |
             set -u
             trap 'rm -f "$PGPASSFILE"' EXIT
-            umask 077
-            printf '%s\n' \
-              "cluster-cnpg-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" \
-              "cluster-immich-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" \
-              "cluster-postgis-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" > "$PGPASSFILE"
+            (
+              umask 077
+              printf '%s\n' \
+                "cluster-cnpg-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" \
+                "cluster-immich-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" \
+                "cluster-postgis-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" > "$PGPASSFILE"
+            )
 
             for host in cluster-cnpg-rw cluster-immich-rw cluster-postgis-rw; do
               until pg_isready -h "$host.database.svc.cluster.local" -U "$SUPERUSER" >/dev/null 2>&1; do
@@ -67,6 +86,10 @@ controllers:
             done
 
             restore() {
+              if [ ! -f "/data/dump_$2" ]; then
+                echo "ERROR: missing dump file /data/dump_$2" >&2
+                return 1
+              fi
               echo "restore dump_$2"
               pg_restore --clean --create --if-exists -h "$1.database.svc.cluster.local" -U "$SUPERUSER" -d postgres "/data/dump_$2" \
                 || echo "WARN: dump_$2 finished with non-zero status"
@@ -88,11 +111,24 @@ controllers:
 persistence:
   data:
     type: emptyDir
+    advancedMounts:
+      main:
+        fetch:
+          - path: /data
+            readOnly: false
+        main:
+          - path: /data
+            readOnly: true
   cache:
     type: emptyDir
+    advancedMounts:
+      main:
+        fetch:
+          - path: /cache
   rclone-bootstrap:
     type: secret
     name: backup-secret
+    defaultMode: 256 # 0400
     advancedMounts:
       main:
         fetch:

@@ -140,7 +140,6 @@ graph TD;
   home_automation__otbr["otbr"]
   default__paperless["paperless"]
   database__pg_dump["pg-dump"]
-  database__pg_dump_sync["pg-dump-sync"]
   database__pg_restore["pg-restore"]
   database__pg_restore_test["pg-restore-test"]
   database__pgadmin["pgadmin"]
@@ -177,10 +176,10 @@ graph TD;
   cert_manager__cert_manager_issuers --> database__cnpg
   cert_manager__cert_manager_webhook --> cert_manager__cert_manager_issuers
   database__cnpg --> database__cnpg_resources
-  database__cnpg --> database__pg_dump
-  database__cnpg --> database__pg_dump_sync
   database__cnpg --> default__authentik
+  database__cnpg_resources --> database__pg_dump
   database__cnpg_resources --> database__pg_restore
+  database__cnpg_resources --> database__pg_restore_test
   database__cnpg_resources --> database__pgadmin
   database__cnpg_resources --> default__immich
   database__cnpg_resources --> default__onlyoffice
@@ -217,7 +216,7 @@ graph TD;
   home_automation__otbr --> home_automation__home_assistant
   kube_system__cilium --> kube_system__cilium_resources
   kube_system__cilium_resources --> network__traefik_resources
-  kube_system__csi_driver_smb_ressources --> database__pg_dump_sync
+  kube_system__csi_driver_smb_ressources --> database__pg_dump
   kube_system__csi_driver_smb_ressources --> default__filebrowser
   kube_system__kubernetes_replicator --> database__cnpg_resources
   longhorn_system__longhorn --> longhorn_system__longhorn_resources
@@ -225,7 +224,6 @@ graph TD;
   longhorn_system__longhorn_resources --> network__headscale
   longhorn_system__longhorn_resources --> observability__kube_prometheus_stack
   longhorn_system__longhorn_restore --> database__pg_dump
-  longhorn_system__longhorn_restore --> database__pg_dump_sync
   longhorn_system__longhorn_restore --> database__pg_restore_test
   longhorn_system__longhorn_restore --> default__dawarich
   longhorn_system__longhorn_restore --> default__immich
@@ -275,7 +273,7 @@ graph TD;
 
   class flux_controller cls_flux_ctrl;
   class cert_manager__cert_manager,cert_manager__cert_manager_issuers,cert_manager__cert_manager_webhook cls_cert_manager;
-  class database__cnpg,database__cnpg_resources,database__pg_dump,database__pg_dump_sync,database__pg_restore,database__pg_restore_test,database__pgadmin cls_database;
+  class database__cnpg,database__cnpg_resources,database__pg_dump,database__pg_restore,database__pg_restore_test,database__pgadmin cls_database;
   class default__authentik,default__autobrr,default__books,default__christmas,default__coder,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
   class gpu__automate_wx cls_gpu;

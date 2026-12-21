@@ -1,5 +1,11 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
 ---
+defaultPodOptions:
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+
 controllers:
   main:
     type: cronjob
@@ -7,6 +13,7 @@ controllers:
       concurrencyPolicy: Forbid
       schedule: "0 3 * * *"
       startingDeadlineSeconds: 900
+      activeDeadlineSeconds: 3600
       successfulJobsHistory: 1
       failedJobsHistory: 3
       backoffLimit: 3
@@ -16,6 +23,11 @@ controllers:
         image:
           repository: postgres
           tag: 19@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         env:
           SUPERUSER:
             valueFrom:
@@ -34,11 +46,13 @@ controllers:
           - |
             set -eu
             trap 'rm -f "$PGPASSFILE"' EXIT
-            umask 077
-            printf '%s\n' \
-              "cluster-cnpg-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" \
-              "cluster-immich-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" \
-              "cluster-postgis-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" > "$PGPASSFILE"
+            (
+              umask 077
+              printf '%s\n' \
+                "cluster-cnpg-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" \
+                "cluster-immich-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" \
+                "cluster-postgis-rw.database.svc.cluster.local:5432:*:$SUPERUSER:$PASSWORD" > "$PGPASSFILE"
+            )
 
             dump() {
               pg_dump -h "$1.database.svc.cluster.local" -U "$SUPERUSER" -d "$2" -Fc -Z 0 -f "/db/dump_$3"
@@ -62,6 +76,11 @@ controllers:
         image:
           repository: ghcr.io/tofran/restic-rclone
           tag: 0.20.0_1.76.1
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         env:
           RESTIC_HOST: cnpg
           RESTIC_CACHE_DIR: /cache
@@ -76,17 +95,32 @@ controllers:
           - -c
           - |
             set -eu
-            if [ ! -f "$RCLONE_CONFIG" ]; then
-              cp /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
-              chmod 600 "$RCLONE_CONFIG"
+            bootstrap_sha=$(sha256sum /rclone-bootstrap/rclone.conf | awk '{print $1}')
+            stored_sha=""
+            if [ -f /rclone/.bootstrap.sha256 ]; then
+              stored_sha=$(cat /rclone/.bootstrap.sha256)
+            fi
+            if [ ! -f "$RCLONE_CONFIG" ] || [ "$bootstrap_sha" != "$stored_sha" ]; then
+              (
+                umask 077
+                cp /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
+                printf '%s\n' "$bootstrap_sha" > /rclone/.bootstrap.sha256
+              )
             fi
             mkdir -p /nas/restic
 
             backup_repo() {
               export RESTIC_REPOSITORY="$1"
-              restic cat config >/dev/null 2>&1 || restic init
-              (cd /db && restic backup .)
-              restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+              rc=0
+              restic cat config >/dev/null 2>&1 || rc=$?
+              if [ "$rc" -eq 10 ]; then
+                restic init || return 1
+              elif [ "$rc" -ne 0 ]; then
+                echo "ERROR: restic cat config failed for $1 (exit $rc)" >&2
+                return "$rc"
+              fi
+              (cd /db && restic backup .) || return 1
+              restic forget --host "$RESTIC_HOST" --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune || return 1
             }
 
             failed=0
@@ -101,18 +135,39 @@ controllers:
 persistence:
   db:
     type: emptyDir
+    advancedMounts:
+      main:
+        dump:
+          - path: /db
+            readOnly: false
+        main:
+          - path: /db
+            readOnly: true
   cache:
     type: emptyDir
+    advancedMounts:
+      main:
+        main:
+          - path: /cache
   nas:
     type: persistentVolumeClaim
     existingClaim: pvc-db-backups
+    advancedMounts:
+      main:
+        main:
+          - path: /nas
   rclone:
     type: persistentVolumeClaim
     accessMode: ReadWriteOnce
     size: 10Mi
+    advancedMounts:
+      main:
+        main:
+          - path: /rclone
   rclone-bootstrap:
     type: secret
     name: backup-secret
+    defaultMode: 256 # 0400
     advancedMounts:
       main:
         main:
