@@ -57,5 +57,5 @@ metadata:
   namespace: vault
 spec:
   serverName: vault.vault.svc.cluster.local
-  rootCAsSecrets:
-    - vault-internal-tls
+  rootCAs:
+    - secret: vault-internal-tls

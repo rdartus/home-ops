@@ -20,7 +20,7 @@ global:
   #   - name: image-pull-secret
 
   # TLS for end-to-end encrypted transport
-  tlsDisable: true
+  tlsDisable: false
 
   # External vault server address for the injector and CSI provider to use.
   # Setting this will disable deployment of a vault server.
@@ -653,7 +653,8 @@ server:
 
   # extraEnvironmentVars is a list of extra environment variables to set with the stateful set. These could be
   # used to include variables required for auto-unseal.
-  extraEnvironmentVars: {}
+  extraEnvironmentVars:
+    VAULT_CACERT: /vault/userconfig/vault-internal-tls/ca.crt
     # GOOGLE_REGION: global
     # GOOGLE_PROJECT: myproject
     # GOOGLE_APPLICATION_CREDENTIALS: /vault/userconfig/myproject/myproject-creds.json
@@ -684,6 +685,9 @@ server:
     - name: scripts
       configMap: 
         name: vault-scripts
+    - name: vault-internal-tls
+      secret:
+        secretName: vault-internal-tls
 
 
     # - name: cred
@@ -703,6 +707,9 @@ server:
 
     - mountPath: /config/scripts
       name: scripts
+    - mountPath: /vault/userconfig/vault-internal-tls
+      name: vault-internal-tls
+      readOnly: true
 
   # Affinity Settings
   # Commenting out or setting as empty the affinity variable, will allow
@@ -858,7 +865,9 @@ server:
     # Extra annotations for the service definition. This can either be YAML or a
     # YAML-formatted multi-line templated string map of the annotations to apply
     # to the service.
-    annotations: {}
+    annotations:
+      traefik.ingress.kubernetes.io/service.serversscheme: https
+      traefik.ingress.kubernetes.io/service.serverstransport: vault-vault-internal-tls@kubernetescrd
 
   # This configures the Vault Statefulset to create a PVC for data
   # storage when using the file or raft backend storage engines.
@@ -939,13 +948,12 @@ server:
       ui = true
 
       listener "tcp" {
-        tls_disable = 1
+        tls_disable = 0
         address = "[::]:8200"
         cluster_address = "[::]:8201"
-        # Enable unauthenticated metrics access (necessary for Prometheus Operator)
-        #telemetry {
-        #  unauthenticated_metrics_access = "true"
-        #}
+        tls_cert_file = "/vault/userconfig/vault-internal-tls/tls.crt"
+        tls_key_file  = "/vault/userconfig/vault-internal-tls/tls.key"
+        tls_min_version = "tls12"
       }
       storage "file" {
         path = "/vault/data"
