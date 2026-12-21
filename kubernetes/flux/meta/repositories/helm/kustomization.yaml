@@ -9,7 +9,6 @@ resources:
   - ./hashicorp.yaml
   - ./headlamp.yaml
   - ./metrics-server.yaml
-  - ./metallb.yaml
   - ./wiremind.yaml
   - ./longhorn.yaml
   - ./tailscale.yaml

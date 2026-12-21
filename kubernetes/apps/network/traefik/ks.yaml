@@ -40,8 +40,8 @@ spec:
     # - name: cert-manager-issuers
     #   namespace: cert-manager
 #OPTIONAL
-    - name: metallb
-      namespace: *namespace
+    - name: cilium-resources
+      namespace: kube-system
   prune: true
   sourceRef:
     kind: GitRepository

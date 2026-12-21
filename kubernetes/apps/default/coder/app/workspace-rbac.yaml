@@ -54,7 +54,7 @@ rules:
       - acme.cert-manager.io
       - postgresql.cnpg.io
       - secrets.hashicorp.com
-      - metallb.io
+      - cilium.io
       - monitoring.coreos.com
       - longhorn.io
     resources: ["*"]

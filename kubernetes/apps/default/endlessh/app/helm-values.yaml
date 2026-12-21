@@ -530,12 +530,12 @@ service:
     primary: true
 
     # -- Set the service type
-    # Exposed directly by MetalLB (not through Traefik) so endlessh logs the real
+    # Exposed directly by Cilium L2 LoadBalancer (not through Traefik) so endlessh logs the real
     # client IP for CrowdSec; the home router forwards :22 to this address.
     type: LoadBalancer
 
     annotations:
-      metallb.universe.tf/loadBalancerIPs: 192.168.1.6
+      lbipam.cilium.io/ips: "192.168.1.6"
 
     # # -- Specify the internalTrafficPolicy for the service. Options: Cluster, Local
     # # -- [[ref](https://kubernetes.io/docs/concepts/services-networking/service-traffic-policy/)]
