@@ -20,7 +20,7 @@ controllers:
             drop:
               - ALL
         env:
-          RESTIC_REPOSITORY: "rclone:kdrive:" # ou /nas/restic (en ajoutant persistence.nas)
+          RESTIC_REPOSITORY: "rclone:kdrive:backups-cnpg" # ou /nas/restic (en ajoutant persistence.nas)
           RESTIC_HOST: cnpg
           RESTIC_CACHE_DIR: /cache
           RCLONE_CONFIG: /tmp/rclone.conf
@@ -35,10 +35,7 @@ controllers:
           - |
             set -eu
             trap 'rm -f "$RCLONE_CONFIG"' EXIT
-            (
-              umask 077
-              cp /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
-            )
+            install -m 0600 /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
             restic restore latest --host "$RESTIC_HOST" --target /data
             ls -la /data
 

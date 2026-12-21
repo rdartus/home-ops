@@ -101,21 +101,24 @@ controllers:
               stored_sha=$(cat /rclone/.bootstrap.sha256)
             fi
             if [ ! -f "$RCLONE_CONFIG" ] || [ "$bootstrap_sha" != "$stored_sha" ]; then
+              rm -f "$RCLONE_CONFIG"
+              install -m 0600 /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
               (
                 umask 077
-                cp /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
                 printf '%s\n' "$bootstrap_sha" > /rclone/.bootstrap.sha256
               )
+            elif [ ! -w "$RCLONE_CONFIG" ]; then
+              chmod 600 "$RCLONE_CONFIG"
             fi
             mkdir -p /nas/restic
 
             backup_repo() {
               export RESTIC_REPOSITORY="$1"
-              rc=0
-              restic cat config >/dev/null 2>&1 || rc=$?
+              err_out=$(restic cat config 2>&1) && rc=0 || rc=$?
               if [ "$rc" -eq 10 ]; then
                 restic init || return 1
               elif [ "$rc" -ne 0 ]; then
+                printf '%s\n' "$err_out" >&2
                 echo "ERROR: restic cat config failed for $1 (exit $rc)" >&2
                 return "$rc"
               fi
@@ -125,7 +128,7 @@ controllers:
 
             failed=0
             backup_repo /nas/restic || failed=1
-            if backup_repo rclone:kdrive:; then
+            if backup_repo rclone:kdrive:backups-cnpg; then
               rclone cleanup kdrive: || failed=1
             else
               failed=1
