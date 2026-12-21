@@ -116,6 +116,8 @@ entries:
           gap: 0.75rem !important;
           padding-top: 0 !important;
           padding-bottom: 1.5rem !important;
+          padding-inline: 3rem !important;
+          box-sizing: border-box !important;
           margin-bottom: 0 !important;
           border-bottom: 1px solid var(--ps-divider) !important;
         }
@@ -126,6 +128,21 @@ entries:
         ak-stage-identification .pf-c-login__main-body {
           order: 3 !important;
           padding-top: 1.5rem !important;
+          padding-inline: 3rem !important;
+          box-sizing: border-box !important;
+        }
+
+        @media (max-width: 576px) {
+          :host(ak-flow-card) .pf-c-login__main-footer,
+          ak-flow-card .pf-c-login__main-footer,
+          :host(ak-stage-identification) .pf-c-login__main-footer,
+          ak-stage-identification .pf-c-login__main-footer,
+          :host(ak-flow-card) .pf-c-login__main-body,
+          ak-flow-card .pf-c-login__main-body,
+          :host(ak-stage-identification) .pf-c-login__main-body,
+          ak-stage-identification .pf-c-login__main-body {
+            padding-inline: 1.25rem !important;
+          }
         }
 
         :host(ak-flow-card) .pf-c-login__main-footer-band,
@@ -163,6 +180,7 @@ entries:
         .pf-c-login__main-footer-links-item-link,
         .source-button {
           width: 100% !important;
+          box-sizing: border-box !important;
           min-height: 46px !important;
           display: inline-flex !important;
           align-items: center !important;
