@@ -24,6 +24,9 @@ controllers:
           RESTIC_HOST: cnpg
           RESTIC_CACHE_DIR: /cache
           RCLONE_CONFIG: /tmp/rclone.conf
+          VAULT_ADDR: "https://vault.dartus.fr"
+          VAULT_ROLE: rlbackup-kdrive-write
+          VAULT_KDRIVE_PATH: kv-v2/data/backup/kdrive
           RESTIC_PASSWORD:
             valueFrom:
               secretKeyRef:
@@ -34,8 +37,90 @@ controllers:
           - -c
           - |
             set -eu
-            trap 'rm -f "$RCLONE_CONFIG"' EXIT
-            install -m 0600 /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
+            VAULT_TOKEN=""
+            initial_token=""
+
+            vault_login() {
+              [ -r /var/run/secrets/vault/token ] || return 1
+              (
+                umask 077
+                jq -R -s --arg role "$VAULT_ROLE" '{jwt: (sub("\n+$";"")), role: $role}' \
+                  < /var/run/secrets/vault/token > /tmp/vault-login.json
+              ) || return 1
+              resp=$(wget -qO- -T 30 \
+                --header="Content-Type: application/json" \
+                --post-file=/tmp/vault-login.json \
+                "$VAULT_ADDR/v1/auth/kubernetes/login" 2>/dev/null) || { rm -f /tmp/vault-login.json; return 1; }
+              rm -f /tmp/vault-login.json
+              VAULT_TOKEN=$(printf '%s' "$resp" | jq -er '.auth.client_token // empty') || { VAULT_TOKEN=""; return 1; }
+            }
+
+            write_rclone_conf() {
+              rm -f "$RCLONE_CONFIG"
+              (
+                umask 077
+                printf '[kdrive]\ntype = kdrive\ndrive_id = 5441971\ntoken = %s\n' "$1" > "$RCLONE_CONFIG"
+              )
+              chmod 600 "$RCLONE_CONFIG"
+            }
+
+            cleanup() {
+              exit_code=$?
+              current_token=""
+              if [ -f "$RCLONE_CONFIG" ]; then
+                current_token=$(sed -n 's/^[[:space:]]*token[[:space:]]*=[[:space:]]*//p' "$RCLONE_CONFIG" | head -n 1 || true)
+              fi
+              if [ -n "$current_token" ] && [ "$current_token" != "$initial_token" ] && \
+                 printf '%s' "$current_token" | jq -e '.access_token and .refresh_token' >/dev/null 2>&1; then
+                if [ -z "${VAULT_TOKEN:-}" ]; then
+                  vault_login || true
+                fi
+                if [ -n "${VAULT_TOKEN:-}" ]; then
+                  if (
+                    umask 077
+                    printf '%s' "$current_token" | jq -R -s '{data: {infomaniak_token: (sub("\n+$";""))}}' > /tmp/vault-kdrive.json
+                  ) && wget -qO- -T 30 \
+                    --header="Content-Type: application/json" \
+                    --header="X-Vault-Token: $VAULT_TOKEN" \
+                    --post-file=/tmp/vault-kdrive.json \
+                    "$VAULT_ADDR/v1/$VAULT_KDRIVE_PATH" >/dev/null 2>&1; then
+                    echo "Synced rotated kDrive OAuth token back to Vault."
+                  else
+                    echo "WARN: failed to sync rotated kDrive OAuth token to Vault" >&2
+                  fi
+                else
+                  echo "WARN: unable to authenticate to Vault to sync rotated kDrive OAuth token" >&2
+                fi
+              fi
+              if [ -n "${VAULT_TOKEN:-}" ]; then
+                wget -qO- -T 10 \
+                  --header="X-Vault-Token: $VAULT_TOKEN" \
+                  --post-data="" \
+                  "$VAULT_ADDR/v1/auth/token/revoke-self" >/dev/null 2>&1 || true
+              fi
+              rm -f /tmp/vault-login.json /tmp/vault-kdrive.json "$RCLONE_CONFIG"
+              exit "$exit_code"
+            }
+            trap cleanup EXIT
+
+            loaded_from_vault=0
+            if vault_login; then
+              vault_resp=$(wget -qO- -T 30 \
+                --header="X-Vault-Token: $VAULT_TOKEN" \
+                "$VAULT_ADDR/v1/$VAULT_KDRIVE_PATH" 2>/dev/null || true)
+              vault_token=$(printf '%s' "$vault_resp" | jq -er '.data.data.infomaniak_token // empty' 2>/dev/null || true)
+              if [ -n "$vault_token" ] && printf '%s' "$vault_token" | jq -e '.access_token and .refresh_token' >/dev/null 2>&1; then
+                write_rclone_conf "$vault_token"
+                loaded_from_vault=1
+              fi
+            fi
+
+            if [ "$loaded_from_vault" -eq 0 ]; then
+              echo "WARN: unable to read kDrive token from Vault; falling back to bootstrap rclone.conf" >&2
+              install -m 0600 /rclone-bootstrap/rclone.conf "$RCLONE_CONFIG"
+            fi
+
+            initial_token=$(sed -n 's/^[[:space:]]*token[[:space:]]*=[[:space:]]*//p' "$RCLONE_CONFIG" | head -n 1 || true)
             restic restore latest --host "$RESTIC_HOST" --target /data
             ls -la /data
 
@@ -124,11 +209,25 @@ persistence:
           - path: /cache
   rclone-bootstrap:
     type: secret
-    name: backup-secret
+    name: backup-kdrive-secret
     defaultMode: 256 # 0400
     advancedMounts:
       main:
         fetch:
           - path: /rclone-bootstrap/rclone.conf
             subPath: rclone.conf
+            readOnly: true
+  vault-token:
+    type: custom
+    volumeSpec:
+      projected:
+        sources:
+          - serviceAccountToken:
+              audience: vault
+              expirationSeconds: 3600
+              path: token
+    advancedMounts:
+      main:
+        fetch:
+          - path: /var/run/secrets/vault
             readOnly: true
