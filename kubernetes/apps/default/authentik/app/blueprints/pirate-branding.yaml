@@ -5,6 +5,12 @@ metadata:
   labels:
     blueprints.goauthentik.io/instantiate: "true"
 entries:
+  - model: authentik_flows.flow
+    state: present
+    identifiers:
+      slug: default-authentication-flow
+    attrs:
+      layout: content_left
   - model: authentik_brands.brand
     state: present
     identifiers:
@@ -15,79 +21,244 @@ entries:
       branding_favicon: "https://authentik.dartus.fr/pirate-assets/pirate-icon.svg"
       branding_default_flow_background: "https://authentik.dartus.fr/pirate-assets/pirate-scene.svg"
       branding_custom_css: |
-        /* Variables glassmorphiques adaptatives (thème clair et sombre natifs) */
+        /* --- Palette adaptative : Thème clair par défaut --- */
+        :host,
         .pf-c-login {
           --ak-c-login__main--BackgroundColor: rgba(255, 255, 255, 0.88);
           --pf-c-login__main--BackgroundColor: rgba(255, 255, 255, 0.88);
+          --ps-text: #0f172a;
+          --ps-muted: rgba(15, 23, 42, 0.60);
+          --ps-card-border: rgba(15, 23, 42, 0.12);
+          --ps-card-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+          --ps-divider: rgba(15, 23, 42, 0.12);
+          --ps-input-bg: rgba(255, 255, 255, 0.78);
+          --ps-input-border: rgba(15, 23, 42, 0.22);
+          --ps-input-focus: #1a73e8;
+          --ps-sec-bg: rgba(15, 23, 42, 0.06);
+          --ps-sec-bg-hover: rgba(15, 23, 42, 0.12);
+          --ps-sec-border: rgba(15, 23, 42, 0.22);
+          --ps-sec-text: #0f172a;
         }
 
+        /* --- Surcharge Thème sombre natif Authentik --- */
+        :host([theme="dark"]),
         :host([theme="dark"]) .pf-c-login,
         [data-theme="dark"] .pf-c-login {
           --ak-c-login__main--BackgroundColor: rgba(19, 22, 43, 0.82);
           --pf-c-login__main--BackgroundColor: rgba(19, 22, 43, 0.82);
+          --ps-text: #f8fafc;
+          --ps-muted: rgba(248, 250, 252, 0.65);
+          --ps-card-border: rgba(255, 255, 255, 0.20);
+          --ps-card-shadow: 0 24px 60px rgba(0, 0, 0, 0.40);
+          --ps-divider: rgba(255, 255, 255, 0.14);
+          --ps-input-bg: rgba(255, 255, 255, 0.07);
+          --ps-input-border: rgba(255, 255, 255, 0.18);
+          --ps-input-focus: rgba(255, 255, 255, 0.50);
+          --ps-sec-bg: rgba(255, 255, 255, 0.10);
+          --ps-sec-bg-hover: rgba(255, 255, 255, 0.18);
+          --ps-sec-border: rgba(255, 255, 255, 0.28);
+          --ps-sec-text: #f8fafc;
         }
 
         .pf-c-login__main {
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
-          border: 1px solid rgba(255, 255, 255, 0.22);
+          border: 1px solid var(--ps-card-border);
           border-radius: 16px;
-          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+          box-shadow: var(--ps-card-shadow);
         }
 
-        /* Taille maîtrisée du badge pirate dans l'en-tête */
+        /* --- Logo pirate centré --- */
         .pf-c-login__main-header.pf-c-brand {
           padding-block-start: 1.5rem;
-          padding-block-end: 0.75rem;
+          padding-block-end: 0.5rem;
         }
 
         .pf-c-login__main-header.pf-c-brand .branding-logo {
-          max-height: 112px !important;
-          max-width: 112px !important;
+          max-height: 108px !important;
+          max-width: 108px !important;
           width: auto !important;
           margin: 0 auto;
         }
 
-        /* Mise en avant des boutons de sources externes (SSO Google) */
-        .pf-c-login__main-footer-links {
-          display: flex;
-          flex-direction: column;
-          gap: 0.75rem;
-          width: 100%;
-          padding-top: 0.75rem;
+        /* --- Ordre de la carte : Titre -> Google -> Connexion locale --- */
+        :host(ak-stage-identification) {
+          display: flex !important;
+          flex-direction: column !important;
         }
 
-        .pf-c-login__main-footer-links-item {
-          width: 100%;
-          margin: 0;
+        :host(ak-stage-identification) .pf-c-login__main-header {
+          order: 1 !important;
+          text-align: center !important;
+          justify-content: center !important;
+          padding-bottom: 1rem !important;
         }
 
-        .pf-c-login__main-footer-links-item .pf-c-button,
-        .pf-c-login__main-footer .source-button {
+        /* Titre traduit dynamiquement selon la langue (EN par défaut) */
+        :host(ak-stage-identification) .pf-c-login__main-header .pf-c-title {
           width: 100%;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.65rem;
-          padding: 0.75rem 1.25rem;
-          font-size: 1rem;
+          text-align: center;
+          font-size: 0 !important;
+          line-height: 1.3;
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-header .pf-c-title::before {
+          content: "Welcome to Authentik";
+          font-size: 1.5rem;
           font-weight: 600;
-          color: #1f1f1f;
-          background-color: #ffffff;
-          border: 1px solid #dadce0;
-          border-radius: 8px;
-          transition: background-color 0.15s ease;
+          color: var(--ps-text);
         }
 
-        .pf-c-login__main-footer-links-item .pf-c-button:hover,
-        .pf-c-login__main-footer .source-button:hover {
-          background-color: #f1f3f4;
+        :host(ak-stage-identification) .pf-c-login__main-header .pf-c-title:lang(fr)::before {
+          content: "Bienvenue sur Authentik";
         }
 
-        .pf-c-login__main-footer-links-item .pf-c-button img,
-        .pf-c-login__main-footer-links-item .pf-c-button svg,
-        .pf-c-login__main-footer .source-button img,
-        .pf-c-login__main-footer .source-button svg {
-          width: 24px;
-          height: 24px;
+        :host(ak-stage-identification) .pf-c-login__main-header .pf-c-title:lang(es)::before {
+          content: "Bienvenido a Authentik";
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-header .pf-c-title:lang(de)::before {
+          content: "Willkommen bei Authentik";
+        }
+
+        /* --- Bloc SSO Google remonté sous le titre --- */
+        :host(ak-stage-identification) .pf-c-login__main-footer {
+          order: 2 !important;
+          padding-top: 0 !important;
+          padding-bottom: 1.25rem !important;
+          border-bottom: 1px solid var(--ps-divider);
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-footer-links {
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 0.75rem !important;
+          width: 100% !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item {
+          width: 100% !important;
+          margin: 0 !important;
+        }
+
+        /* Bouton Google (action principale) */
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button,
+        :host(ak-stage-identification) .pf-c-login__main-footer .source-button {
+          width: 100% !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          gap: 0.75rem !important;
+          padding: 0.75rem 1.25rem !important;
+          font-size: 1rem !important;
+          font-weight: 600 !important;
+          color: #ffffff !important;
+          background-color: #1a73e8 !important;
+          border: 1px solid rgba(255, 255, 255, 0.18) !important;
+          border-radius: 10px !important;
+          box-shadow: 0 6px 18px rgba(26, 115, 232, 0.30) !important;
+          transition: transform 0.12s ease, background-color 0.15s ease !important;
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button:hover,
+        :host(ak-stage-identification) .pf-c-login__main-footer .source-button:hover {
+          background-color: #1557b0 !important;
+          transform: translateY(-1px);
+        }
+
+        /* Libellé du bouton Google traduit dynamiquement (show_source_labels: false) */
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button::after,
+        :host(ak-stage-identification) .pf-c-login__main-footer .source-button::after {
+          content: "Sign in with Google";
+          font-weight: 600;
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button:lang(fr)::after,
+        :host(ak-stage-identification) .pf-c-login__main-footer .source-button:lang(fr)::after {
+          content: "Se connecter avec Google";
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button:lang(es)::after,
+        :host(ak-stage-identification) .pf-c-login__main-footer .source-button:lang(es)::after {
+          content: "Iniciar sesión con Google";
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button:lang(de)::after,
+        :host(ak-stage-identification) .pf-c-login__main-footer .source-button:lang(de)::after {
+          content: "Mit Google anmelden";
+        }
+
+        /* Pastille blanche sous le logo Google */
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button img,
+        :host(ak-stage-identification) .pf-c-login__main-footer-links-item .pf-c-button svg,
+        :host(ak-stage-identification) .pf-c-login__main-footer .source-button img,
+        :host(ak-stage-identification) .pf-c-login__main-footer .source-button svg {
+          width: 28px !important;
+          height: 28px !important;
+          padding: 4px !important;
+          background-color: #ffffff !important;
+          border-radius: 6px !important;
+          box-sizing: border-box !important;
+          filter: none !important;
+        }
+
+        /* --- Formulaire local en second + séparateur multilingue --- */
+        :host(ak-stage-identification) .pf-c-login__main-body {
+          order: 3 !important;
+          padding-top: 1.25rem !important;
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-body::before {
+          content: "Local login";
+          display: block;
+          text-align: center;
+          margin-bottom: 1rem;
+          font-size: 0.78rem;
+          font-weight: 600;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: var(--ps-muted);
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-body:lang(fr)::before {
+          content: "Connexion locale";
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-body:lang(es)::before {
+          content: "Inicio de sesión local";
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-body:lang(de)::before {
+          content: "Lokale Anmeldung";
+        }
+
+        /* Champs de saisie adaptatifs */
+        :host(ak-stage-identification) .pf-c-form-control {
+          background-color: var(--ps-input-bg) !important;
+          color: var(--ps-text) !important;
+          border: 1px solid var(--ps-input-border) !important;
+          border-radius: 8px !important;
+          padding: 0.6rem 0.85rem !important;
+        }
+
+        :host(ak-stage-identification) .pf-c-form-control:focus {
+          border-color: var(--ps-input-focus) !important;
+          outline: none !important;
+        }
+
+        /* Bouton "Se connecter" local rétrogradé en action secondaire */
+        :host(ak-stage-identification) .pf-c-login__main-body .pf-c-button.pf-m-primary {
+          background-color: var(--ps-sec-bg) !important;
+          color: var(--ps-sec-text) !important;
+          border: 1px solid var(--ps-sec-border) !important;
+          border-radius: 10px !important;
+          font-weight: 500 !important;
+          padding: 0.65rem 1.25rem !important;
+          transition: background-color 0.15s ease !important;
+        }
+
+        :host(ak-stage-identification) .pf-c-login__main-body .pf-c-button.pf-m-primary:hover {
+          background-color: var(--ps-sec-bg-hover) !important;
         }

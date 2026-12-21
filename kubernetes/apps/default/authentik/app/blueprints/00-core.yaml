@@ -90,7 +90,7 @@ entries:
     identifiers:
       slug: google
     attrs:
-      name: GoogleAuth
+      name: Google
       enabled: true
       provider_type: google
       authentication_flow: !Find [authentik_flows.flow, [slug, default-source-authentication]]
@@ -118,7 +118,7 @@ entries:
       password_stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
       case_insensitive_matching: true
       show_matched_user: true
-      show_source_labels: true
+      show_source_labels: false
       sources:
         - !KeyOf source-google
   - model: authentik_stages_user_write.userwritestage

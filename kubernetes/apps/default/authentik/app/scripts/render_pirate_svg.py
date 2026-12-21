@@ -3,11 +3,11 @@
 # requires-python = ">=3.10"
 # dependencies = []
 # ///
-"""Generate clean, CSS-animated pirate ship SVGs synchronized with Paris solar ephemeris.
+"""Generate clean, CSS-animated pirate ship SVGs synchronized with Paris solar & lunar ephemeris.
 
 Produces:
-  - pirate-icon.svg  (512x512 circular badge / logo / favicon)
-  - pirate-scene.svg (1920x1080 panoramic login background)
+- pirate-icon.svg  (512x512 circular badge / logo / favicon)
+- pirate-scene.svg (1920x1080 panoramic login background)
 
 Pure Python stdlib (no external dependencies) so it can run either as a CLI
 generator or directly as a tiny on-demand HTTP SVG server (`--serve`).
@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import math
 import os
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 PARIS_LAT = 48.8566
@@ -57,7 +57,7 @@ def clamp(v: float, lo: float, hi: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Astronomical calculations (NOAA Solar Equations + Approximate Moon)
+# Astronomical calculations (NOAA Solar Equations + Perturbed Lunar Ephemeris)
 # ---------------------------------------------------------------------------
 
 def julian_day(dt_utc: dt.datetime) -> float:
@@ -77,6 +77,22 @@ def julian_day(dt_utc: dt.datetime) -> float:
     return math.floor(365.25 * (y + 4716)) + math.floor(30.6001 * (m + 1)) + d + b - 1524.5
 
 
+def _sun_apparent_longitude_deg(jd: float) -> float:
+    """Apparent geocentric ecliptic longitude of the Sun in degrees [0, 360)."""
+    t = (jd - 2451545.0) / 36525.0
+    l0 = (280.46646 + t * (36000.76983 + 0.0003032 * t)) % 360.0
+    m = 357.52911 + t * (35999.05029 - 0.0001537 * t)
+    m_rad = math.radians(m)
+    c = (
+        math.sin(m_rad) * (1.914602 - t * (0.004817 + 0.000014 * t))
+        + math.sin(2.0 * m_rad) * (0.019993 - 0.000101 * t)
+        + math.sin(3.0 * m_rad) * 0.000289
+    )
+    true_long = l0 + c
+    omega = 125.04 - 1934.136 * t
+    return (true_long - 0.00569 - 0.00478 * math.sin(math.radians(omega))) % 360.0
+
+
 def solar_position(
     dt_utc: dt.datetime, lat: float = PARIS_LAT, lon: float = PARIS_LON
 ) -> Tuple[float, float]:
@@ -91,15 +107,12 @@ def solar_position(
     jd = julian_day(dt_utc)
     t = (jd - 2451545.0) / 36525.0
 
-    # Mean geometric longitude and anomaly (degrees)
     l0 = (280.46646 + t * (36000.76983 + 0.0003032 * t)) % 360.0
     m = 357.52911 + t * (35999.05029 - 0.0001537 * t)
     m_rad = math.radians(m)
 
-    # Eccentricity of Earth's orbit
     e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t)
 
-    # Sun's equation of center
     c = (
         math.sin(m_rad) * (1.914602 - t * (0.004817 + 0.000014 * t))
         + math.sin(2.0 * m_rad) * (0.019993 - 0.000101 * t)
@@ -110,17 +123,14 @@ def solar_position(
     omega = 125.04 - 1934.136 * t
     app_long = true_long - 0.00569 - 0.00478 * math.sin(math.radians(omega))
 
-    # Mean and corrected obliquity of the ecliptic
     eps0 = 23.0 + (26.0 + (21.448 - t * (46.8150 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0
     eps = eps0 + 0.00256 * math.cos(math.radians(omega))
     eps_rad = math.radians(eps)
     app_rad = math.radians(app_long)
 
-    # Solar declination
     sin_dec = math.sin(eps_rad) * math.sin(app_rad)
     dec_rad = math.asin(clamp(sin_dec, -1.0, 1.0))
 
-    # Equation of time (minutes)
     y = math.tan(eps_rad / 2.0) ** 2
     l0_rad = math.radians(l0)
     eot = 4.0 * math.degrees(
@@ -149,13 +159,11 @@ def solar_position(
     zenith_rad = math.acos(cos_zenith)
     alt_deg = 90.0 - math.degrees(zenith_rad)
 
-    # Atmospheric refraction correction near/above horizon
     if alt_deg > -0.83:
         alt_corr = alt_deg + 1.02 / math.tan(math.radians(max(alt_deg, 0.0) + 10.3 / (max(alt_deg, 0.0) + 5.11))) / 60.0
         if alt_deg > -0.5:
             alt_deg = alt_corr
 
-    # Azimuth clockwise from North
     denom = math.cos(lat_rad) * math.sin(zenith_rad)
     if abs(denom) < 1e-9:
         az_deg = 180.0
@@ -177,9 +185,13 @@ def solar_position(
 def moon_position_and_phase(
     dt_utc: dt.datetime, lat: float = PARIS_LAT, lon: float = PARIS_LON
 ) -> Tuple[float, float, float]:
-    """Low-precision lunar position (altitude_deg, azimuth_deg, phase_0_to_1).
+    """Lunar position (altitude_deg, azimuth_deg, phase_0_to_1) with main perturbations.
 
-    Good to ~1-2° for decorative night sky rendering.
+    phase_0_to_1 is computed from the real Sun-Moon ecliptic elongation:
+      0.00 = Nouvelle Lune (New Moon)
+      0.25 = Premier quartier (First Quarter)
+      0.50 = Pleine Lune (Full Moon)
+      0.75 = Dernier quartier (Last Quarter)
     """
     if dt_utc.tzinfo is not None:
         dt_utc = dt_utc.astimezone(dt.timezone.utc).replace(tzinfo=None)
@@ -187,15 +199,13 @@ def moon_position_and_phase(
     jd = julian_day(dt_utc)
     d = jd - 2451543.5  # days since 2000 Jan 0.0 UT
 
-    # Moon orbital elements
     n = math.radians((125.1228 - 0.0529538083 * d) % 360.0)
     i = math.radians(5.1454)
     w = math.radians((318.0634 + 0.1643573223 * d) % 360.0)
-    a = 60.2666  # Earth radii
+    a = 60.2666
     e = 0.054900
     m = math.radians((115.3654 + 13.0649929509 * d) % 360.0)
 
-    # Eccentric anomaly
     e_anom = m + e * math.sin(m) * (1.0 + e * math.cos(m))
     e_anom = e_anom - (e_anom - e * math.sin(e_anom) - m) / (1.0 - e * math.cos(e_anom))
 
@@ -208,17 +218,55 @@ def moon_position_and_phase(
     yh = r * (math.sin(n) * math.cos(v + w) + math.cos(n) * math.sin(v + w) * math.cos(i))
     zh = r * (math.sin(v + w) * math.sin(i))
 
-    # Obliquity of ecliptic
+    moon_lon_deg = math.degrees(math.atan2(yh, xh)) % 360.0
+    moon_lat_deg = math.degrees(math.atan2(zh, math.hypot(xh, yh)))
+
+    sun_lon_deg = _sun_apparent_longitude_deg(jd)
+    ls = math.radians(sun_lon_deg)
+    lm = math.radians(moon_lon_deg)
+    ms = math.radians((356.0470 + 0.9856002585 * d) % 360.0)
+    elong_mean = lm - ls
+    arg_lat = lm - n
+
+    moon_lon_deg = (
+        moon_lon_deg
+        - 1.274 * math.sin(m - 2.0 * elong_mean)          # Evection
+        + 0.658 * math.sin(2.0 * elong_mean)              # Variation
+        - 0.186 * math.sin(ms)                            # Yearly equation
+        - 0.059 * math.sin(2.0 * m - 2.0 * elong_mean)
+        - 0.057 * math.sin(m - 2.0 * elong_mean + ms)
+        + 0.053 * math.sin(m + 2.0 * elong_mean)
+        + 0.046 * math.sin(2.0 * elong_mean - ms)
+        + 0.041 * math.sin(m - ms)
+        - 0.035 * math.sin(elong_mean)                    # Parallactic equation
+        - 0.031 * math.sin(m + ms)
+        - 0.015 * math.sin(2.0 * arg_lat - 2.0 * elong_mean)
+        + 0.011 * math.sin(m - 4.0 * elong_mean)
+    ) % 360.0
+
+    moon_lat_deg += (
+        -0.173 * math.sin(arg_lat - 2.0 * elong_mean)
+        - 0.055 * math.sin(m - arg_lat - 2.0 * elong_mean)
+        - 0.046 * math.sin(m + arg_lat - 2.0 * elong_mean)
+        + 0.033 * math.sin(arg_lat + 2.0 * elong_mean)
+        + 0.017 * math.sin(2.0 * m + arg_lat)
+    )
+
+    lon_rad = math.radians(moon_lon_deg)
+    lat_ecl_rad = math.radians(moon_lat_deg)
     ecl = math.radians(23.4393 - 3.563e-7 * d)
-    xe = xh
-    ye = yh * math.cos(ecl) - zh * math.sin(ecl)
-    ze = yh * math.sin(ecl) + zh * math.cos(ecl)
+
+    xc = math.cos(lat_ecl_rad) * math.cos(lon_rad)
+    yc = math.cos(lat_ecl_rad) * math.sin(lon_rad)
+    zc = math.sin(lat_ecl_rad)
+
+    xe = xc
+    ye = yc * math.cos(ecl) - zc * math.sin(ecl)
+    ze = yc * math.sin(ecl) + zc * math.cos(ecl)
 
     ra = math.atan2(ye, xe)
     dec = math.atan2(ze, math.hypot(xe, ye))
 
-    # Greenwich Mean Sidereal Time (degrees)
-    ut_hours = dt_utc.hour + dt_utc.minute / 60.0 + dt_utc.second / 3600.0
     gmst = (280.46061837 + 360.98564736629 * (jd - 2451545.0)) % 360.0
     lst = math.radians((gmst + lon) % 360.0)
     ha = lst - ra
@@ -227,7 +275,6 @@ def moon_position_and_phase(
     sin_alt = math.sin(lat_rad) * math.sin(dec) + math.cos(lat_rad) * math.cos(dec) * math.cos(ha)
     alt_deg = math.degrees(math.asin(clamp(sin_alt, -1.0, 1.0)))
 
-    # Topocentric parallax correction (~0.95° max)
     alt_deg -= math.degrees(math.asin(1.0 / r)) * math.cos(math.radians(max(alt_deg, 0.0)))
 
     az_rad = math.atan2(
@@ -236,18 +283,75 @@ def moon_position_and_phase(
     )
     az_deg = (math.degrees(az_rad) + 180.0) % 360.0
 
-    # Lunar phase (synodic month from known new moon JD 2451550.1)
-    synodic = 29.530588853
-    phase = ((jd - 2451550.1) / synodic) % 1.0
+    phase = ((moon_lon_deg - sun_lon_deg) % 360.0) / 360.0
 
     return alt_deg, az_deg, phase
+
+
+def moon_illumination(phase: float) -> float:
+    """Return illuminated fraction of the Moon's disc in [0.0, 1.0]."""
+    return 0.5 * (1.0 - math.cos(2.0 * math.pi * (phase % 1.0)))
+
+
+def moon_phase_label(phase: float) -> str:
+    """Human-readable French name for the lunar phase."""
+    p = phase % 1.0
+    if p < 0.03 or p >= 0.97:
+        return "Nouvelle Lune"
+    if p < 0.22:
+        return "Premier croissant"
+    if p < 0.28:
+        return "Premier quartier"
+    if p < 0.47:
+        return "Gibbeuse croissante"
+    if p < 0.53:
+        return "Pleine Lune"
+    if p < 0.72:
+        return "Gibbeuse décroissante"
+    if p < 0.78:
+        return "Dernier quartier"
+    return "Dernier croissant"
+
+
+def _altaz_to_enu(alt_deg: float, az_deg: float) -> Tuple[float, float, float]:
+    """Convert (altitude, azimuth clockwise from North) to unit (East, North, Up) vector."""
+    alt = math.radians(alt_deg)
+    az = math.radians(az_deg)
+    ca = math.cos(alt)
+    return ca * math.sin(az), ca * math.cos(az), math.sin(alt)
+
+
+def moon_bright_limb_angle(
+    sun_alt: float,
+    sun_az: float,
+    moon_alt: float,
+    moon_az: float,
+    moon_phase: float,
+) -> float:
+    """Return SVG rotation angle (degrees clockwise from +x) pointing the lit limb toward the Sun."""
+    sx, sy, sz = _altaz_to_enu(sun_alt, sun_az)
+    maz = math.radians(moon_az)
+    malt = math.radians(moon_alt)
+
+    rx, ry, rz = math.cos(maz), -math.sin(maz), 0.0
+    ux, uy, uz = (
+        -math.sin(malt) * math.sin(maz),
+        -math.sin(malt) * math.cos(maz),
+        math.cos(malt),
+    )
+
+    s_right = sx * rx + sy * ry + sz * rz
+    s_up = sx * ux + sy * uy + sz * uz
+
+    if math.hypot(s_right, s_up) < 1e-6:
+        return 0.0 if (moon_phase % 1.0) < 0.5 else 180.0
+    return math.degrees(math.atan2(-s_up, s_right))
 
 
 # ---------------------------------------------------------------------------
 # Palette interpolation driven by solar altitude
 # ---------------------------------------------------------------------------
 
-# Each stop: (solar_altitude_deg, palette_dict)
 PALETTE_STOPS: List[Tuple[float, Dict[str, object]]] = [
     (
         -12.0,
@@ -269,8 +373,8 @@ PALETTE_STOPS: List[Tuple[float, Dict[str, object]]] = [
             "foam": "#b2dbe6",
             "hull": "#8d5530",
             "hull_dark": "#6d3f22",
-            "sail_light": "#938ca6",
-            "sail_shade": "#6d6685",
+            "sail_light": "#8c93b0",
+            "sail_shade": "#5e6585",
             "outline": "#160b29",
             "ambient_tint": "#10173d",
             "ambient_opacity": 0.28,
@@ -299,8 +403,8 @@ PALETTE_STOPS: List[Tuple[float, Dict[str, object]]] = [
             "foam": "#dce9ef",
             "hull": "#b86b3a",
             "hull_dark": "#945229",
-            "sail_light": "#e3c5be",
-            "sail_shade": "#c49495",
+            "sail_light": "#cfc6d9",
+            "sail_shade": "#9d92b3",
             "outline": "#23123d",
             "ambient_tint": "#3f225c",
             "ambient_opacity": 0.14,
@@ -329,8 +433,8 @@ PALETTE_STOPS: List[Tuple[float, Dict[str, object]]] = [
             "foam": "#f8fafa",
             "hull": "#e58d45",
             "hull_dark": "#c57030",
-            "sail_light": "#fdedbc",
-            "sail_shade": "#f2bd80",
+            "sail_light": "#f2edf2",
+            "sail_shade": "#c7bfd4",
             "outline": "#2b174a",
             "ambient_tint": "#ff9a76",
             "ambient_opacity": 0.05,
@@ -359,8 +463,8 @@ PALETTE_STOPS: List[Tuple[float, Dict[str, object]]] = [
             "foam": "#f8fafa",
             "hull": "#e58d45",
             "hull_dark": "#c87434",
-            "sail_light": "#fdf1c6",
-            "sail_shade": "#f2c185",
+            "sail_light": "#eef2f7",
+            "sail_shade": "#c2cde0",
             "outline": "#2b174a",
             "ambient_tint": "#ffffff",
             "ambient_opacity": 0.0,
@@ -389,8 +493,8 @@ PALETTE_STOPS: List[Tuple[float, Dict[str, object]]] = [
             "foam": "#ffffff",
             "hull": "#ec954b",
             "hull_dark": "#ce7836",
-            "sail_light": "#fff7d9",
-            "sail_shade": "#f5c88c",
+            "sail_light": "#f2f5f9",
+            "sail_shade": "#c5d1e3",
             "outline": "#2b174a",
             "ambient_tint": "#ffffff",
             "ambient_opacity": 0.0,
@@ -425,15 +529,27 @@ def compute_palette(alt_deg: float) -> Dict[str, object]:
     return dict(PALETTE_STOPS[-1][1])
 
 
+def sample_sky_color(
+    pal: Dict[str, object], y: float, sky_height: float, mid_stop: float = 0.58
+) -> str:
+    """Sample vertical sky gradient at coordinate y so the Moon's dark side blends naturally."""
+    t = clamp(y / max(sky_height, 1.0), 0.0, 1.0)
+    if t <= mid_stop:
+        return lerp_color(str(pal["sky_top"]), str(pal["sky_mid"]), t / max(mid_stop, 1e-6))
+    return lerp_color(
+        str(pal["sky_mid"]),
+        str(pal["sky_horizon"]),
+        (t - mid_stop) / max(1.0 - mid_stop, 1e-6),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Coordinate mapping for celestial bodies
 # ---------------------------------------------------------------------------
 
 def map_azimuth_to_x(az_deg: float, x_left: float, x_right: float) -> float:
     """Map azimuth (East ~60-90° -> left, South 180° -> center, West ~270-300° -> right)."""
-    # Normalize around South=180° into [-180, +180]
     offset = ((az_deg - 180.0 + 180.0) % 360.0) - 180.0
-    # Clamp visible horizontal arc to [-130°, +130°] around South
     norm = clamp(offset / 120.0, -1.0, 1.0)
     mid = (x_left + x_right) * 0.5
     half = (x_right - x_left) * 0.5
@@ -446,38 +562,270 @@ def map_altitude_to_y(alt_deg: float, y_horizon: float, y_zenith: float, max_alt
     return y_horizon - frac * (y_horizon - y_zenith)
 
 
+def resolve_moon_position(
+    moon_alt: float, moon_x: float, moon_y: float, moon_r: float
+) -> Tuple[float, float, bool]:
+    """Return (mx, my, using_fallback) shared between moon rendering and sail lighting."""
+    if moon_alt < 4.0:
+        mx = 1480.0 if moon_r > 25 else 355.0
+        my = 195.0 if moon_r > 25 else 155.0
+        return mx, my, True
+    return moon_x, moon_y, False
+
+
+# ---------------------------------------------------------------------------
+# 2D Dynamic Cartoon Sail Lighting (no complex 3D)
+# ---------------------------------------------------------------------------
+
+def build_sail_lighting_defs(
+    pal: Dict[str, object],
+    sun_alt: float,
+    sun_x: float,
+    sun_y: float,
+    moon_x: float,
+    moon_y: float,
+    moon_phase: float,
+    sail_cx: float,
+    sail_cy: float,
+    soft_z: float,
+) -> str:
+    """Build cel-shaded radial gradients for main & aft sails tracking the Sun/Moon in 2D.
+
+    - Smoothly blends Sun (day) -> sky ambient (twilight) -> Moon (night, scaled by phase).
+    - Uses virtual depth damping (`soft_z`) so shadows shift smoothly when the Sun or Moon
+      crosses directly above/behind the ship.
+    - Clamps vertical direction so a setting Sun never lights the sails from underwater.
+    - Slightly dims the aft (mizzen) sails when light comes from the left (behind main sails).
+    """
+    sun_weight = clamp((sun_alt + 5.0) / 7.0, 0.0, 1.0)
+    night_factor = clamp((-0.5 - sun_alt) / 8.0, 0.0, 1.0)
+    moon_illum = moon_illumination(moon_phase)
+    moon_weight = (1.0 - sun_weight) * night_factor * (0.15 + 0.85 * moon_illum)
+
+    # Vector from sails toward Sun (clamped vertically to prevent underwater lighting)
+    sdx = sun_x - sail_cx
+    sdy = min(sun_y - sail_cy, soft_z * 0.15)
+    s_dist = math.sqrt(sdx * sdx + sdy * sdy + soft_z * soft_z)
+    slx, sly = sdx / s_dist, sdy / s_dist
+
+    # Vector from sails toward rendered Moon
+    mdx = moon_x - sail_cx
+    mdy = min(moon_y - sail_cy, soft_z * 0.15)
+    m_dist = math.sqrt(mdx * mdx + mdy * mdy + soft_z * soft_z)
+    mlx, mly = mdx / m_dist, mdy / m_dist
+
+    # Gentle overhead sky ambient so twilight & New Moon remain shaded top-to-bottom
+    ambient_weight = 0.28
+    wx = slx * sun_weight + mlx * moon_weight
+    wy = sly * sun_weight + mly * moon_weight - 1.0 * ambient_weight
+    total_w = sun_weight + moon_weight + ambient_weight
+
+    lx = clamp(wx / total_w, -1.0, 1.0)
+    ly = clamp(wy / total_w, -1.0, 0.25)
+
+    # Contrast scales with active light intensity (softer at twilight / New Moon)
+    directional_strength = clamp(sun_weight + moon_weight * 0.85, 0.0, 1.0)
+    low_sun_soften = clamp((sun_alt + 2.0) / 10.0, 0.55, 1.0) if sun_weight > 0.2 else 1.0
+    contrast = clamp(0.30 + 0.70 * directional_strength * low_sun_soften, 0.30, 1.0)
+
+    sail_light = str(pal["sail_light"])
+    sail_shade = str(pal["sail_shade"])
+    outline = str(pal["outline"])
+
+    # Main mast sails
+    main_lit = lerp_color(sail_shade, sail_light, 0.35 + 0.65 * contrast)
+    main_mid = lerp_color(sail_shade, main_lit, 0.50)
+    main_deep = lerp_color(sail_shade, outline, 0.09 * contrast)
+
+    # Aft/mizzen sails: slightly more shaded when light comes from the left (behind main mast)
+    aft_occlusion = 0.14 + 0.22 * clamp(-lx, 0.0, 1.0)
+    aft_lit = lerp_color(main_lit, sail_shade, aft_occlusion)
+    aft_mid = lerp_color(sail_shade, aft_lit, 0.50)
+    aft_deep = lerp_color(sail_shade, outline, 0.13 * contrast)
+
+    # Gradient center in objectBoundingBox [0..1] tracks the light direction smoothly
+    cx = clamp(0.50 + lx * 0.42, 0.06, 0.94)
+    cy = clamp(0.50 + ly * 0.42, 0.06, 0.72)
+
+    return f"""    <radialGradient id="sail-grad-main" cx="{cx:.3f}" cy="{cy:.3f}" r="0.80">
+      <stop offset="0%" stop-color="{main_lit}"/>
+      <stop offset="46%" stop-color="{main_lit}"/>
+      <stop offset="55%" stop-color="{main_mid}"/>
+      <stop offset="63%" stop-color="{sail_shade}"/>
+      <stop offset="100%" stop-color="{main_deep}"/>
+    </radialGradient>
+    <radialGradient id="sail-grad-aft" cx="{cx:.3f}" cy="{cy:.3f}" r="0.72">
+      <stop offset="0%" stop-color="{aft_lit}"/>
+      <stop offset="42%" stop-color="{aft_lit}"/>
+      <stop offset="52%" stop-color="{aft_mid}"/>
+      <stop offset="60%" stop-color="{sail_shade}"/>
+      <stop offset="100%" stop-color="{aft_deep}"/>
+    </radialGradient>"""
+
+
 # ---------------------------------------------------------------------------
 # Shared clean SVG geometry builders
 # ---------------------------------------------------------------------------
 
-def build_ship_Wheel(cx: float, cy: float, r: float, stroke_color: str) -> str:
-    """Clean 8-spoke pirate ship helm wheel centered at (cx, cy)."""
-    spokes: List[str] = []
-    for i in range(8):
-        ang = math.radians(i * 45.0)
-        x1 = cx + math.cos(ang) * (r * 0.28)
-        y1 = cy + math.sin(ang) * (r * 0.28)
-        x2 = cx + math.cos(ang) * (r * 1.24)
-        y2 = cy + math.sin(ang) * (r * 1.24)
-        spokes.append(
-            f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-            f'stroke="{stroke_color}" stroke-width="3.6" stroke-linecap="round"/>'
-        )
-        hx = cx + math.cos(ang) * (r * 1.30)
-        hy = cy + math.sin(ang) * (r * 1.30)
-        spokes.append(
-            f'<circle cx="{hx:.1f}" cy="{hy:.1f}" r="2.3" fill="{stroke_color}"/>'
-        )
+def build_fox_emblem(cx: float, cy: float, size: float, tilt_deg: float = -4.0) -> str:
+    """Clean vector pirate fox emblem (crossed cyan crystal swords, eyepatch, bandana).
 
-    return "\n".join(
-        [
-            f'<g id="helm-emblem">',
-            *spokes,
-            f'  <circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="{stroke_color}" stroke-width="4.5"/>',
-            f'  <circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r * 0.32:.1f}" fill="none" stroke="{stroke_color}" stroke-width="3.6"/>',
-            f"</g>",
-        ]
-    )
+    Authored in canonical 100x100 space centered at (50, 50), tilted slightly
+    to follow the main sail's billow & yardarm angle.
+    """
+    ink = "#091e35"
+    fur = "#fb7522"
+    fur_dark = "#e25d15"
+    white = "#ffffff"
+    white_shade = "#c8d7e6"
+    cyan_hi = "#7df8ff"
+    cyan_mid = "#27d5ee"
+    cyan_dark = "#13a7cc"
+    gold = "#ffbf24"
+    gold_hi = "#ffe375"
+    gold_dark = "#d47d09"
+    grip = "#8f3b26"
+    gem = "#e6248b"
+    bandana = "#d626a6"
+    bandana_dark = "#9e1478"
+    patch_bg = "#3b2836"
+    patch_red = "#fe212c"
+
+    def sword_half(mirror: bool = False) -> str:
+        tx = ' transform="translate(100, 0) scale(-1, 1)"' if mirror else ""
+        return f"""    <g{tx}>
+      <!-- Upper cyan crystal blade -->
+      <path d="M 5.5 14.2 L 19.5 17.8 L 43 40 L 34 49 L 9.2 29.2 Z"
+            fill="{cyan_mid}" stroke="{ink}" stroke-width="2.7" stroke-linejoin="round"/>
+      <path d="M 7.2 15.6 L 19 19 L 37 36.5 L 18 26.5 Z" fill="{cyan_hi}"/>
+      <path d="M 10.2 28.4 L 18 26.5 L 39 43 L 34 47.5 Z" fill="{cyan_dark}"/>
+      <path d="M 10.2 28.0 L 17.5 26.2 L 19.2 19.0 M 17.5 26.2 L 33 39"
+            fill="none" stroke="#e9fdff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- Lower blade stub emerging behind the bandana -->
+      <path d="M 30 62.5 L 38.5 70 L 28.5 78.5 L 22 71.5 Z"
+            fill="{cyan_mid}" stroke="{ink}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M 30.5 64 L 34.5 67.5 L 26 75.5 L 23.5 72 Z" fill="{cyan_hi}"/>
+
+      <!-- Wrapped brown handle & golden pommel -->
+      <path d="M 22 74 L 10.0 84.8" stroke="{ink}" stroke-width="8.2" stroke-linecap="round"/>
+      <path d="M 22 74 L 10.0 84.8" stroke="{grip}" stroke-width="4.4" stroke-linecap="round"/>
+      <line x1="17.8" y1="74.8" x2="20.8" y2="78.1" stroke="{ink}" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="14.2" y1="78.1" x2="17.2" y2="81.4" stroke="{ink}" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="11.0" cy="84.8" r="3.6" fill="{gold}" stroke="{ink}" stroke-width="2.2"/>
+      <circle cx="10.2" cy="83.9" r="1.2" fill="{gold_hi}"/>
+
+      <!-- Golden crossguard wings & magenta gem medallion -->
+      <path d="M 22.5 71 L 19.0 62.0 L 14.0 67.6 L 21.5 74 Z"
+            fill="{gold}" stroke="{ink}" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="19.1" y1="64.8" x2="21.4" y2="70.8" stroke="{gold_dark}" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M 25.5 75 L 34.6 80.5 L 28.5 85.4 L 23.5 77 Z"
+            fill="{gold}" stroke="{ink}" stroke-width="2.5" stroke-linejoin="round"/>
+      <line x1="25.8" y1="77.4" x2="31.6" y2="80.8" stroke="{gold_dark}" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="24.2" cy="74.4" r="5.0" fill="{gold}" stroke="{ink}" stroke-width="2.3"/>
+      <circle cx="24.2" cy="74.4" r="2.5" fill="{gem}" stroke="{ink}" stroke-width="1.4"/>
+      <circle cx="23.4" cy="73.6" r="0.85" fill="#ff9ad0"/>
+    </g>"""
+
+    scale = size / 100.0
+    return f"""<g id="fox-emblem" transform="translate({cx:.2f}, {cy:.2f}) rotate({tilt_deg:.1f}) scale({scale:.4f}) translate(-50, -50)">
+  <!-- 1. Crossed Crystal Swords -->
+  <g id="fox-swords">
+{sword_half(False)}
+{sword_half(True)}
+  </g>
+
+  <!-- 2. Magenta Pirate Bandana -->
+  <g id="fox-bandana">
+    <path d="M 35 67 Q 50 75 65 67 C 68.5 70.5, 68 75, 65.5 78.5 Q 58 84 50 86.5 Q 42 84 34.5 78.5 C 32 75, 31.5 70.5, 35 67 Z"
+          fill="{bandana}" stroke="{ink}" stroke-width="2.7" stroke-linejoin="round"/>
+    <path d="M 35 67.5 Q 50 75 65 67.5 Q 67 71 65 73.5 Q 50 81.5 35 73.5 Q 33 71 35 67.5 Z"
+          fill="{bandana_dark}" opacity="0.55"/>
+    <path d="M 38 72.5 Q 50 77.5 62 72.5" fill="none" stroke="{ink}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 41 79.5 Q 50 83 59 79.5" fill="none" stroke="{bandana_dark}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M 59 76.5 Q 64 74 66 71.5" fill="none" stroke="{ink}" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+
+  <!-- 3. Pirate Fox Head -->
+  <g id="fox-head">
+    <path d="M 29.5 18.8
+             C 26.2 26.5, 25.5 37.0, 28.8 45.2
+             L 23.6 50.8 L 26.8 53.6 L 23.8 55.2
+             C 28.2 63.0, 38.2 68.5, 50.0 71.5
+             C 61.8 68.5, 71.8 63.0, 76.2 55.2
+             L 73.2 53.6 L 76.4 50.8 L 71.2 45.2
+             C 74.5 37.0, 73.8 26.5, 70.5 18.8
+             C 65.5 20.5, 59.5 25.5, 56.2 29.8
+             L 56.8 24.5 C 51.8 26.5, 47.2 28.5, 44.5 30.8
+             C 40.5 25.8, 34.8 20.8, 29.5 18.8 Z"
+          fill="{fur}" stroke="{ink}" stroke-width="2.7" stroke-linejoin="round"/>
+    <path d="M 26.2 52.8 Q 37 56.5 50 56.5 Q 63 56.5 73.8 52.8 L 76.0 50.8 L 71.0 46.5 Q 63 54 50 54 Q 37 54 29 46.5 L 24.0 50.8 Z"
+          fill="{fur_dark}" opacity="0.55"/>
+
+    <!-- White inner ears -->
+    <path d="M 30.8 23.5 C 28.8 29.0, 29.0 36.2, 31.8 41.2 L 34.2 37.2 L 36.4 38.2 L 34.0 33.4 L 38.5 33.8 C 36.8 29.4, 34.0 25.6, 30.8 23.5 Z"
+          fill="{white}"/>
+    <path d="M 30.8 24.5 C 33.2 27.2, 35.6 30.8, 37.2 33.6 L 34.0 33.4 L 35.2 36.0 C 33.4 32.0, 32.2 28.0, 30.8 24.5 Z"
+          fill="{white_shade}"/>
+    <path d="M 31.8 41.2 L 34.2 37.2 L 36.4 38.2 L 34.0 33.4 L 38.5 33.8 C 36.8 29.4, 34.0 25.6, 30.8 23.5"
+          fill="none" stroke="{ink}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <path d="M 69.2 23.5 C 71.2 29.0, 71.0 36.2, 68.2 41.2 L 65.8 37.2 L 63.6 38.2 L 66.0 33.4 L 61.5 33.8 C 63.2 29.4, 66.0 25.6, 69.2 23.5 Z"
+          fill="{white}"/>
+    <path d="M 69.2 24.5 C 66.8 27.2, 64.4 30.8, 62.8 33.6 L 66.0 33.4 L 64.8 36.0 C 66.6 32.0, 67.8 28.0, 69.2 24.5 Z"
+          fill="{white_shade}"/>
+    <path d="M 68.2 41.2 L 65.8 37.2 L 63.6 38.2 L 66.0 33.4 L 61.5 33.8 C 63.2 29.4, 66.0 25.6, 69.2 23.5"
+          fill="none" stroke="{ink}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- White cheeks & chin -->
+    <path d="M 26.2 53.0 Q 37.5 56.5 46.5 55.2 Q 50.0 52.8 53.5 55.2 Q 62.5 56.5 73.8 53.0
+             L 76.2 55.2 C 71.8 63.0, 61.8 68.5, 50.0 71.5 C 38.2 68.5, 28.2 63.0, 23.8 55.2 Z"
+          fill="{white}"/>
+    <path d="M 29.5 60.5 C 35.5 65.5, 42.5 68.5, 50.0 70.6 C 57.5 68.5, 64.5 65.5, 70.5 60.5
+             C 64.5 64.2, 57.5 66.8, 50.0 67.8 C 42.5 66.8, 35.5 64.2, 29.5 60.5 Z"
+          fill="{white_shade}"/>
+
+    <!-- Re-stroke clean head perimeter -->
+    <path d="M 29.5 18.8
+             C 26.2 26.5, 25.5 37.0, 28.8 45.2
+             L 23.6 50.8 L 26.8 53.6 L 23.8 55.2
+             C 28.2 63.0, 38.2 68.5, 50.0 71.5
+             C 61.8 68.5, 71.8 63.0, 76.2 55.2
+             L 73.2 53.6 L 76.4 50.8 L 71.2 45.2
+             C 74.5 37.0, 73.8 26.5, 70.5 18.8
+             C 65.5 20.5, 59.5 25.5, 56.2 29.8
+             L 56.8 24.5 C 51.8 26.5, 47.2 28.5, 44.5 30.8
+             C 40.5 25.8, 34.8 20.8, 29.5 18.8 Z"
+          fill="none" stroke="{ink}" stroke-width="2.7" stroke-linejoin="round"/>
+
+    <!-- Forehead tuft -->
+    <path d="M 44.0 31.8 C 44.5 28.2, 50.5 26.5, 56.8 24.5 C 56.4 27.6, 55.6 29.6, 54.8 30.8
+             C 57.5 30.6, 60.4 30.4, 62.6 30.2 C 61.2 33.4, 59.4 35.4, 57.5 36.8
+             C 59.6 37.4, 61.4 38.4, 62.4 39.2 C 58.6 41.2, 55.2 41.2, 52.4 39.8
+             C 52.6 41.6, 53.0 43.0, 53.6 44.2 C 50.4 43.2, 47.4 41.0, 45.5 38.4"
+          fill="{fur}" stroke="{ink}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Left eye, nose & smile -->
+    <ellipse cx="40.6" cy="49.2" rx="3.1" ry="4.5" fill="{ink}"/>
+    <circle cx="41.4" cy="47.5" r="1.25" fill="{white}"/>
+    <path d="M 46.5 53.6 C 46.5 51.8, 53.5 51.8, 53.5 53.6 C 53.5 55.6, 51.4 57.2, 50.0 57.2 C 48.6 57.2, 46.5 55.6, 46.5 53.6 Z"
+          fill="{ink}"/>
+    <ellipse cx="50.0" cy="53.4" rx="1.7" ry="0.8" fill="#8b422d"/>
+    <path d="M 50.0 56.8 L 50.0 59.5 M 44.5 58.6 C 45.4 61.5, 49.4 61.5, 50.0 59.2 C 50.6 61.5, 54.6 61.5, 55.5 58.6"
+          fill="none" stroke="{ink}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Pirate eyepatch & red symbol -->
+    <path d="M 33.8 37.2 Q 46.5 39.8 56.5 45.2 M 69.8 47.2 L 74.0 46.2"
+          fill="none" stroke="{ink}" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 56.2 44.5 C 59.8 42.8, 66.5 43.4, 70.0 46.4 C 71.2 51.5, 67.2 55.6, 62.5 55.4 C 57.6 55.2, 55.0 50.2, 56.2 44.5 Z"
+          fill="{patch_bg}" stroke="{ink}" stroke-width="2.3" stroke-linejoin="round"/>
+    <g stroke="{patch_red}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <line x1="59.0" y1="49.5" x2="66.5" y2="49.5"/>
+      <path d="M 61.0 49.4 L 61.0 47.8 L 62.8 46.6 M 61.0 45.6 L 64.5 48.0 L 66.4 46.6 M 64.5 48.0 L 64.5 49.4"/>
+      <path d="M 59.1 52.0 L 61.0 50.8 L 61.0 53.2 M 64.5 50.8 L 64.5 53.2"/>
+    </g>
+  </g>
+</g>"""
 
 
 def _lerp_pt(p0: Tuple[float, float], p1: Tuple[float, float], t: float) -> Tuple[float, float]:
@@ -538,12 +886,7 @@ def build_periodic_wave(
     shadow_opacity: float = 0.25,
     peak_ratio: float = 0.38,
 ) -> str:
-    """Build a seamless horizontally-scrolling cartoon wave layer.
-
-    Covers x from <= -period to >= 1920 + period so a linear CSS animation
-    translating from 0 to +period loops invisibly with zero edge gaps.
-    Foam ribbons hug the crests cleanly with NO heavy black bottom border.
-    """
+    """Build a seamless horizontally-scrolling cartoon wave layer."""
     offset = phase_x % period
     start_x = offset - 2.0 * period
     y_trough = base_y + amp * 0.42
@@ -559,7 +902,6 @@ def build_periodic_wave(
         x_peak = x0 + peak_ratio * period
         x1 = x0 + period
 
-        # Front slope (trough -> peak) & back slope (peak -> trough) with horizontal tangents
         f0 = (x0, y_trough)
         f1 = (x0 + 0.17 * period, y_trough)
         f2 = (x_peak - 0.13 * period, y_peak)
@@ -575,7 +917,6 @@ def build_periodic_wave(
             f"C {b1[0]:.1f} {b1[1]:.1f}, {b2[0]:.1f} {b2[1]:.1f}, {b3[0]:.1f} {b3[1]:.1f}"
         )
 
-        # Shadow contour offset downward inside the wave body
         sy_t = y_trough + foam_thickness * 2.4
         sy_p = y_peak + foam_thickness * 3.1
         shadow_cmds.append(
@@ -583,7 +924,6 @@ def build_periodic_wave(
             f"C {b1[0]:.1f} {sy_p:.1f}, {b2[0]:.1f} {sy_t:.1f}, {b3[0]:.1f} {sy_t:.1f}"
         )
 
-        # Tapered crest foam ribbon hugging the upper curve (no black bottom outline!)
         if foam_thickness > 0.5:
             fa = _bezier_split_right(f0, f1, f2, f3, 0.36)
             fb = _bezier_split_left(b0, b1, b2, b3, 0.58)
@@ -600,7 +940,6 @@ def build_periodic_wave(
             )
             foam_paths.append(f'<path d="{foam_d}" fill="{foam_color}" opacity="{foam_opacity:.2f}"/>')
 
-        # Minimal Wind-Waker style water/foam streaks on the slope
         if streak_opacity > 0.02:
             sx1 = x_peak + 0.14 * period
             sy1 = y_peak + amp * 0.48 + foam_thickness * 0.9
@@ -661,18 +1000,14 @@ def build_ship_wake(foam_color: str, outline_color: str) -> str:
 def build_pirate_ship(pal: Dict[str, object], lantern_opacity: float, include_wake: bool = False) -> str:
     """Clean geometric pirate ship in canonical local space centered around (0, 0).
 
-    Local bounding box roughly: x in [-160, 150], y in [-270, 95], waterline around y=40.
-    Matches the uploaded icon's silhouette: three-quarter view facing left,
-    bowsprit up-left, main mast + aft mast, billowing two-tone sails with helm wheel,
-    waving pirate pennant flag, curved planked wooden hull with 4 dark portholes.
+    Sails use dynamic `#sail-grad-main` and `#sail-grad-aft` radial gradients
+    generated in `<defs>` so shadows follow the Sun/Moon naturally.
     """
     outline = pal["outline"]
     hull = pal["hull"]
     hull_dark = pal["hull_dark"]
-    sail_light = pal["sail_light"]
-    sail_shade = pal["sail_shade"]
 
-    wheel = build_ship_Wheel(-14.0, -76.0, 19.0, str(outline))
+    emblem = build_fox_emblem(-18.0, -83.0, 74.0, tilt_deg=-4.0)
     wake_svg = build_ship_wake(str(pal["foam"]), str(outline)) if include_wake else ""
 
     return f"""<g id="pirate-ship" class="ship-bob">
@@ -688,26 +1023,13 @@ def build_pirate_ship(pal: Dict[str, object], lantern_opacity: float, include_wa
 
   <!-- Aft / Mizzen Mast & Sails (behind main mast) -->
   <g id="aft-mast">
-    <!-- Mast pole -->
     <rect x="46" y="-178" width="12" height="214" rx="4" fill="{hull_dark}" stroke="{outline}" stroke-width="6"/>
-    <!-- Lower aft sail -->
     <path d="M 18 -106 Q 62 -114 96 -118 Q 84 -78 96 -36 Q 58 -42 18 -34 Q 8 -70 18 -106 Z"
-          fill="{sail_shade}" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M 22 -103 Q 56 -110 88 -114 Q 68 -86 24 -76 Q 17 -90 22 -103 Z"
-          fill="{sail_light}"/>
-    <path d="M 18 -106 Q 62 -114 96 -118 Q 84 -78 96 -36 Q 58 -42 18 -34 Q 8 -70 18 -106 Z"
-          fill="none" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <!-- Upper aft sail -->
+          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
     <path d="M 24 -168 Q 62 -175 94 -180 Q 82 -148 92 -120 Q 58 -124 24 -116 Q 15 -142 24 -168 Z"
-          fill="{sail_shade}" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M 27 -164 Q 58 -170 86 -175 Q 68 -150 28 -142 Q 22 -154 27 -164 Z"
-          fill="{sail_light}"/>
-    <path d="M 24 -168 Q 62 -175 94 -180 Q 82 -148 92 -120 Q 58 -124 24 -116 Q 15 -142 24 -168 Z"
-          fill="none" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <!-- Aft yardarm -->
+          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
     <path d="M 10 -114 L 106 -128" stroke="{outline}" stroke-width="7" stroke-linecap="round"/>
     <path d="M 10 -114 L 106 -128" stroke="{hull}" stroke-width="3" stroke-linecap="round"/>
-    <!-- Vertical shroud lines -->
     <line x1="36" y1="-34" x2="36" y2="34" stroke="{outline}" stroke-width="4.5"/>
     <line x1="52" y1="-36" x2="52" y2="34" stroke="{outline}" stroke-width="4.5"/>
     <line x1="68" y1="-38" x2="68" y2="34" stroke="{outline}" stroke-width="4.5"/>
@@ -715,13 +1037,10 @@ def build_pirate_ship(pal: Dict[str, object], lantern_opacity: float, include_wa
 
   <!-- Main Mast, Flag & Sails -->
   <g id="main-mast">
-    <!-- Main mast shrouds anchored behind gunwale -->
     <line x1="-38" y1="-30" x2="-46" y2="28" stroke="{outline}" stroke-width="3.5" stroke-linecap="round"/>
     <line x1="14" y1="-32" x2="22" y2="30" stroke="{outline}" stroke-width="3.5" stroke-linecap="round"/>
-    <!-- Main mast pole -->
     <rect x="-14" y="-250" width="14" height="275" rx="5" fill="{hull}" stroke="{outline}" stroke-width="6"/>
 
-    <!-- Pirate pennant flag waving in the breeze (outer translate kept separate from CSS animation transform) -->
     <g transform="translate(-4, -242)">
       <g id="pirate-flag" class="flag-wave">
         <path d="M 0 0 C 18 -10, 34 6, 56 -3 C 70 -9, 80 -1, 90 -6 C 78 6, 86 14, 94 20 C 74 26, 54 16, 36 22 C 18 28, 8 18, 0 22 Z"
@@ -729,57 +1048,38 @@ def build_pirate_ship(pal: Dict[str, object], lantern_opacity: float, include_wa
       </g>
     </g>
 
-    <!-- Upper Main Topsail -->
     <path d="M -52 -196 Q -4 -208 38 -216 Q 24 -176 34 -144 Q -10 -142 -50 -132 Q -66 -164 -52 -196 Z"
-          fill="{sail_shade}" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M -48 -192 Q -8 -202 30 -210 Q 12 -178 -44 -162 Q -58 -178 -48 -192 Z"
-          fill="{sail_light}"/>
-    <path d="M -52 -196 Q -4 -208 38 -216 Q 24 -176 34 -144 Q -10 -142 -50 -132 Q -66 -164 -52 -196 Z"
-          fill="none" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
 
-    <!-- Main Yardarm -->
     <path d="M -78 -134 L 46 -152" stroke="{outline}" stroke-width="8" stroke-linecap="round"/>
     <path d="M -78 -134 L 46 -152" stroke="{hull}" stroke-width="3.5" stroke-linecap="round"/>
 
-    <!-- Main Lower Square Sail (with Helm Emblem) -->
     <path d="M -70 -126 Q -14 -140 38 -144 Q 26 -86 44 -28 Q -12 -36 -74 -26 Q -94 -78 -70 -126 Z"
-          fill="{sail_shade}" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M -66 -122 Q -18 -134 26 -139 Q 8 -86 -6 -36 Q -40 -40 -69 -32 Q -86 -78 -66 -122 Z"
-          fill="{sail_light}"/>
-    <path d="M -70 -126 Q -14 -140 38 -144 Q 26 -86 44 -28 Q -12 -36 -74 -26 Q -94 -78 -70 -126 Z"
-          fill="none" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
 
-    <!-- Helm Wheel on Main Sail -->
-    {wheel}
+    {emblem}
   </g>
 
   <!-- Hull & Deck -->
   <g id="hull">
-    <!-- Stern castle rail -->
     <path d="M 62 -4 L 114 -12 L 106 32 L 58 38 Z"
           fill="{hull_dark}" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <!-- Main curved hull -->
     <path d="M -98 -6 C -80 4, -36 16, 42 22 C 62 24, 78 6, 98 4 L 118 2 C 110 46, 84 82, 48 92 C -4 106, -54 96, -74 74 C -92 52, -100 22, -98 -6 Z"
           fill="{hull}" stroke="{outline}" stroke-width="6.5" stroke-linejoin="round"/>
-    <!-- Lower hull shadow -->
     <path d="M -84 44 C -40 58, 22 64, 88 52 C 78 72, 64 86, 44 91 C -4 102, -52 93, -72 72 C -78 64, -82 54, -84 44 Z"
           fill="{hull_dark}" opacity="0.55"/>
-    <!-- Plank strakes -->
     <path d="M -92 22 C -42 36, 18 42, 108 32" fill="none" stroke="{outline}" stroke-width="4.5" stroke-linecap="round"/>
     <path d="M -85 44 C -36 56, 20 62, 98 52" fill="none" stroke="{outline}" stroke-width="4.5" stroke-linecap="round"/>
     <path d="M -73 64 C -30 76, 18 80, 78 72" fill="none" stroke="{outline}" stroke-width="4.5" stroke-linecap="round"/>
-    <!-- Re-stroke hull outline cleanly -->
     <path d="M -98 -6 C -80 4, -36 16, 42 22 C 62 24, 78 6, 98 4 L 118 2 C 110 46, 84 82, 48 92 C -4 106, -54 96, -74 74 C -92 52, -100 22, -98 -6 Z"
           fill="none" stroke="{outline}" stroke-width="6.5" stroke-linejoin="round"/>
 
-    <!-- Portholes / Gunports -->
     <circle cx="-54" cy="14" r="6.5" fill="{outline}"/>
     <circle cx="-22" cy="22" r="6.5" fill="{outline}"/>
     <circle cx="12" cy="27" r="6.5" fill="{outline}"/>
     <circle cx="46" cy="30" r="6.5" fill="{outline}"/>
     <circle cx="90" cy="16" r="5.5" fill="{outline}"/>
 
-    <!-- Warm night glow in stern lantern & portholes (only visible at dusk/night) -->
     <g opacity="{lantern_opacity}">
       <circle cx="-54" cy="14" r="3.2" fill="#ffd97d"/>
       <circle cx="-22" cy="22" r="3.2" fill="#ffd97d"/>
@@ -798,10 +1098,7 @@ def build_stars_group(
     color: str,
     opacity: float,
 ) -> str:
-    """Build crisp 4-point diamond stars & dots.
-
-    positions: list of (x, y, size, kind) where kind is 'star' or 'dot'.
-    """
+    """Build crisp 4-point diamond stars & dots."""
     if opacity <= 0.01:
         return '<g id="stars" opacity="0"></g>'
     items: List[str] = []
@@ -822,23 +1119,98 @@ def build_stars_group(
     return f'<g id="stars" opacity="{opacity:.3f}">\n' + "\n".join(items) + "\n</g>"
 
 
+def build_moon_phase_path(r: float, phase: float) -> str:
+    """Build exact SVG path for the illuminated part of a Moon of radius r centered at (0, 0)."""
+    elong = 2.0 * math.pi * (phase % 1.0)
+    c = math.cos(elong)
+    illum = 0.5 * (1.0 - c)
+
+    if illum <= 0.004:
+        return ""
+    if illum >= 0.996:
+        return (
+            f"M 0 {-r:.2f} "
+            f"A {r:.2f} {r:.2f} 0 1 1 0 {r:.2f} "
+            f"A {r:.2f} {r:.2f} 0 1 1 0 {-r:.2f} Z"
+        )
+
+    rx = abs(c) * r
+    if rx < 0.05:
+        return f"M 0 {-r:.2f} A {r:.2f} {r:.2f} 0 0 1 0 {r:.2f} L 0 {-r:.2f} Z"
+
+    term_sweep = 0 if c > 0.0 else 1
+    return (
+        f"M 0 {-r:.2f} "
+        f"A {r:.2f} {r:.2f} 0 0 1 0 {r:.2f} "
+        f"A {rx:.2f} {r:.2f} 0 0 {term_sweep} 0 {-r:.2f} Z"
+    )
+
+
+def build_moon_svg(
+    mx: float,
+    my: float,
+    moon_r: float,
+    moon_phase: float,
+    limb_angle_deg: float,
+    night_factor: float,
+    sky_bg_color: str,
+) -> str:
+    """Render the Moon with accurate astronomical phase, earthshine, maria & glow."""
+    illum = moon_illumination(moon_phase)
+    lit_path = build_moon_phase_path(moon_r, moon_phase)
+
+    glow_scale = 0.12 + 0.88 * illum
+    outer_glow_op = 0.14 * glow_scale
+    inner_glow_op = 0.24 * glow_scale
+
+    earthshine_op = round(0.05 + 0.07 * (1.0 - illum), 3)
+    rim_op = round(0.10 + 0.14 * (1.0 - illum), 3)
+
+    lit_elements = ""
+    if lit_path:
+        lit_elements = f"""      <clipPath id="moon-lit-clip">
+        <path d="{lit_path}"/>
+      </clipPath>
+      <path d="{lit_path}" fill="#f5f8ff"/>
+      <g clip-path="url(#moon-lit-clip)" fill="#c9d8f0" opacity="0.22">
+        <circle cx="{moon_r * 0.26:.1f}" cy="{-moon_r * 0.22:.1f}" r="{moon_r * 0.22:.1f}"/>
+        <circle cx="{-moon_r * 0.18:.1f}" cy="{moon_r * 0.14:.1f}" r="{moon_r * 0.28:.1f}"/>
+        <circle cx="{moon_r * 0.16:.1f}" cy="{moon_r * 0.36:.1f}" r="{moon_r * 0.14:.1f}"/>
+      </g>"""
+
+    return f"""  <g id="moon" opacity="{night_factor:.3f}" transform="translate({mx:.1f}, {my:.1f})">
+    <circle cx="0" cy="0" r="{moon_r * 2.4:.1f}" fill="#cfe2ff" opacity="{outer_glow_op:.3f}"/>
+    <circle cx="0" cy="0" r="{moon_r * 1.5:.1f}" fill="#dcebff" opacity="{inner_glow_op:.3f}"/>
+    <circle cx="0" cy="0" r="{moon_r:.1f}" fill="{sky_bg_color}"/>
+    <circle cx="0" cy="0" r="{moon_r:.1f}" fill="#9eb8e8" opacity="{earthshine_op:.3f}"/>
+    <circle cx="0" cy="0" r="{moon_r - 0.5:.1f}" fill="none" stroke="#c8dcff" stroke-width="1.0" opacity="{rim_op:.3f}"/>
+    <g transform="rotate({limb_angle_deg:.1f})">
+{lit_elements}
+    </g>
+  </g>"""
+
+
 def build_celestial_body(
     sun_alt: float,
+    sun_az: float,
     sun_x: float,
     sun_y: float,
     sun_r: float,
     moon_alt: float,
+    moon_az: float,
     moon_x: float,
     moon_y: float,
     moon_r: float,
     moon_phase: float,
     pal: Dict[str, object],
     horizon_y: float,
+    sky_height: float,
+    sky_mid_stop: float = 0.58,
+    phase_overridden: bool = False,
 ) -> str:
-    """Render Sun (when above/near horizon) and Crescent/Full Moon (at twilight/night)."""
+    """Render Sun (when above/near horizon) and accurately phased Moon (at twilight/night)."""
     parts: List[str] = ['<g id="celestial">']
 
-    # Sun visibility fades out smoothly between alt +1° and -5°
     sun_vis = clamp((sun_alt + 5.0) / 6.0, 0.0, 1.0)
     if sun_vis > 0.01 and sun_y < horizon_y + sun_r * 1.4:
         parts.append(
@@ -850,27 +1222,17 @@ def build_celestial_body(
   </g>"""
         )
 
-    # Moon appears smoothly once sun drops below -0.5°
     night_factor = clamp((-0.5 - sun_alt) / 8.0, 0.0, 1.0)
     if night_factor > 0.01:
-        mx, my = moon_x, moon_y
-        if moon_alt < 4.0:
-            # Decorative fallback position if moon is currently below Paris horizon at night
-            mx = 1480.0 if moon_r > 25 else 355.0
-            my = 195.0 if moon_r > 25 else 155.0
-        # Crescent cutout offset based on lunar phase
-        cut_dx = moon_r * (0.55 if moon_phase < 0.5 else -0.55)
-        cut_r = moon_r * 0.88
+        mx, my, using_fallback = resolve_moon_position(moon_alt, moon_x, moon_y, moon_r)
+        if using_fallback or phase_overridden:
+            limb_angle = 0.0 if (moon_phase % 1.0) < 0.5 else 180.0
+        else:
+            limb_angle = moon_bright_limb_angle(sun_alt, sun_az, moon_alt, moon_az, moon_phase)
+
+        sky_bg = sample_sky_color(pal, my, sky_height, mid_stop=sky_mid_stop)
         parts.append(
-            f"""  <g id="moon" opacity="{night_factor:.3f}">
-    <circle cx="{mx:.1f}" cy="{my:.1f}" r="{moon_r * 2.3:.1f}" fill="#cfe2ff" opacity="0.12"/>
-    <circle cx="{mx:.1f}" cy="{my:.1f}" r="{moon_r * 1.45:.1f}" fill="#dcebff" opacity="0.20"/>
-    <mask id="moon-phase-mask">
-      <circle cx="{mx:.1f}" cy="{my:.1f}" r="{moon_r:.1f}" fill="#ffffff"/>
-      <circle cx="{mx + cut_dx:.1f}" cy="{my - moon_r * 0.16:.1f}" r="{cut_r:.1f}" fill="#000000"/>
-    </mask>
-    <circle cx="{mx:.1f}" cy="{my:.1f}" r="{moon_r:.1f}" fill="#f5f8ff" mask="url(#moon-phase-mask)"/>
-  </g>"""
+            build_moon_svg(mx, my, moon_r, moon_phase, limb_angle, night_factor, sky_bg)
         )
 
     parts.append("</g>")
@@ -880,186 +1242,170 @@ def build_celestial_body(
 # ---------------------------------------------------------------------------
 # 1. Circular Badge Icon (512x512)
 # ---------------------------------------------------------------------------
-
-def render_icon_svg(dt_utc: dt.datetime) -> str:
-    sun_alt, sun_az = solar_position(dt_utc)
-    moon_alt, moon_az, moon_phase = moon_position_and_phase(dt_utc)
-    pal = compute_palette(sun_alt)
-
-    # Inside the 512x512 badge (circle center 256,256 r=232), position sun/moon on the upper arc
-    sun_x = map_azimuth_to_x(sun_az, 105.0, 407.0)
-    sun_y = map_altitude_to_y(sun_alt, 285.0, 82.0, max_alt=65.0)
-    moon_x = map_azimuth_to_x(moon_az, 115.0, 397.0)
-    moon_y = map_altitude_to_y(moon_alt, 275.0, 95.0, max_alt=65.0)
-
-    # Star field matching the original icon aesthetic
-    star_points = [
-        (120, 175, 11, "star"),
-        (372, 138, 10, "star"),
-        (408, 198, 11, "star"),
-        (392, 165, 9, "star"),
-        (146, 145, 4.5, "dot"),
-        (178, 108, 4.5, "dot"),
-        (206, 100, 4.5, "dot"),
-        (132, 206, 4.5, "dot"),
-        (318, 128, 4.5, "dot"),
-        (344, 122, 4.5, "dot"),
-        (355, 172, 4.5, "dot"),
-        (422, 224, 4.5, "dot"),
-        (110, 224, 4.5, "dot"),
-    ]
-    # Keep subtle decorative stars in golden hour like original icon, full bright at night
-    icon_star_opacity = max(float(pal["star_opacity"]), 0.85 if sun_alt <= 8.0 else 0.15)
-    stars_svg = build_stars_group(star_points, str(pal["icon_star_color"]), icon_star_opacity)
-    celestial_svg = build_celestial_body(
-        sun_alt, sun_x, sun_y, 34.0,
-        moon_alt, moon_x, moon_y, 23.0, moon_phase,
-        pal, horizon_y=300.0,
-    )
-    ship_svg = build_pirate_ship(pal, float(pal["lantern_opacity"]))
-
-    outline = pal["outline"]
-    water_light = pal["water_light"]
-    water_dark = pal["water_dark"]
-    foam = pal["foam"]
+def render_icon_svg() -> str:
+    """Render the clean vector fox head favicon (512x512, transparent background)."""
+    ink = "#0f2030"
+    fur = "#fb7522"
+    fur_dark = "#e35a15"
+    white = "#ffffff"
+    white_shade = "#c9d8e6"
+    nose_hi = "#7e3d2b"
+    bandana = "#d626a6"
+    bandana_dark = "#9e1478"
 
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"
-     role="img" aria-label="Authentik Pirate Ship Badge">
-  <title>Authentik Pirate Ship — Paris Solar Sync ({dt_utc.strftime('%Y-%m-%d %H:%M UTC')})</title>
-  <defs>
-    <clipPath id="badge-clip">
-      <circle cx="256" cy="256" r="232"/>
-    </clipPath>
-    <linearGradient id="badge-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="{pal['sky_top']}"/>
-      <stop offset="50%" stop-color="{pal['sky_mid']}"/>
-      <stop offset="100%" stop-color="{pal['sky_horizon']}"/>
-    </linearGradient>
-    <style>
-      .ship-bob {{
-        transform-box: fill-box;
-        transform-origin: 50% 75%;
-        animation: shipBob 5.4s ease-in-out infinite;
-      }}
-      .flag-wave {{
-        transform-box: fill-box;
-        transform-origin: 0% 50%;
-        animation: flagWave 2.8s ease-in-out infinite;
-      }}
-      .wave-back {{
-        animation: waveSwayBack 6.2s ease-in-out infinite;
-      }}
-      .wave-front {{
-        animation: waveSwayFront 4.8s ease-in-out infinite;
-      }}
-      .star-twinkle-a {{ animation: twinkle 4.2s ease-in-out infinite; }}
-      .star-twinkle-b {{ animation: twinkle 5.7s ease-in-out 1.4s infinite; }}
-      @keyframes shipBob {{
-        0%, 100% {{ transform: translateY(0px) rotate(-1.6deg); }}
-        50%      {{ transform: translateY(-6px) rotate(1.8deg); }}
-      }}
-      @keyframes flagWave {{
-        0%, 100% {{ transform: scaleX(1) skewY(0deg); }}
-        50%      {{ transform: scaleX(0.92) skewY(-4deg); }}
-      }}
-      @keyframes waveSwayBack {{
-        0%, 100% {{ transform: translateX(0px) translateY(0px); }}
-        50%      {{ transform: translateX(5px) translateY(-2px); }}
-      }}
-      @keyframes waveSwayFront {{
-        0%, 100% {{ transform: translateX(0px) translateY(0px); }}
-        50%      {{ transform: translateX(-6px) translateY(2px); }}
-      }}
-      @keyframes twinkle {{
-        0%, 100% {{ opacity: 1; }}
-        50%      {{ opacity: 0.48; }}
-      }}
-      @media (prefers-reduced-motion: reduce) {{
-        * {{ animation: none !important; }}
-      }}
-    </style>
-  </defs>
+     role="img" aria-label="Fox Favicon">
+  <title>Fox Favicon</title>
 
-  <!-- Circular Medallion Backdrop -->
-  <g clip-path="url(#badge-clip)">
-    <rect id="sky-backdrop" x="0" y="0" width="512" height="512" fill="url(#badge-sky)"/>
-    {celestial_svg}
-    {stars_svg}
+  <!-- 1. Magenta Bandana / Scarf -->
+  <g id="fox-bandana">
+    <path d="M 152 350
+             Q 256 402 360 350
+             C 374 370, 372 396, 360 416
+             C 332 448, 294 472, 256 488
+             C 218 472, 180 448, 152 416
+             C 140 396, 138 370, 152 350 Z"
+          fill="{bandana}" stroke="{ink}" stroke-width="14" stroke-linejoin="round"/>
+    <!-- Bandana shading & folds -->
+    <path d="M 156 356 Q 256 404 356 356 C 364 370, 360 388, 348 398
+             Q 256 442 164 398 C 152 388, 148 370, 156 356 Z"
+          fill="{bandana_dark}" opacity="0.55"/>
+    <path d="M 176 420 Q 256 456 336 420 Q 302 458 256 476 Q 210 458 176 420 Z"
+          fill="{bandana_dark}" opacity="0.35"/>
+    <path d="M 156 382 Q 178 402 204 410" fill="none" stroke="{ink}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M 216 398 Q 282 406 346 376" fill="none" stroke="{ink}" stroke-width="10" stroke-linecap="round"/>
+    <path d="M 226 428 Q 286 436 344 402" fill="none" stroke="{bandana_dark}" stroke-width="9" stroke-linecap="round"/>
   </g>
 
-  <!-- Back Swirling Waves Framing the Ship -->
-  <g id="waves-back" class="wave-back">
-    <!-- Left & right crest silhouettes -->
-    <path d="M 88 332 C 68 290, 92 232, 138 228 C 166 226, 184 248, 198 272
-             L 314 272 C 328 242, 352 222, 384 226 C 424 232, 444 288, 422 332
-             C 438 354, 426 392, 390 404 C 350 420, 300 434, 256 436
-             C 206 434, 152 418, 118 402 C 86 388, 74 356, 88 332 Z"
-          fill="{water_light}" stroke="{outline}" stroke-width="6.5" stroke-linejoin="round"/>
-    <!-- Left white foam crest -->
-    <path d="M 88 310 C 78 274, 102 234, 140 232 C 166 230, 182 252, 194 274
-             C 178 264, 160 272, 156 286 C 142 276, 122 284, 118 302
-             C 104 294, 92 302, 88 310 Z"
-          fill="{foam}" stroke="{outline}" stroke-width="5.5" stroke-linejoin="round"/>
-    <!-- Right white foam crest -->
-    <path d="M 424 310 C 434 274, 410 234, 372 232 C 346 230, 330 252, 318 274
-             C 334 264, 352 272, 356 286 C 370 276, 390 284, 394 302
-             C 408 294, 420 302, 424 310 Z"
-          fill="{foam}" stroke="{outline}" stroke-width="5.5" stroke-linejoin="round"/>
-  </g>
+  <!-- 2. Fox Head Base -->
+  <g id="fox-head">
+    <path d="M 102 28
+             C 78 92, 74 168, 102 208
+             L 62 246 L 84 266 L 64 276
+             C 96 332, 166 372, 256 392
+             C 346 372, 416 332, 448 276
+             L 428 266 L 450 246 L 410 208
+             C 438 168, 434 92, 410 28
+             C 368 44, 326 84, 304 114
+             L 308 66
+             C 268 84, 230 100, 206 118
+             C 180 82, 140 44, 102 28 Z"
+          fill="{fur}" stroke="{ink}" stroke-width="14" stroke-linejoin="round"/>
 
-  <!-- Pirate Ship -->
-  <g transform="translate(256, 290) scale(0.76)">
-    {ship_svg}
-  </g>
+    <!-- Subtle right-cheek orange shadow -->
+    <path d="M 382 186 C 392 214, 404 236, 424 252 L 398 272 C 384 246, 376 218, 374 190 Z"
+          fill="{fur_dark}" opacity="0.75"/>
 
-  <!-- Foreground Stylized Curling Waves -->
-  <g id="waves-front" class="wave-front">
-    <!-- Deep teal wave body -->
-    <path d="M 86 344 C 102 326, 134 328, 144 352 C 154 374, 182 382, 212 372
-             C 246 360, 266 330, 302 332 C 330 334, 344 358, 366 362
-             C 392 366, 414 342, 428 330 C 446 352, 434 396, 392 414
-             C 348 432, 304 446, 256 446 C 206 446, 158 432, 114 410
-             C 76 392, 68 358, 86 344 Z"
-          fill="{water_light}" stroke="{outline}" stroke-width="6.5" stroke-linejoin="round"/>
-    <!-- Dark teal wave troughs -->
-    <path d="M 100 374 C 142 396, 198 408, 256 394 C 314 380, 368 402, 416 366
-             C 412 392, 378 416, 336 426 C 292 436, 240 438, 192 428
-             C 146 418, 112 398, 100 374 Z"
-          fill="{water_dark}"/>
-    <!-- Center curling wave crest (foam) -->
-    <path d="M 206 376 C 234 364, 258 332, 294 334 C 318 336, 332 356, 326 374
-             C 316 364, 304 366, 300 376 C 290 364, 272 360, 254 368
-             C 238 376, 222 384, 206 376 Z"
-          fill="{foam}" stroke="{outline}" stroke-width="5.5" stroke-linejoin="round"/>
-    <!-- Left front curl -->
-    <path d="M 86 344 C 102 326, 134 328, 144 352 C 148 362, 138 372, 128 366
-             C 122 362, 124 350, 114 348 C 102 346, 94 358, 98 370
-             C 82 366, 78 352, 86 344 Z"
-          fill="{foam}" stroke="{outline}" stroke-width="5.5" stroke-linejoin="round"/>
-    <!-- Right front curl -->
-    <path d="M 428 330 C 414 342, 392 366, 366 362 C 354 360, 352 346, 362 340
-             C 370 336, 378 346, 388 342 C 402 336, 412 322, 428 330 Z"
-          fill="{foam}" stroke="{outline}" stroke-width="5.5" stroke-linejoin="round"/>
-    <!-- Bottom center foam highlight tucked into wave ridge -->
-    <path d="M 220 402 C 236 384, 266 384, 282 400 C 272 396, 262 400, 258 408
-             C 246 400, 232 402, 220 402 Z"
-          fill="{foam}" stroke="{outline}" stroke-width="5" stroke-linejoin="round"/>
-    <!-- Re-stroke main lower wave edge cleanly -->
-    <path d="M 78 368 C 80 398, 122 422, 176 436 C 228 450, 284 450, 336 436 C 390 422, 432 396, 434 364"
-          fill="none" stroke="{outline}" stroke-width="6.5" stroke-linecap="round"/>
+    <!-- Left Inner Ear -->
+    <path d="M 114 66
+             C 98 106, 100 154, 120 184
+             L 138 160 L 152 164 L 136 132 L 166 136
+             C 152 106, 134 80, 114 66 Z"
+          fill="{white}"/>
+    <path d="M 114 66 C 132 82, 148 104, 160 128 L 138 126 C 130 104, 122 84, 114 66 Z"
+          fill="{white_shade}"/>
+    <path d="M 120 184 L 138 160 L 152 164 L 136 132 L 166 136 C 152 106, 134 80, 114 66"
+          fill="none" stroke="{ink}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Right Inner Ear -->
+    <path d="M 398 66
+             C 414 106, 412 154, 392 184
+             L 374 160 L 360 164 L 376 132 L 346 136
+             C 360 106, 378 80, 398 66 Z"
+          fill="{white}"/>
+    <path d="M 398 66 C 380 82, 364 104, 352 128 L 374 126 C 382 104, 390 84, 398 66 Z"
+          fill="{white_shade}"/>
+    <path d="M 392 184 L 374 160 L 360 164 L 376 132 L 346 136 C 360 106, 378 80, 398 66"
+          fill="none" stroke="{ink}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- White Cheeks & Chin -->
+    <path d="M 78 262
+             Q 162 292 222 272
+             Q 256 254 290 272
+             Q 350 292 434 262
+             L 448 276
+             C 416 332, 346 372, 256 392
+             C 166 372, 96 332, 64 276 Z"
+          fill="{white}"/>
+    <!-- Chin soft shadow -->
+    <path d="M 110 318
+             C 154 352, 204 374, 256 386
+             C 308 374, 358 352, 402 318
+             C 358 344, 308 362, 256 368
+             C 204 362, 154 344, 110 318 Z"
+          fill="{white_shade}"/>
+
+    <!-- Re-stroke Clean Head Perimeter -->
+    <path d="M 102 28
+             C 78 92, 74 168, 102 208
+             L 62 246 L 84 266 L 64 276
+             C 96 332, 166 372, 256 392
+             C 346 372, 416 332, 448 276
+             L 428 266 L 450 246 L 410 208
+             C 438 168, 434 92, 410 28
+             C 368 44, 326 84, 304 114
+             L 308 66
+             C 268 84, 230 100, 206 118
+             C 180 82, 140 44, 102 28 Z"
+          fill="none" stroke="{ink}" stroke-width="14" stroke-linejoin="round"/>
+
+    <!-- Forehead Tuft Shadow -->
+    <path d="M 224 176
+             C 242 202, 266 212, 280 208
+             C 276 196, 274 186, 276 180
+             C 298 188, 322 184, 340 168
+             C 328 160, 316 154, 304 148
+             C 318 136, 330 120, 334 102
+             C 306 106, 286 112, 274 116
+             L 224 176 Z"
+          fill="{fur_dark}" opacity="0.85"/>
+
+    <!-- Forehead Tuft -->
+    <path d="M 202 122
+             C 218 92, 262 78, 290 62
+             C 296 80, 292 98, 282 108
+             C 302 104, 318 102, 330 100
+             C 326 122, 314 140, 298 150
+             C 310 156, 322 162, 328 168
+             C 308 184, 282 186, 260 176
+             C 262 186, 264 194, 266 200
+             C 244 196, 226 180, 214 162"
+          fill="{fur}" stroke="{ink}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Symmetrical Eyes -->
+    <ellipse cx="180" cy="232" rx="20" ry="30" fill="{ink}"/>
+    <circle cx="186" cy="220" r="6.5" fill="{white}"/>
+
+    <ellipse cx="332" cy="232" rx="20" ry="30" fill="{ink}"/>
+    <circle cx="338" cy="220" r="6.5" fill="{white}"/>
+
+    <!-- Nose -->
+    <path d="M 228 264 C 228 250, 284 250, 284 264 C 284 280, 266 292, 256 292 C 246 292, 228 280, 228 264 Z"
+          fill="{ink}"/>
+    <ellipse cx="250" cy="262" rx="9" ry="4.5" fill="{nose_hi}"/>
+
+    <!-- Smile -->
+    <path d="M 256 288 L 256 308
+             M 214 300 C 222 322, 250 322, 256 304
+             C 262 322, 290 322, 298 300"
+          fill="none" stroke="{ink}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>
 """
-
 
 # ---------------------------------------------------------------------------
 # 2. Panoramic Login Scene (1920x1080)
 # ---------------------------------------------------------------------------
 
-def render_scene_svg(dt_utc: dt.datetime, ship_x: float = 960.0) -> str:
+def render_scene_svg(
+    dt_utc: dt.datetime,
+    ship_x: float = 960.0,
+    moon_phase_override: Optional[float] = None,
+) -> str:
     sun_alt, sun_az = solar_position(dt_utc)
-    moon_alt, moon_az, moon_phase = moon_position_and_phase(dt_utc)
+    moon_alt, moon_az, real_phase = moon_position_and_phase(dt_utc)
+    moon_phase = (moon_phase_override % 1.0) if moon_phase_override is not None else real_phase
     pal = compute_palette(sun_alt)
 
     horizon_y = 650.0
@@ -1067,11 +1413,27 @@ def render_scene_svg(dt_utc: dt.datetime, ship_x: float = 960.0) -> str:
     sun_y = map_altitude_to_y(sun_alt, horizon_y, 130.0, max_alt=65.0)
     moon_x = map_azimuth_to_x(moon_az, 220.0, 1700.0)
     moon_y = map_altitude_to_y(moon_alt, horizon_y - 30.0, 145.0, max_alt=65.0)
+    eff_moon_x, eff_moon_y, _ = resolve_moon_position(moon_alt, moon_x, moon_y, 40.0)
 
-    # Reflection x tracks whichever body dominates the sky
-    refl_x = sun_x if sun_alt > -4.0 else (moon_x if moon_alt >= 4.0 else 1480.0)
+    sail_defs = build_sail_lighting_defs(
+        pal,
+        sun_alt,
+        sun_x,
+        sun_y,
+        eff_moon_x,
+        eff_moon_y,
+        moon_phase,
+        sail_cx=ship_x,
+        sail_cy=624.0,
+        soft_z=220.0,
+    )
 
-    # Wide panoramic star field
+    illum = moon_illumination(moon_phase)
+    refl_x = sun_x if sun_alt > -4.0 else eff_moon_x
+    refl_opacity = float(pal["reflection_opacity"])
+    if sun_alt <= -4.0:
+        refl_opacity = round(refl_opacity * (0.15 + 0.85 * illum), 3)
+
     scene_stars: List[Tuple[float, float, float, str]] = [
         (185, 135, 12, "star"),
         (340, 240, 8, "star"),
@@ -1100,9 +1462,10 @@ def render_scene_svg(dt_utc: dt.datetime, ship_x: float = 960.0) -> str:
     stars_svg = build_stars_group(scene_stars, "#fff7e6", float(pal["star_opacity"]))
 
     celestial_svg = build_celestial_body(
-        sun_alt, sun_x, sun_y, 58.0,
-        moon_alt, moon_x, moon_y, 40.0, moon_phase,
-        pal, horizon_y=horizon_y,
+        sun_alt, sun_az, sun_x, sun_y, 58.0,
+        moon_alt, moon_az, moon_x, moon_y, 40.0, moon_phase,
+        pal, horizon_y=horizon_y, sky_height=horizon_y, sky_mid_stop=0.58,
+        phase_overridden=(moon_phase_override is not None),
     )
     ship_svg = build_pirate_ship(pal, float(pal["lantern_opacity"]), include_wake=True)
 
@@ -1194,10 +1557,12 @@ def render_scene_svg(dt_utc: dt.datetime, ship_x: float = 960.0) -> str:
         peak_ratio=0.35,
     )
 
+    phase_txt = f"{moon_phase_label(moon_phase)}, {illum * 100:.0f}%"
+
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080"
      preserveAspectRatio="xMidYMid slice" role="img" aria-label="Authentik Pirate Ship Panorama">
-  <title>Authentik Pirate Scene — Paris ({dt_utc.strftime('%Y-%m-%d %H:%M UTC')}, Sun alt={sun_alt:.1f}°, az={sun_az:.1f}°)</title>
+  <title>Authentik Pirate Scene — Paris ({dt_utc.strftime('%Y-%m-%d %H:%M UTC')}, Sun alt={sun_alt:.1f}°, az={sun_az:.1f}°, Lune : {phase_txt})</title>
   <defs>
     <linearGradient id="sky-grad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="{pal['sky_top']}"/>
@@ -1213,6 +1578,7 @@ def render_scene_svg(dt_utc: dt.datetime, ship_x: float = 960.0) -> str:
       <stop offset="0%" stop-color="{pal['sun_glow']}" stop-opacity="{pal['horizon_glow_opacity']}"/>
       <stop offset="100%" stop-color="{pal['sun_glow']}" stop-opacity="0"/>
     </radialGradient>
+{sail_defs}
     <clipPath id="sky-clip">
       <rect x="0" y="0" width="1920" height="{horizon_y:.0f}"/>
     </clipPath>
@@ -1230,13 +1596,11 @@ def render_scene_svg(dt_utc: dt.datetime, ship_x: float = 960.0) -> str:
       .cloud-drift-a {{ animation: cloudDrift 48s ease-in-out infinite; }}
       .cloud-drift-b {{ animation: cloudDrift 62s ease-in-out -18s infinite; }}
 
-      /* Vertical heave wrappers (separate from horizontal scroll transforms) */
       .heave-far       {{ animation: heaveFar 7.0s ease-in-out infinite; }}
       .heave-mid-back  {{ animation: heaveMid 5.8s ease-in-out -1.5s infinite; }}
       .heave-mid-front {{ animation: heaveMid 4.9s ease-in-out -0.6s infinite; }}
       .heave-front     {{ animation: heaveFront 4.4s ease-in-out -2.2s infinite; }}
 
-      /* Seamless periodic horizontal parallax (scrolls left -> right past ship) */
       .scroll-480      {{ animation: scroll480 22s linear infinite; }}
       .scroll-640-slow {{ animation: scroll640 14s linear infinite; }}
       .scroll-640-fast {{ animation: scroll640 9.0s linear infinite; }}
@@ -1314,7 +1678,7 @@ def render_scene_svg(dt_utc: dt.datetime, ship_x: float = 960.0) -> str:
   <g id="ocean-base">
     <rect x="0" y="{horizon_y:.0f}" width="1920" height="{1080 - horizon_y:.0f}" fill="url(#ocean-grad)"/>
     <line x1="0" y1="{horizon_y:.0f}" x2="1920" y2="{horizon_y:.0f}" stroke="{outline}" stroke-width="4" opacity="0.40"/>
-    <g id="water-reflection" fill="{pal['reflection_color']}" opacity="{pal['reflection_opacity']}">
+    <g id="water-reflection" fill="{pal['reflection_color']}" opacity="{refl_opacity}">
       <g class="shimmer">
         <ellipse cx="{refl_x:.1f}" cy="668" rx="135" ry="6"/>
         <ellipse cx="{refl_x + 8:.1f}" cy="692" rx="102" ry="5"/>
@@ -1396,10 +1760,17 @@ def _build_http_server(default_ship_x: float) -> type[BaseHTTPRequestHandler]:
                 self.send_error(400, "Invalid ship_x parameter")
                 return
 
+            moon_phase_raw = qs.get("moon_phase", [None])[0]
+            try:
+                moon_phase_override = float(moon_phase_raw) if moon_phase_raw is not None else None
+            except ValueError:
+                self.send_error(400, "Invalid moon_phase parameter")
+                return
+
             if path in ("/pirate-assets/pirate-scene.svg", "/pirate-scene.svg"):
-                svg = render_scene_svg(dt_utc, ship_x=ship_x)
+                svg = render_scene_svg(dt_utc, ship_x=ship_x, moon_phase_override=moon_phase_override)
             elif path in ("/pirate-assets/pirate-icon.svg", "/pirate-icon.svg"):
-                svg = render_icon_svg(dt_utc)
+                svg = render_icon_svg(dt_utc, moon_phase_override=moon_phase_override)
             else:
                 self.send_error(404, "Not Found")
                 return
@@ -1436,7 +1807,7 @@ class _ReusableHTTPServer(ThreadingHTTPServer):
 def serve_http(host: str, port: int, default_ship_x: float) -> None:
     handler = _build_http_server(default_ship_x)
     server = _ReusableHTTPServer((host, port), handler)
-    print(f"Serving Paris solar pirate SVGs on http://{host}:{port}/pirate-assets/ (ship_x={default_ship_x})")
+    print(f"Serving Paris solar/lunar pirate SVGs on http://{host}:{port}/pirate-assets/ (ship_x={default_ship_x})")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -1470,7 +1841,14 @@ def main() -> None:
         "--datetime",
         dest="dt_iso",
         default=None,
-        help="ISO-8601 UTC timestamp (default: now UTC), e.g. 2026-06-21T11:51:00Z",
+        help="ISO-8601 UTC timestamp (default: now UTC), e.g. 2026-12-24T01:28:00Z",
+    )
+    parser.add_argument(
+        "--moon-phase",
+        dest="moon_phase",
+        type=float,
+        default=None,
+        help="Optional override for lunar phase in [0.0, 1.0) (0=New, 0.25=1st Qtr, 0.5=Full, 0.75=Last Qtr)",
     )
     parser.add_argument(
         "--out-dir",
@@ -1508,15 +1886,23 @@ def main() -> None:
 
     dt_utc = parse_utc_datetime(args.dt_iso)
     alt, az = solar_position(dt_utc)
+    m_alt, m_az, m_phase = moon_position_and_phase(dt_utc)
+    eff_phase = (args.moon_phase % 1.0) if args.moon_phase is not None else m_phase
 
     if args.mode in ("all", "icon"):
-        atomic_write(args.out_dir / args.icon_name, render_icon_svg(dt_utc))
+        atomic_write(args.out_dir / args.icon_name, render_icon_svg(dt_utc, moon_phase_override=args.moon_phase))
     if args.mode in ("all", "scene"):
-        atomic_write(args.out_dir / args.scene_name, render_scene_svg(dt_utc, ship_x=args.ship_x))
+        atomic_write(
+            args.out_dir / args.scene_name,
+            render_scene_svg(dt_utc, ship_x=args.ship_x, moon_phase_override=args.moon_phase),
+        )
 
     print(
         f"Rendered ({args.mode}) for Paris @ {dt_utc.strftime('%Y-%m-%d %H:%M:%S UTC')} "
-        f"-> solar alt={alt:.2f}°, az={az:.2f}° -> {args.out_dir}"
+        f"-> solar alt={alt:.2f}°, az={az:.2f}° | "
+        f"lunar alt={m_alt:.2f}°, az={m_az:.2f}°, phase={eff_phase:.3f} "
+        f"({moon_phase_label(eff_phase)}, {moon_illumination(eff_phase) * 100:.0f}%) "
+        f"-> {args.out_dir}"
     )
 
 
