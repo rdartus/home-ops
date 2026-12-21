@@ -24,7 +24,7 @@ entries:
         - !Find [authentik_core.group, [name, Pecor]]
       attributes:
         goauthentik.io/user/sources:
-          - GoogleAuth
+          - Google
   - model: authentik_core.user
     state: present
     identifiers:
@@ -40,7 +40,7 @@ entries:
       attributes:
         email_verified: true
         goauthentik.io/user/sources:
-          - GoogleAuth
+          - Google
   - model: authentik_core.user
     state: present
     identifiers:
@@ -67,7 +67,7 @@ entries:
         - !Find [authentik_core.group, [name, Pecor]]
       attributes:
         goauthentik.io/user/sources:
-          - GoogleAuth
+          - Google
   - model: authentik_core.user
     state: present
     identifiers:
@@ -82,7 +82,7 @@ entries:
         - !Find [authentik_core.group, [name, Pirates]]
       attributes:
         goauthentik.io/user/sources:
-          - GoogleAuth
+          - Google
   - model: authentik_core.user
     state: present
     identifiers:
@@ -97,7 +97,7 @@ entries:
         - !Find [authentik_core.group, [name, Pecor]]
       attributes:
         goauthentik.io/user/sources:
-          - GoogleAuth
+          - Google
   - model: authentik_core.user
     state: present
     identifiers:
@@ -113,7 +113,7 @@ entries:
       attributes:
         email_verified: true
         goauthentik.io/user/sources:
-          - GoogleAuth
+          - Google
   - model: authentik_sources_oauth.useroauthsourceconnection
     state: present
     identifiers:
