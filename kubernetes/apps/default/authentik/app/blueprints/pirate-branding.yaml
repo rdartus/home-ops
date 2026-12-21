@@ -82,8 +82,11 @@ entries:
         }
 
         /* --- 1. Masquer "Propulsé par authentik" au milieu de la page --- */
-        .pf-c-login__footer,
-        ak-brand-links {
+        :host(ak-brand-links),
+        ak-brand-links,
+        .ak-brand-links,
+        footer.pf-c-login__footer,
+        .pf-c-login__footer {
           display: none !important;
         }
 
@@ -137,6 +140,7 @@ entries:
           ak-flow-card .pf-c-login__main-footer,
           :host(ak-stage-identification) .pf-c-login__main-footer,
           ak-stage-identification .pf-c-login__main-footer,
+          :host(ak-stage-identification) [slot="footer"],
           :host(ak-flow-card) .pf-c-login__main-body,
           ak-flow-card .pf-c-login__main-body,
           :host(ak-stage-identification) .pf-c-login__main-body,
@@ -150,8 +154,19 @@ entries:
           order: 4 !important;
         }
 
-        /* --- 3. Conteneur et bouton Google (bleu vif qui ressort sur fond sombre) --- */
-        :host(ak-stage-identification) [slot="footer"],
+        /* --- 3. Conteneur et bouton Google --- */
+        :host(ak-stage-identification) [slot="footer"] {
+          display: flex !important;
+          flex-direction: column !important;
+          align-items: stretch !important;
+          gap: 0.75rem !important;
+          width: 100% !important;
+          margin: 0 !important;
+          padding-block: 0 1.5rem !important;
+          padding-inline: 3rem !important;
+          box-sizing: border-box !important;
+        }
+
         :host(ak-stage-identification) .pf-c-login__main-footer-links,
         .pf-c-login__main-footer-links {
           display: flex !important;
@@ -163,7 +178,6 @@ entries:
           padding: 0 !important;
           list-style: none !important;
         }
-
         :host(ak-stage-identification) [slot="footer"] li,
         .pf-c-login__main-footer-links-item {
           width: 100% !important;
