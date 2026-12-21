@@ -10,7 +10,15 @@ defaultPodOptions:
 controllers:
   main:
     enabled: true
-    type: job
+    type: cronjob
+    cronjob:
+      concurrencyPolicy: Forbid
+      schedule: "0 4 * * 0"
+      startingDeadlineSeconds: 900
+      activeDeadlineSeconds: 1800
+      successfulJobsHistory: 1
+      failedJobsHistory: 3
+      backoffLimit: 1
 
     # Exécuté en premier, avant les conteneurs applicatifs
     initContainers:

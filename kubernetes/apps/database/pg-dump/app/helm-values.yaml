@@ -158,8 +158,9 @@ persistence:
           - path: /nas
   rclone:
     type: persistentVolumeClaim
+    storageClass: longhorn
     accessMode: ReadWriteOnce
-    size: 10Mi
+    size: 100Mi
     advancedMounts:
       main:
         main:
