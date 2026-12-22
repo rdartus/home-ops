@@ -119,7 +119,7 @@ entries:
           gap: 0.75rem !important;
           padding-top: 0 !important;
           padding-bottom: 1.5rem !important;
-          padding-inline: 3rem !important;
+          padding-inline: 2rem !important;
           box-sizing: border-box !important;
           margin-bottom: 0 !important;
           border-bottom: 1px solid var(--ps-divider) !important;
@@ -131,7 +131,7 @@ entries:
         ak-stage-identification .pf-c-login__main-body {
           order: 3 !important;
           padding-top: 1.5rem !important;
-          padding-inline: 3rem !important;
+          padding-inline: 2rem !important;
           box-sizing: border-box !important;
         }
 
@@ -140,7 +140,6 @@ entries:
           ak-flow-card .pf-c-login__main-footer,
           :host(ak-stage-identification) .pf-c-login__main-footer,
           ak-stage-identification .pf-c-login__main-footer,
-          :host(ak-stage-identification) [slot="footer"],
           :host(ak-flow-card) .pf-c-login__main-body,
           ak-flow-card .pf-c-login__main-body,
           :host(ak-stage-identification) .pf-c-login__main-body,
@@ -162,8 +161,8 @@ entries:
           gap: 0.75rem !important;
           width: 100% !important;
           margin: 0 !important;
-          padding-block: 0 1.5rem !important;
-          padding-inline: 3rem !important;
+          padding-block: 0 !important;
+          padding-inline: 0 !important;
           box-sizing: border-box !important;
         }
 
@@ -178,6 +177,7 @@ entries:
           padding: 0 !important;
           list-style: none !important;
         }
+
         :host(ak-stage-identification) [slot="footer"] li,
         .pf-c-login__main-footer-links-item {
           width: 100% !important;
@@ -306,25 +306,28 @@ entries:
         ak-stage-identification form.pf-c-form .pf-c-button.pf-m-primary:hover {
           background-color: var(--ps-sec-bg-hover) !important;
         }
-        
-        /* --- Recalage de la mire à gauche sur desktop pour dégager le bateau --- */
+
+        /* --- 5. Recalage de la mire à gauche sur desktop pour dégager le bateau --- */
         @media (min-width: 992px) {
           .pf-c-login.content_left {
             justify-content: flex-start !important;
             justify-items: start !important;
-            padding-inline-start: clamp(1.5rem, 4vw, 4rem) !important;
+            padding-inline-start: clamp(1.5rem, 3.5vw, 3.5rem) !important;
           }
 
           .pf-c-login.content_left .ak-login-container {
             margin-inline-start: 0 !important;
             margin-inline-end: auto !important;
+            padding-inline-start: 0 !important;
+            align-items: flex-start !important;
             justify-self: start !important;
             width: 100% !important;
             max-width: 26rem !important;
           }
 
-          .pf-c-login.content_left .pf-c-login__main {
+          .pf-c-login__main {
             width: 100% !important;
             max-width: 26rem !important;
+            margin-inline: 0 !important;
           }
         }
