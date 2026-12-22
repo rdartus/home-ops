@@ -4,6 +4,10 @@ apiVersion: v1alpha1
 kind: KubeletConfig
 defaultRuntimeSeccompProfileEnabled: true
 config:
+  serializeImagePulls: false
+  maxParallelImagePulls: 2
+  registryPullQPS: 5
+  registryBurst: 10
   imageGCHighThresholdPercent: 50
   imageGCLowThresholdPercent: 40
   systemReserved:

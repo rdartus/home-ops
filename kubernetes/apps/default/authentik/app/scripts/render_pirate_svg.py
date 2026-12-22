@@ -1235,26 +1235,41 @@ def build_pirate_ship(
         flicker_cls: str = "lantern-flicker-a",
         inertia_cls: str = "lantern-inertia-short",
         bracket_dx: float = 0.0,
+        include_halo: bool = True,
+        include_body: bool = True,
     ) -> str:
-        """Lanterne suspendue au bout d'un fil, nivelée sur l'horizon avec léger balancement d'inertie."""
+        """Lanterne suspendue au bout d'un fil, nivelée sur l'horizon avec léger balancement d'inertie.
+
+        Permet de dissocier le halo lumineux (`include_halo=True, include_body=False`)
+        du corps de la lanterne (`include_halo=False, include_body=True`) tout en
+        conservant exactement le même pivot et les mêmes animations synchronisées.
+        """
         body_y = rope_len
         glow_cy = body_y + 6.5 * scale
         bracket_svg = ""
-        if abs(bracket_dx) > 0.1:
+        if include_body and abs(bracket_dx) > 0.1:
             bracket_svg = (
                 f'<path d="M {bracket_dx:.1f},0 L 0,0 M {bracket_dx:.1f},3.2 L {bracket_dx * 0.35:.1f},0" '
                 f'fill="none" stroke="{ink}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>'
             )
-        return f"""    <g transform="translate({x:.1f}, {y:.1f})">
-      {bracket_svg}
-      <g class="lantern-level">
-        <g class="{inertia_cls}">
-          <line x1="0" y1="0" x2="0" y2="{body_y:.1f}" stroke="{ink}" stroke-width="1.6" stroke-linecap="round"/>
-          <circle class="{flicker_cls}" cx="0" cy="{glow_cy:.1f}" r="{15.0 * scale:.1f}"
-                  fill="{lantern_glow}" fill-opacity="{0.38 * night_lantern_op:.3f}" stroke="none"/>
-          <circle class="{flicker_cls}" cx="0" cy="{glow_cy:.1f}" r="{8.0 * scale:.1f}"
-                  fill="{lantern_glow}" fill-opacity="{0.56 * night_lantern_op:.3f}" stroke="none"/>
-          <g transform="translate(0, {body_y:.1f}) scale({scale:.2f})" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+
+        inner_parts: List[str] = []
+        if include_halo:
+            inner_parts.append(
+                f'<circle class="{flicker_cls}" cx="0" cy="{glow_cy:.1f}" r="{15.0 * scale:.1f}" '
+                f'fill="{lantern_glow}" fill-opacity="{0.38 * night_lantern_op:.3f}" stroke="none"/>'
+            )
+            inner_parts.append(
+                f'<circle class="{flicker_cls}" cx="0" cy="{glow_cy:.1f}" r="{8.0 * scale:.1f}" '
+                f'fill="{lantern_glow}" fill-opacity="{0.56 * night_lantern_op:.3f}" stroke="none"/>'
+            )
+
+        if include_body:
+            inner_parts.append(
+                f'<line x1="0" y1="0" x2="0" y2="{body_y:.1f}" stroke="{ink}" stroke-width="1.6" stroke-linecap="round"/>'
+            )
+            inner_parts.append(
+                f"""<g transform="translate(0, {body_y:.1f}) scale({scale:.2f})" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
             <!-- Corps vitré trapézoïdal (évasé en haut comme le fanal de poupe) -->
             <polygon points="-5.0,1.8 5.0,1.8 3.9,11.2 -3.9,11.2" fill="#463E33" stroke-width="1.9"/>
             <polygon points="-5.0,1.8 5.0,1.8 3.9,11.2 -3.9,11.2" fill="{lantern_glow}" fill-opacity="{lantern_op:.3f}" stroke="none"/>
@@ -1263,29 +1278,58 @@ def build_pirate_ship(
             <!-- Chapeau & socle en métal identique au fanal de poupe (iron_dark) -->
             <path d="M -6.4,1.8 L 0,-3.4 L 6.4,1.8 Z" fill="{iron_dark}" stroke-width="1.9"/>
             <rect x="-4.5" y="11.2" width="9.0" height="2.8" rx="0.9" fill="{iron_dark}" stroke-width="1.8"/>
-          </g>
+          </g>"""
+            )
+
+        inner_svg = "\n          ".join(inner_parts)
+        return f"""    <g transform="translate({x:.1f}, {y:.1f})">
+      {bracket_svg}
+      <g class="lantern-level">
+        <g class="{inertia_cls}">
+          {inner_svg}
         </g>
       </g>
     </g>"""
 
     if night_lantern_op > 0.01:
+        # Halos des lanternes avant (misaine) et arrière (artimon) placés ENTRE
+        # les balustrades tribord (#hull-interior) et bâbord (#forecastle-railing-near / #hull)
+        between_railings_halos_svg = (
+            f'<g id="night-lantern-halos-mid" opacity="{night_lantern_op:.3f}">\n'
+            + "\n".join([
+                # Halo lanterne avant (mât de misaine, entre #forecastle-far et #forecastle-railing-near)
+                _hanging_lantern(
+                    -132.5, -40.5, rope_len=4.0, scale=0.76,
+                    flicker_cls="lantern-flicker-b", inertia_cls="lantern-inertia-short",
+                    include_halo=True, include_body=False,
+                ),
+                # Halo lanterne arrière (mât d'artimon, entre #deck-far-perspective et #hull)
+                _hanging_lantern(
+                    91.0, -30.0, rope_len=4.5, scale=0.76,
+                    flicker_cls="lantern-flicker-a", inertia_cls="lantern-inertia-short",
+                    include_halo=True, include_body=False,
+                ),
+            ])
+            + "\n  </g>"
+        )
         hanging_lanterns_svg = (
             f'<g id="night-lanterns" opacity="{night_lantern_op:.3f}">\n'
             + "\n".join([
                 # 1. Bout du beaupré (fil long : inertie un peu plus ample)
                 _hanging_lantern(-287.0, -68.0, rope_len=14.0, scale=0.86, flicker_cls="lantern-flicker-a", inertia_cls="lantern-inertia-long"),
-                # 2. Mât de misaine (au-dessus du gaillard avant)
-                _hanging_lantern(-132.5, -40.5, rope_len=4.0, scale=0.76, flicker_cls="lantern-flicker-b", inertia_cls="lantern-inertia-short", bracket_dx=3.5),
+                # 2. Mât de misaine (corps seul : son halo est rendu dans #night-lantern-halos-mid entre les deux balustrades)
+                _hanging_lantern(-132.5, -40.5, rope_len=4.0, scale=0.76, flicker_cls="lantern-flicker-b", inertia_cls="lantern-inertia-short", bracket_dx=3.5, include_halo=False),
                 # 3. Grande hune (au-dessus du bord de la hune, contre le grand-mât)
                 _hanging_lantern(-7.5, -174.5, rope_len=3.5, scale=0.74, flicker_cls="lantern-flicker-a", inertia_cls="lantern-inertia-short", bracket_dx=2.5),
                 # 4. Grand-mât bas (au niveau du collier métallique sur le pont principal)
                 _hanging_lantern(-14.5, -19.5, rope_len=4.5, scale=0.78, flicker_cls="lantern-flicker-b", inertia_cls="lantern-inertia-short", bracket_dx=3.5),
-                # 5. Mât d'artimon (juste à côté de la barre à roue)
-                _hanging_lantern(91.0, -30.0, rope_len=4.5, scale=0.76, flicker_cls="lantern-flicker-a", inertia_cls="lantern-inertia-short", bracket_dx=3.0),
+                # 5. Mât d'artimon (corps seul : son halo est rendu dans #night-lantern-halos-mid entre les deux balustrades)
+                _hanging_lantern(91.0, -30.0, rope_len=4.5, scale=0.76, flicker_cls="lantern-flicker-a", inertia_cls="lantern-inertia-short", bracket_dx=3.0, include_halo=False),
             ])
             + "\n  </g>"
         )
     else:
+        between_railings_halos_svg = ""
         hanging_lanterns_svg = ""
 
     emblem = build_fox_emblem(-18.0, -83.0, 74.0, tilt_deg=-4.0)
@@ -1725,6 +1769,9 @@ def build_pirate_ship(
     <rect x="87" y="-131" width="19" height="8" rx="2" fill="{hull}" stroke-width="2.6"/>
   </g>
 
+  <!-- Halos des lanternes avant (misaine) et arrière (artimon) placés entre les balustrades tribord et bâbord -->
+  {between_railings_halos_svg}
+
   <!-- Gaillard avant courbe (devant le mât de misaine), oreille arrière & beaupré -->
   <g id="forecastle-near-and-bowsprit" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
     <path d="M -185,-16
@@ -2086,6 +2133,7 @@ def build_pirate_ship(
   {hanging_lanterns_svg}
   {bow_wave_svg}
 </g>"""
+
 
 def build_stars_group(
     positions: List[Tuple[float, float, float, str]],

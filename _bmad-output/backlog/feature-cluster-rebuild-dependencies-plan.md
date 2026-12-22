@@ -70,9 +70,9 @@ context: []
 - [x] Track the Talos Cilium bootstrap chart version and `alpine/k8s` image in `renovate.json` (and group `quay.io/cilium/charts/cilium` in `.renovate/packageRules.json`) so bootstrap stays aligned with `kubernetes/flux/meta/repositories/oci/cilium.yaml`.
 - [x] Update `docs/runbooks/upgrade-talos.md` with the Talos → Cilium → Flux bootstrap sequence and validate with `topf render -o output` + `talosctl validate` (`nucoumouk.yaml` and `nucsamere.yaml` valid for metal mode) + `flux -n kube-system build kustomization cilium --dry-run`.
 
-### Axe 2 — Decouple Prometheus Operator CRDs
-- [ ] Introduce a dedicated Layer-0 `prometheus-operator-crds` Kustomization/HelmRelease (or move CRDs ahead of `cilium`, `flux-operator`, `flux-instance`, `crowdsec`, and `kube-prometheus-stack`).
-- [ ] Add `dependsOn: prometheus-operator-crds` to `cilium`, `crowdsec`, `flux-instance`, `kube-prometheus-stack` (or split `homelab-alerts.yaml` / `flux-instance/prometheusrule.yaml` into a post-CRD Kustomization) so no HelmRelease or `PrometheusRule` fails on missing `monitoring.coreos.com/v1` CRDs.
+### Axe 2 — Decouple Prometheus Operator CRDs (done)
+- [x] Introduce a dedicated Layer-0 `observability/prometheus-operator-crds` Kustomization/HelmRelease (`kubernetes/flux/meta/repositories/oci/prometheus-operator-crds.yaml` pinned to `34.0.0`, `appVersion: v0.96.0`, `prune: false`, `crds.annotations["helm.sh/resource-policy"]: keep`, `disableTakeOwnership: false` for seamless live adoption), and decouple `kube-prometheus-stack` (`crds.enabled: false`, `crds.upgradeJob.enabled: false`, `install.crds: Skip`, `upgrade.crds: Skip`).
+- [x] Add `dependsOn: observability/prometheus-operator-crds` to `kube-system/cilium`, `network/crowdsec`, `flux-system/flux-operator`, `flux-system/flux-instance`, and `observability/kube-prometheus-stack` so no HelmRelease or `PrometheusRule` fails on missing `monitoring.coreos.com/v1` CRDs.
 
 ### Axe 3 — Break the `cert-manager` ↔ `vault` ↔ `traefik` Cycle
 - [ ] Remove `#OPTIONAL` dependencies on `observability/grafana` and `observability/kromgo` from `cert-manager/cert-manager`.

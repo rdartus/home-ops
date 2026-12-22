@@ -144,6 +144,7 @@ graph TD;
   database__pg_restore_test["pg-restore-test"]
   database__pgadmin["pgadmin"]
   network__piege_cert_sync["piege-cert-sync"]
+  observability__prometheus_operator_crds["prometheus-operator-crds"]
   default__prowlarr["prowlarr"]
   default__rabbitmq["rabbitmq"]
   default__rabbitmq_resources["rabbitmq-resources"]
@@ -164,12 +165,10 @@ graph TD;
   flux_controller --> default__christmas
   flux_controller --> default__test_christmas
   flux_controller --> flux_system__cluster_meta
-  flux_controller --> flux_system__flux_instance
-  flux_controller --> flux_system__flux_operator
-  flux_controller --> kube_system__cilium
   flux_controller --> kube_system__kubernetes_replicator
   flux_controller --> longhorn_system__local_path_provisioner
   flux_controller --> network__traefik
+  flux_controller --> observability__prometheus_operator_crds
   flux_controller --> vault__vault
 
   cert_manager__cert_manager --> cert_manager__cert_manager_webhook
@@ -247,6 +246,10 @@ graph TD;
   observability__kromgo --> cert_manager__cert_manager
   observability__kube_prometheus_stack --> observability__grafana
   observability__kube_prometheus_stack --> observability__kromgo
+  observability__prometheus_operator_crds --> flux_system__flux_instance
+  observability__prometheus_operator_crds --> flux_system__flux_operator
+  observability__prometheus_operator_crds --> kube_system__cilium
+  observability__prometheus_operator_crds --> network__crowdsec
   vault__vault --> vault__vault_secrets_operator
   vault__vault_secrets_operator --> default__rabbitmq
   vault__vault_secrets_operator --> default__valkey
@@ -281,7 +284,7 @@ graph TD;
   class kube_system__cilium,kube_system__cilium_resources,kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
   class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
-  class observability__grafana,observability__kromgo,observability__kube_prometheus_stack cls_observability;
+  class observability__grafana,observability__kromgo,observability__kube_prometheus_stack,observability__prometheus_operator_crds cls_observability;
   class vault__vault,vault__vault_secrets_operator cls_vault;
 ```
 
