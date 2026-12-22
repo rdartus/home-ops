@@ -12,6 +12,8 @@ spec:
   interval: 7m
   path: ./kubernetes/apps/network/crowdsec/app
   dependsOn:
+    - name: prometheus-operator-crds
+      namespace: observability
     - name: vault-secrets-operator
       namespace: vault
     # - name: traefik

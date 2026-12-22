@@ -14,6 +14,7 @@ resources:
   - ./grafana.yaml
   - ./kube-prometheus-stack.yaml
   - ./pgadmin4.yaml
+  - ./prometheus-operator-crds.yaml
   - ./redis.yaml
   - ./traefik.yaml
   - ./valkey.yaml

@@ -11,14 +11,19 @@ spec:
       app.kubernetes.io/name: *app
   interval: 7m
   path: ./kubernetes/apps/network/traefik/app
+  dependsOn:
+    - name: cilium-resources
+      namespace: kube-system
+    - name: crowdsec
+      namespace: *namespace
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
   targetNamespace: *namespace
-  timeout: 5m
-  wait: false
+  timeout: 15m
+  wait: true
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
 apiVersion: kustomize.toolkit.fluxcd.io/v1
@@ -37,9 +42,8 @@ spec:
       namespace: *namespace
     - name: crowdsec
       namespace: *namespace
-    # - name: cert-manager-issuers
-    #   namespace: cert-manager
-#OPTIONAL
+    - name: cert-manager-issuers
+      namespace: cert-manager
     - name: cilium-resources
       namespace: kube-system
   prune: true

@@ -13,6 +13,9 @@ spec:
   interval: 30m
   timeout: 5m
   path: ./kubernetes/apps/flux-system/flux-operator/app
+  dependsOn:
+    - name: prometheus-operator-crds
+      namespace: observability
   prune: false # Never delete this
   sourceRef:
     kind: GitRepository
@@ -34,6 +37,9 @@ spec:
   interval: 30m
   timeout: 5m
   path: ./kubernetes/apps/flux-system/flux-operator/instance
+  dependsOn:
+    - name: prometheus-operator-crds
+      namespace: observability
   prune: false # Never delete this
   decryption:
     provider: sops

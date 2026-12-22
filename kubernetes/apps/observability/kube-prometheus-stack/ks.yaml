@@ -13,6 +13,8 @@ spec:
   path: ./kubernetes/apps/observability/kube-prometheus-stack/app
   prune: true
   dependsOn:
+    - name: prometheus-operator-crds
+      namespace: *namespace
     - name: vault-secrets-operator
       namespace: vault
 

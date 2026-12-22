@@ -34,18 +34,54 @@ instance:
         target:
           group: kustomize.toolkit.fluxcd.io
           kind: Kustomization
-      # Increase the number of workers
+
+      # Smooth out reconciliation bursts across all controllers
       - patch: |
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --concurrent=10
+            value: --requeue-dependency=15s
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --requeue-dependency=5s
+            value: --interval-jitter-percentage=20
         target:
           kind: Deployment
           name: (kustomize-controller|helm-controller|source-controller)
-      # Increase the memory limits
+
+      # Cap concurrency per controller for 2-node homelab
+      - patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=2
+        target:
+          kind: Deployment
+          name: (helm-controller|source-controller)
+
+      - patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --concurrent=4
+        target:
+          kind: Deployment
+          name: kustomize-controller
+
+      # Memory limits (keep headroom on helm-controller for large charts)
+      - patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: all
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: manager
+                    resources:
+                      limits:
+                        memory: 1Gi
+        target:
+          kind: Deployment
+          name: (kustomize-controller|source-controller)
+
       - patch: |
           apiVersion: apps/v1
           kind: Deployment
@@ -61,21 +97,8 @@ instance:
                         memory: 2Gi
         target:
           kind: Deployment
-          name: (kustomize-controller|helm-controller|source-controller)
-      # Enable in-memory kustomize builds
-      - patch: |
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --concurrent=20
-          - op: replace
-            path: /spec/template/spec/volumes/0
-            value:
-              name: temp
-              emptyDir:
-                medium: Memory
-        target:
-          kind: Deployment
-          name: kustomize-controller
+          name: helm-controller
+
       # Enable Helm repositories caching
       - patch: |
           - op: add
@@ -90,25 +113,18 @@ instance:
         target:
           kind: Deployment
           name: source-controller
-      # Flux near OOM detection for Helm
+
+      # Helm controller feature gates (single flag) & OOM watch
       - patch: |
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --feature-gates=OOMWatch=true
+            value: --feature-gates=OOMWatch=true,DisableChartDigestTracking=true,DefaultToRetryOnFailure=true
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --oom-watch-memory-threshold=95
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --oom-watch-interval=500ms
-        target:
-          kind: Deployment
-          name: helm-controller
-      # Disable chart digest tracking
-      - patch: |
-          - op: add
-            path: /spec/template/spec/containers/0/args/-
-            value: --feature-gates=DisableChartDigestTracking=true
         target:
           kind: Deployment
           name: helm-controller

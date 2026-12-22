@@ -74,13 +74,14 @@ context: []
 - [x] Introduce a dedicated Layer-0 `observability/prometheus-operator-crds` Kustomization/HelmRelease (`kubernetes/flux/meta/repositories/oci/prometheus-operator-crds.yaml` pinned to `34.0.0`, `appVersion: v0.96.0`, `prune: false`, `crds.annotations["helm.sh/resource-policy"]: keep`, `disableTakeOwnership: false` for seamless live adoption), and decouple `kube-prometheus-stack` (`crds.enabled: false`, `crds.upgradeJob.enabled: false`, `install.crds: Skip`, `upgrade.crds: Skip`).
 - [x] Add `dependsOn: observability/prometheus-operator-crds` to `kube-system/cilium`, `network/crowdsec`, `flux-system/flux-operator`, `flux-system/flux-instance`, and `observability/kube-prometheus-stack` so no HelmRelease or `PrometheusRule` fails on missing `monitoring.coreos.com/v1` CRDs.
 
-### Axe 3 — Break the `cert-manager` ↔ `vault` ↔ `traefik` Cycle
-- [ ] Remove `#OPTIONAL` dependencies on `observability/grafana` and `observability/kromgo` from `cert-manager/cert-manager`.
-- [ ] Split `cert-manager` into:
-  - `cert-manager` (controller + CRDs only, zero Vault dependency) → `cert-manager-selfsigned` (`ClusterIssuer/selfsigned` only, Layer 0/1)
-  - `cert-manager-webhook` + `cert-manager-issuers` (`zerossl-auth`, `zerossl-secret`, `zerossl-prod`, `cnpg-*-cert`, depending on `vault-secrets-operator`, `traefik`, and `kubernetes-replicator`).
-- [ ] Move Traefik `ServersTransport` out of `vault/vault/app/vault-tls.yaml` into a `vault-resources` Kustomization (`dependsOn: [vault, traefik]`), and make `vault` depend on `[cilium, local-path-provisioner, cert-manager-selfsigned]` with `wait: true`.
-- [ ] Make `network/traefik` depend on `[cilium-resources, crowdsec]` with `wait: true`, and make `network/traefik-resources` depend on `cert-manager-issuers`.
+### Axe 3 — Break the `cert-manager` ↔ `vault` ↔ `traefik` Cycle (done)
+- [x] Remove `#OPTIONAL` dependencies on `observability/grafana` and `observability/kromgo` from `cert-manager/cert-manager`.
+- [x] Split `cert-manager` into:
+  - `cert-manager` (controller + CRDs only, Layer 0, zero Vault/Traefik dependency) → `cert-manager-selfsigned` (`ClusterIssuer/selfsigned` only, Layer 1)
+  - `cert-manager-webhook` (`dependsOn: [cert-manager]`, Layer 1)
+  - `cert-manager-issuers` (`zerossl-auth`, `zerossl-secret-key`, `issuer-staging`, `issuer-zerossl`, `cnpg-*-cert`, depending on `cert-manager`, `cert-manager-selfsigned`, `cert-manager-webhook`, `vault-secrets-operator`, `traefik`, and `kubernetes-replicator`; removed immediate `failed:` healthCheckExpr).
+- [x] Move Traefik `ServersTransport` out of `vault/vault/app/vault-tls.yaml` into `vault/vault-resources` (`dependsOn: [vault, traefik]`), and make `vault` depend on `[cilium, local-path-provisioner, cert-manager-selfsigned]` with `wait: true` and `timeout: 15m`.
+- [x] Make `network/traefik` depend on `[cilium-resources, crowdsec]` with `wait: true` and `timeout: 15m`, and make `network/traefik-resources` depend on `cert-manager-issuers`.
 
 ### Axe 4 — Fix Storage, Database & Cross-App Secret Dependencies
 - [ ] Pin `local-path-provisioner` to a tagged release (instead of `refs/heads/master`) and add it to `dependsOn` for `vault` and `cnpg-resources`.

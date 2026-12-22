@@ -98,6 +98,7 @@ graph TD;
   default__books["books"]
   cert_manager__cert_manager["cert-manager"]
   cert_manager__cert_manager_issuers["cert-manager-issuers"]
+  cert_manager__cert_manager_selfsigned["cert-manager-selfsigned"]
   cert_manager__cert_manager_webhook["cert-manager-webhook"]
   default__christmas["christmas"]
   kube_system__cilium["cilium"]
@@ -159,20 +160,22 @@ graph TD;
   network__uptime_kuma["uptime-kuma"]
   default__valkey["valkey"]
   vault__vault["vault"]
+  vault__vault_resources["vault-resources"]
   vault__vault_secrets_operator["vault-secrets-operator"]
   home_automation__zigbee2mqtt["zigbee2mqtt"]
 
+  flux_controller --> cert_manager__cert_manager
   flux_controller --> default__christmas
   flux_controller --> default__test_christmas
   flux_controller --> flux_system__cluster_meta
   flux_controller --> kube_system__kubernetes_replicator
   flux_controller --> longhorn_system__local_path_provisioner
-  flux_controller --> network__traefik
   flux_controller --> observability__prometheus_operator_crds
-  flux_controller --> vault__vault
 
+  cert_manager__cert_manager --> cert_manager__cert_manager_selfsigned
   cert_manager__cert_manager --> cert_manager__cert_manager_webhook
-  cert_manager__cert_manager_issuers --> database__cnpg
+  cert_manager__cert_manager_issuers --> network__traefik_resources
+  cert_manager__cert_manager_selfsigned --> vault__vault
   cert_manager__cert_manager_webhook --> cert_manager__cert_manager_issuers
   database__cnpg --> database__cnpg_resources
   database__cnpg --> default__authentik
@@ -214,11 +217,15 @@ graph TD;
   home_automation__mosquitto --> home_automation__zigbee2mqtt
   home_automation__otbr --> home_automation__home_assistant
   kube_system__cilium --> kube_system__cilium_resources
-  kube_system__cilium_resources --> network__traefik_resources
+  kube_system__cilium --> vault__vault
+  kube_system__cilium_resources --> network__traefik
   kube_system__csi_driver_smb_ressources --> database__pg_dump
   kube_system__csi_driver_smb_ressources --> default__filebrowser
-  kube_system__kubernetes_replicator --> database__cnpg_resources
+  kube_system__kubernetes_replicator --> cert_manager__cert_manager_issuers
+  longhorn_system__local_path_provisioner --> vault__vault
+  longhorn_system__longhorn --> database__cnpg
   longhorn_system__longhorn --> longhorn_system__longhorn_resources
+  longhorn_system__longhorn_resources --> default__authentik
   longhorn_system__longhorn_resources --> longhorn_system__longhorn_restore
   longhorn_system__longhorn_resources --> network__headscale
   longhorn_system__longhorn_resources --> observability__kube_prometheus_stack
@@ -230,36 +237,29 @@ graph TD;
   longhorn_system__longhorn_restore --> home_automation__matter_server
   longhorn_system__longhorn_restore --> home_automation__mosquitto
   longhorn_system__longhorn_restore --> home_automation__otbr
-  network__crowdsec --> network__traefik_resources
+  network__crowdsec --> network__traefik
   network__headscale --> network__headplane
   network__headscale --> network__tailscale
+  network__traefik --> cert_manager__cert_manager_issuers
   network__traefik --> default__hajimari
   network__traefik --> kube_system__csi_driver_smb
   network__traefik --> kube_system__csi_driver_smb_ressources
   network__traefik --> network__ddns_updater
-  network__traefik --> network__traefik_resources
   network__traefik --> network__upsnap
   network__traefik --> network__uptime_kuma
+  network__traefik --> vault__vault_resources
   network__traefik_resources --> longhorn_system__longhorn
   network__traefik_resources --> network__piege_cert_sync
-  observability__grafana --> cert_manager__cert_manager
-  observability__kromgo --> cert_manager__cert_manager
   observability__kube_prometheus_stack --> observability__grafana
   observability__kube_prometheus_stack --> observability__kromgo
   observability__prometheus_operator_crds --> flux_system__flux_instance
   observability__prometheus_operator_crds --> flux_system__flux_operator
   observability__prometheus_operator_crds --> kube_system__cilium
-  observability__prometheus_operator_crds --> network__crowdsec
   vault__vault --> vault__vault_secrets_operator
   vault__vault_secrets_operator --> default__rabbitmq
   vault__vault_secrets_operator --> default__valkey
   vault__vault_secrets_operator --> gpu__automate_wx
-  vault__vault_secrets_operator --> kube_system__csi_driver_smb
-  vault__vault_secrets_operator --> kube_system__csi_driver_smb_ressources
   vault__vault_secrets_operator --> network__crowdsec
-  vault__vault_secrets_operator --> network__ddns_updater
-  vault__vault_secrets_operator --> network__upsnap
-  vault__vault_secrets_operator --> network__uptime_kuma
 
   classDef cls_flux_ctrl fill:#1a001a,stroke:#ff00ff,color:#ff00ff,stroke-width:3px,font-weight:bold;
   classDef cls_cert_manager fill:#0d0d0d,stroke:#00ff9f,color:#00ff9f,stroke-width:2px;
@@ -275,7 +275,7 @@ graph TD;
   classDef cls_vault fill:#0d0d0d,stroke:#ffe600,color:#ffe600,stroke-width:2px;
 
   class flux_controller cls_flux_ctrl;
-  class cert_manager__cert_manager,cert_manager__cert_manager_issuers,cert_manager__cert_manager_webhook cls_cert_manager;
+  class cert_manager__cert_manager,cert_manager__cert_manager_issuers,cert_manager__cert_manager_selfsigned,cert_manager__cert_manager_webhook cls_cert_manager;
   class database__cnpg,database__cnpg_resources,database__pg_dump,database__pg_restore,database__pg_restore_test,database__pgadmin cls_database;
   class default__authentik,default__autobrr,default__books,default__christmas,default__coder,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
@@ -285,7 +285,7 @@ graph TD;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
   class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
   class observability__grafana,observability__kromgo,observability__kube_prometheus_stack,observability__prometheus_operator_crds cls_observability;
-  class vault__vault,vault__vault_secrets_operator cls_vault;
+  class vault__vault,vault__vault_resources,vault__vault_secrets_operator cls_vault;
 ```
 
 ### Networking

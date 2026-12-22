@@ -12,9 +12,11 @@ spec:
     name: kube-prometheus-stack
     namespace: flux-system
   install:
+    crds: Skip
     remediation:
       retries: 3
   upgrade:
+    crds: Skip
     cleanupOnFail: true
     timeout: 10m
     remediation:

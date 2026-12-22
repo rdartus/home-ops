@@ -11,6 +11,9 @@ spec:
       app.kubernetes.io/name: *app
   interval: 30m
   path: ./kubernetes/apps/kube-system/cilium/app
+  dependsOn:
+    - name: prometheus-operator-crds
+      namespace: observability
   prune: false
   sourceRef:
     kind: GitRepository
