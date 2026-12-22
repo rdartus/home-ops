@@ -33,26 +33,31 @@ PARIS_LON = 2.3522
 # ---------------------------------------------------------------------------
 
 def hex_to_rgb(h: str) -> Tuple[int, int, int]:
+    """Convert a #RRGGBB hex color string to an (r, g, b) integer tuple."""
     h = h.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def rgb_to_hex(rgb: Tuple[float, float, float]) -> str:
+    """Convert an (r, g, b) float tuple to a clamped #RRGGBB hex string."""
     r, g, b = (max(0, min(255, round(c))) for c in rgb)
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
 def lerp(a: float, b: float, t: float) -> float:
+    """Linearly interpolate between a and b using factor t."""
     return a + (b - a) * t
 
 
 def lerp_color(c1: str, c2: str, t: float) -> str:
+    """Linearly interpolate between two hex colors."""
     r1, g1, b1 = hex_to_rgb(c1)
     r2, g2, b2 = hex_to_rgb(c2)
     return rgb_to_hex((lerp(r1, r2, t), lerp(g1, g2, t), lerp(b1, b2, t)))
 
 
 def clamp(v: float, lo: float, hi: float) -> float:
+    """Clamp numeric value v within [lo, hi]."""
     return max(lo, min(hi, v))
 
 
@@ -160,7 +165,9 @@ def solar_position(
     alt_deg = 90.0 - math.degrees(zenith_rad)
 
     if alt_deg > -0.83:
-        alt_corr = alt_deg + 1.02 / math.tan(math.radians(max(alt_deg, 0.0) + 10.3 / (max(alt_deg, 0.0) + 5.11))) / 60.0
+        alt_corr = alt_deg + 1.02 / math.tan(
+            math.radians(max(alt_deg, 0.0) + 10.3 / (max(alt_deg, 0.0) + 5.11))
+        ) / 60.0
         if alt_deg > -0.5:
             alt_deg = alt_corr
 
@@ -829,6 +836,7 @@ def build_fox_emblem(cx: float, cy: float, size: float, tilt_deg: float = -4.0) 
 
 
 def _lerp_pt(p0: Tuple[float, float], p1: Tuple[float, float], t: float) -> Tuple[float, float]:
+    """Interpolate a 2D point linearly between p0 and p1."""
     return (lerp(p0[0], p1[0], t), lerp(p0[1], p1[1], t))
 
 
@@ -977,28 +985,52 @@ def build_periodic_wave(
 </g>"""
 
 
-def build_ship_wake(foam_color: str, outline_color: str) -> str:
-    """Delicate cartoon bow splash & trailing stern wake in ship-local coordinates."""
-    return f"""<g id="ship-wake">
-  <!-- Delicate bow wave curl (left waterline) -->
-  <path d="M -90 44 Q -108 35 -118 45 Q -106 48 -88 53 Z" fill="{foam_color}" opacity="0.92"/>
-  <path d="M -95 40 Q -110 35 -118 44" fill="none" stroke="{outline_color}" stroke-width="3.2" stroke-linecap="round" opacity="0.75"/>
-  <!-- Small animated spray droplets at bow -->
-  <circle class="spray-pop-a" cx="-122" cy="34" r="2.8" fill="{foam_color}"/>
-  <circle class="spray-pop-b" cx="-113" cy="27" r="2.1" fill="{foam_color}"/>
-  <circle class="spray-pop-a" cx="-130" cy="40" r="1.9" fill="{foam_color}"/>
-  <!-- Trailing stern wake ribbons streaming right -->
-  <g class="wake-flow">
-    <path d="M 68 50 Q 118 47 166 52 Q 204 56 238 51 Q 198 61 152 57 Q 108 53 68 56 Z"
-          fill="{foam_color}" opacity="0.72"/>
-    <path d="M 102 43 Q 150 39 200 44 Q 154 46 102 48 Z"
-          fill="{foam_color}" opacity="0.50"/>
+def build_ship_wake_stern(foam_color: str, outline_color: str) -> str:
+    """Trailing stern wake ribbons rendered BEHIND the hull so they emerge cleanly from the stern."""
+    return f"""<g id="ship-wake-stern" class="wake-flow">
+  <path d="M 92 44 C 126 39, 170 37, 218 41 C 238 43, 256 41, 268 38 C 248 48, 214 52, 174 52 C 138 52, 108 56, 86 58 Z"
+        fill="{foam_color}" opacity="0.78"/>
+  <path d="M 106 37 C 140 32, 180 31, 220 35 C 182 38, 142 40, 106 43 Z"
+        fill="{foam_color}" opacity="0.50"/>
+  <path d="M 106 42 C 140 37, 180 36, 226 40"
+        fill="none" stroke="{outline_color}" stroke-width="2.5" stroke-linecap="round" opacity="0.38"/>
+</g>"""
+
+
+def build_ship_bow_wave(
+    water_light: str,
+    foam_color: str,
+    outline_color: str,
+    offset_x: float = 0.0,
+) -> str:
+    """Hull-hugging bow wave & animated bow spray rendered on the near side of the hull
+    (and clipped cleanly at the waterline behind `waves-mid-front`).
+    """
+    tx = f' transform="translate({offset_x:.1f}, 0)"' if abs(offset_x) > 1e-6 else ""
+    return f"""<g id="ship-bow-wave"{tx}>
+  <g class="bow-surge">
+    <!-- Inner water swell under the foam crest, extending below waves-mid-front -->
+    <path d="M -91 66 L -91 60 C -92 43, -84 29, -71 29 C -58 29, -44 38, -24 52 L -16 66 Z"
+          fill="{water_light}"/>
+    <!-- Crisp curling white foam crest hugging the bow flank -->
+    <path d="M -91 58 C -92 43, -84 29, -71 29 C -58 29, -44 38, -24 52 L -26 59 C -46 47, -58 39, -70 39 C -80 39, -85 48, -86 60 Z"
+          fill="{foam_color}" opacity="0.96"/>
+    <!-- Cartoon outline along the rising & cresting bow wave -->
+    <path d="M -91 58 C -92 43, -84 29, -71 29 C -58 29, -44 38, -26 51"
+          fill="none" stroke="{outline_color}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -80 37 Q -71 34 -61 39"
+          fill="none" stroke="{outline_color}" stroke-width="2.2" stroke-linecap="round" opacity="0.50"/>
   </g>
+  <!-- Animated bow spray bubbles -->
+  <circle class="spray-pop-a" cx="-104" cy="29" r="2.7" fill="{foam_color}"/>
+  <circle class="spray-pop-b" cx="-97" cy="19" r="2.1" fill="{foam_color}"/>
+  <circle class="spray-pop-b" cx="-111" cy="37" r="1.9" fill="{foam_color}"/>
+  <circle class="spray-pop-a" cx="-84" cy="21" r="2.2" fill="{foam_color}"/>
 </g>"""
 
 
 def build_pirate_ship(pal: Dict[str, object], lantern_opacity: float, include_wake: bool = False) -> str:
-    """Clean geometric pirate ship in canonical local space centered around (0, 0).
+    """Three-masted pirate galleon in canonical local space centered around (0, 0).
 
     Sails use dynamic `#sail-grad-main` and `#sail-grad-aft` radial gradients
     generated in `<defs>` so shadows follow the Sun/Moon naturally.
@@ -1007,86 +1039,418 @@ def build_pirate_ship(pal: Dict[str, object], lantern_opacity: float, include_wa
     hull = pal["hull"]
     hull_dark = pal["hull_dark"]
 
-    emblem = build_fox_emblem(-18.0, -83.0, 74.0, tilt_deg=-4.0)
+    # Emblème centré sur la grand-voile basse du mât central
+    emblem = build_fox_emblem(-6.0, -40.0, 52.0, tilt_deg=-3.0)
     wake_svg = build_ship_wake(str(pal["foam"]), str(outline)) if include_wake else ""
 
+    # 7 sabords ouverts avec mantelets relevés et gueules de canons suivant la courbe de coque
+    gunport_coords = [
+        (-70, 50), (-46, 52), (-22, 53), (2, 53), (26, 52), (50, 50), (74, 47)
+    ]
+    gunports = []
+    for gx, gy in gunport_coords:
+        gunports.append(f"""
+      <g transform="translate({gx}, {gy})">
+        <rect x="-7.5" y="-6.5" width="15" height="13" rx="1.8" fill="{outline}"/>
+        <path d="M -8.5 -6.5 L -4.5 -14 L 10.5 -14 L 7.5 -6.5 Z"
+              fill="{hull}" stroke="{outline}" stroke-width="2.4" stroke-linejoin="round"/>
+        <circle cx="0" cy="0.5" r="4.5" fill="#52576a" stroke="{outline}" stroke-width="2"/>
+        <circle cx="0" cy="0.5" r="1.8" fill="{outline}"/>
+      </g>""")
+    gunports_svg = "".join(gunports)
+
+    # Générateur de haubans en échelle (ratlines)
+    def make_ratlines(x_top_l: float, x_top_r: float, y_top: float,
+                      x_bot_l: float, x_bot_r: float, y_bot: float, rungs: int,
+                      mid_rope: bool = True) -> str:
+        lines = [
+            f'<line x1="{x_top_l:.1f}" y1="{y_top:.1f}" x2="{x_bot_l:.1f}" y2="{y_bot:.1f}"/>',
+            f'<line x1="{x_top_r:.1f}" y1="{y_top:.1f}" x2="{x_bot_r:.1f}" y2="{y_bot:.1f}"/>',
+        ]
+        if mid_rope:
+            lines.append(
+                f'<line x1="{(x_top_l + x_top_r)/2:.1f}" y1="{y_top:.1f}" '
+                f'x2="{(x_bot_l + x_bot_r)/2:.1f}" y2="{y_bot:.1f}"/>'
+            )
+        for k in range(1, rungs + 1):
+            t = k / (rungs + 1)
+            lx = x_top_l + (x_bot_l - x_top_l) * t
+            rx = x_top_r + (x_bot_r - x_top_r) * t
+            ry = y_top + (y_bot - y_top) * t
+            lines.append(f'<line x1="{lx:.1f}" y1="{ry:.1f}" x2="{rx:.1f}" y2="{ry:.1f}"/>')
+        return "\n      ".join(lines)
+
+    bg_ratlines_svg = "\n      ".join([
+        make_ratlines(-114, -100, -14, -124, -106, 12, 5),
+        make_ratlines(-86, -70, -14, -80, -60, 14, 5),
+        make_ratlines(-28, -14, -10, -38, -18, 26, 6),
+        make_ratlines(4, 20, -10, 14, 34, 24, 6),
+    ])
+    mizzen_ratlines_svg = make_ratlines(76, 82, -62, 92, 102, -4, 10, mid_rope=False)
+
+    # Colliers métalliques strictement perpendiculaires au beaupré
+    def make_bowsprit_band(t: float, dt: float = 0.042) -> str:
+        def pt(p0, p1, u):
+            return p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u
+        t0, t1 = t - dt / 2, t + dt / 2
+        x1, y1 = pt((-219.0, -28.0), (-124.0, 13.0), t0)
+        x2, y2 = pt((-219.0, -28.0), (-124.0, 13.0), t1)
+        x3, y3 = pt((-223.0, -21.0), (-132.0, 22.0), t1)
+        x4, y4 = pt((-223.0, -21.0), (-132.0, 22.0), t0)
+        return (
+            f'<polygon points="{x1:.1f},{y1:.1f} {x2:.1f},{y2:.1f} {x3:.1f},{y3:.1f} {x4:.1f},{y4:.1f}" '
+            f'fill="#6f788c" stroke="{outline}" stroke-width="2.2" stroke-linejoin="round"/>'
+        )
+
+    bowsprit_bands_svg = "\n    ".join(make_bowsprit_band(t) for t in (0.28, 0.56, 0.80))
+
+    # Balustrades (montants en bois + main courante) pour le château avant et la dunette arrière
+    fore_posts = "\n      ".join(
+        f'<rect x="{x - 1.6:.1f}" y="{-3.5 + (x + 132) * 0.075:.1f}" width="3.2" height="11.5" '
+        f'fill="{hull}" stroke="{outline}" stroke-width="1.8"/>'
+        for x in range(-131, -50, 8)
+    )
+    aft_posts = "\n      ".join(
+        f'<rect x="{x - 1.6:.1f}" y="{-10.5 - (x - 84) * 0.19:.1f}" width="3.2" height="11.5" '
+        f'fill="{hull}" stroke="{outline}" stroke-width="1.8"/>'
+        for x in range(83, 136, 8)
+    )
+
+    # Râteliers de cabillots (belaying pins)
+    def make_pinrack(x0: float, y0: float, count: int = 4) -> str:
+        w = count * 7.5 + 4
+        pins = []
+        for i in range(count):
+            px = x0 + 5.5 + i * 7.5
+            pins.append(
+                f'<path d="M {px:.1f} {y0-5.5:.1f} C {px-1.5:.1f} {y0-2:.1f}, {px+1.5:.1f} {y0-2:.1f}, {px:.1f} {y0+1:.1f}" fill="none" stroke-width="2.2"/>'
+                f'<line x1="{px:.1f}" y1="{y0+5:.1f}" x2="{px:.1f}" y2="{y0+8.5:.1f}" stroke-width="2"/>'
+            )
+        return (
+            f'<g stroke="{outline}" stroke-linecap="round">'
+            + "".join(pins)
+            + f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="4.8" rx="1.6" fill="{hull}" stroke-width="2"/>'
+            + "</g>"
+        )
+
+    pinracks_svg = make_pinrack(-80, 29, 4) + "\n    " + make_pinrack(12, 31, 4)
+
     return f"""<g id="pirate-ship" class="ship-bob">
-  <!-- Bowsprit & Rigging -->
+  <!-- Background Rigging, Stays & Ratlines -->
   <g id="rigging" stroke="{outline}" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M -84 14 L -142 -66 L -134 -71 L -76 8 Z" fill="{hull}" stroke-width="6"/>
-    <line x1="-136" y1="-67" x2="-10" y2="-165" stroke-width="3.5"/>
-    <line x1="-136" y1="-67" x2="-10" y2="-234" stroke-width="2.5" opacity="0.85"/>
-    <line x1="-122" y1="-46" x2="-92" y2="18" stroke-width="3"/>
-    <line x1="-4" y1="-230" x2="52" y2="-174" stroke-width="2.6" opacity="0.85"/>
-    <line x1="54" y1="-174" x2="108" y2="-6" stroke-width="3"/>
+    <!-- Crossed stays & shrouds -->
+    <g fill="none" stroke-width="2" opacity="0.82">
+      <line x1="-220" y1="-24" x2="-94" y2="-168"/>
+      <line x1="-220" y1="-24" x2="-168" y2="24"/>
+      <line x1="-94" y1="-168" x2="-4" y2="-198"/>
+      <line x1="-4" y1="-198" x2="74" y2="-146"/>
+      <line x1="-94" y1="-136" x2="-4" y2="-88"/>
+      <line x1="-4" y1="-142" x2="-94" y2="-86"/>
+      <line x1="-4" y1="-142" x2="74" y2="-84"/>
+      <line x1="74" y1="-120" x2="-4" y2="-88"/>
+      <line x1="74" y1="-146" x2="118" y2="-100"/>
+      <line x1="118" y1="-100" x2="124" y2="-24"/>
+    </g>
+
+    <!-- Background Ratlines (haubans en échelle) -->
+    <g stroke-width="1.8" opacity="0.9">
+      {bg_ratlines_svg}
+    </g>
   </g>
 
-  <!-- Aft / Mizzen Mast & Sails (behind main mast) -->
+  <!-- Mizzen / Aft Mast (Mât d'artimon à droite) -->
   <g id="aft-mast">
-    <rect x="46" y="-178" width="12" height="214" rx="4" fill="{hull_dark}" stroke="{outline}" stroke-width="6"/>
-    <path d="M 18 -106 Q 62 -114 96 -118 Q 84 -78 96 -36 Q 58 -42 18 -34 Q 8 -70 18 -106 Z"
-          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M 24 -168 Q 62 -175 94 -180 Q 82 -148 92 -120 Q 58 -124 24 -116 Q 15 -142 24 -168 Z"
-          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M 10 -114 L 106 -128" stroke="{outline}" stroke-width="7" stroke-linecap="round"/>
-    <path d="M 10 -114 L 106 -128" stroke="{hull}" stroke-width="3" stroke-linecap="round"/>
-    <line x1="36" y1="-34" x2="36" y2="34" stroke="{outline}" stroke-width="4.5"/>
-    <line x1="52" y1="-36" x2="52" y2="34" stroke="{outline}" stroke-width="4.5"/>
-    <line x1="68" y1="-38" x2="68" y2="34" stroke="{outline}" stroke-width="4.5"/>
+    <!-- Spanker / Gaff Sail (Voile aurique arrière) -->
+    <path d="M 38 -16 L 118 -102 Q 112 -58 124 -26 Q 82 -24 38 -16 Z"
+          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+    <!-- Gaff & Boom spars -->
+    <line x1="36" y1="-15" x2="126" y2="-26" stroke="{outline}" stroke-width="5" stroke-linecap="round"/>
+    <line x1="36" y1="-15" x2="126" y2="-26" stroke="{hull}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="74" y1="-64" x2="120" y2="-104" stroke="{outline}" stroke-width="4.5" stroke-linecap="round"/>
+    <line x1="74" y1="-64" x2="120" y2="-104" stroke="{hull}" stroke-width="1.8" stroke-linecap="round"/>
+
+    <!-- Mizzen Mast pole -->
+    <rect x="70" y="-151" width="7.5" height="166" rx="3" fill="{hull}" stroke="{outline}" stroke-width="3.6"/>
+    <!-- Mizzen Ratlines (échelle inclinée devant la voile aurique) -->
+    <g stroke="{outline}" stroke-width="1.8" stroke-linecap="round" opacity="0.92">
+      {mizzen_ratlines_svg}
+    </g>
+    <!-- Mizzen Flag -->
+    <g transform="translate(77, -148)">
+      <g class="flag-wave">
+        <path d="M 0 0 C 9 -6, 17 3, 28 -2 C 21 5, 16 11, 0 11 Z"
+              fill="#3d384f" stroke="{outline}" stroke-width="2.6" stroke-linejoin="round"/>
+      </g>
+    </g>
+    <!-- Mizzen Upper Square Sail -->
+    <path d="M 52 -114 Q 74 -119 96 -123 Q 88 -98 97 -77 Q 72 -85 48 -76 Q 42 -96 52 -114 Z"
+          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M 65 -116 Q 60 -98 66 -81" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <path d="M 81 -120 Q 77 -100 83 -80" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <!-- Mizzen Yards -->
+    <line x1="46" y1="-114" x2="100" y2="-124" stroke="{outline}" stroke-width="5" stroke-linecap="round"/>
+    <line x1="46" y1="-114" x2="100" y2="-124" stroke="{hull}" stroke-width="2" stroke-linecap="round"/>
+    <line x1="42" y1="-62" x2="108" y2="-68" stroke="{outline}" stroke-width="5" stroke-linecap="round"/>
+    <line x1="42" y1="-62" x2="108" y2="-68" stroke="{hull}" stroke-width="2" stroke-linecap="round"/>
   </g>
 
-  <!-- Main Mast, Flag & Sails -->
-  <g id="main-mast">
-    <line x1="-38" y1="-30" x2="-46" y2="28" stroke="{outline}" stroke-width="3.5" stroke-linecap="round"/>
-    <line x1="14" y1="-32" x2="22" y2="30" stroke="{outline}" stroke-width="3.5" stroke-linecap="round"/>
-    <rect x="-14" y="-250" width="14" height="275" rx="5" fill="{hull}" stroke="{outline}" stroke-width="6"/>
+  <!-- Foremast (Mât de misaine à gauche) -->
+  <g id="fore-mast">
+    <rect x="-98" y="-174" width="8.5" height="196" rx="3.5" fill="{hull}" stroke="{outline}" stroke-width="3.8"/>
+    <!-- Fore Flag -->
+    <g transform="translate(-90, -171)">
+      <g class="flag-wave">
+        <path d="M 0 0 C 10 -6, 19 3, 31 -2 C 23 6, 17 12, 0 12 Z"
+              fill="#3d384f" stroke="{outline}" stroke-width="2.6" stroke-linejoin="round"/>
+      </g>
+    </g>
+    <!-- Fore Topsail -->
+    <path d="M -116 -133 Q -94 -138 -72 -141 Q -80 -114 -70 -90 Q -96 -99 -121 -89 Q -128 -112 -116 -133 Z"
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M -102 -136 Q -108 -115 -101 -94" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <path d="M -86 -139 Q -90 -116 -84 -93" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <line x1="-124" y1="-132" x2="-66" y2="-142" stroke="{outline}" stroke-width="5.2" stroke-linecap="round"/>
+    <line x1="-124" y1="-132" x2="-66" y2="-142" stroke="{hull}" stroke-width="2.1" stroke-linecap="round"/>
 
-    <g transform="translate(-4, -242)">
+    <!-- Fore Crow's Nest (Hune) -->
+    <g stroke="{outline}" stroke-width="2.8" stroke-linejoin="round">
+      <path d="M -109 -93 Q -94 -96 -79 -93 L -83 -79 Q -94 -81 -105 -79 Z" fill="{hull}"/>
+      <path d="M -109 -89 Q -94 -92 -79 -89" fill="none" stroke-width="2"/>
+      <line x1="-99" y1="-93" x2="-98" y2="-80" stroke-width="1.8"/>
+      <line x1="-89" y1="-93" x2="-90" y2="-80" stroke-width="1.8"/>
+      <ellipse cx="-94" cy="-79" rx="10" ry="2.5" fill="{hull_dark}"/>
+    </g>
+
+    <!-- Fore Course Sail (Voile basse) -->
+    <path d="M -124 -68 Q -94 -73 -62 -76 Q -72 -40 -60 -6 Q -94 -17 -128 -6 Q -136 -38 -124 -68 Z"
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M -106 -71 Q -114 -40 -106 -11" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <path d="M -82 -74 Q -88 -40 -80 -10" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <line x1="-132" y1="-67" x2="-56" y2="-77" stroke="{outline}" stroke-width="5.8" stroke-linecap="round"/>
+    <line x1="-132" y1="-67" x2="-56" y2="-77" stroke="{hull}" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Jib Sails (Focs triangulaires devant le mât de misaine) -->
+  <g id="jib-sails">
+    <!-- Lower small staysail -->
+    <path d="M -184 -12 Q -158 -29 -140 -40 Q -140 -22 -134 -8 Q -158 -16 -184 -12 Z"
+          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="3.6" stroke-linejoin="round"/>
+    <!-- Outer jib -->
+    <path d="M -212 -26 Q -166 -70 -128 -106 Q -146 -64 -150 -28 Q -180 -34 -212 -26 Z"
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+    <!-- Inner jib -->
+    <path d="M -154 -25 Q -130 -50 -108 -68 Q -124 -36 -130 -4 Q -142 -15 -154 -25 Z"
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Main Mast (Grand mât central) -->
+  <g id="main-mast">
+    <rect x="-9" y="-204" width="9.5" height="236" rx="4" fill="{hull}" stroke="{outline}" stroke-width="3.8"/>
+    <!-- Main Pirate Flag -->
+    <g transform="translate(0, -201)">
       <g id="pirate-flag" class="flag-wave">
-        <path d="M 0 0 C 18 -10, 34 6, 56 -3 C 70 -9, 80 -1, 90 -6 C 78 6, 86 14, 94 20 C 74 26, 54 16, 36 22 C 18 28, 8 18, 0 22 Z"
-              fill="{outline}" stroke="{outline}" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M 0 0 C 11 -7, 21 4, 34 -2 C 25 6, 18 13, 0 13 Z"
+              fill="#3d384f" stroke="{outline}" stroke-width="2.8" stroke-linejoin="round"/>
       </g>
     </g>
 
-    <path d="M -52 -196 Q -4 -208 38 -216 Q 24 -176 34 -144 Q -10 -142 -50 -132 Q -66 -164 -52 -196 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
+    <!-- Main Topgallant Sail (Voile haute) -->
+    <path d="M -22 -171 Q -4 -176 14 -179 Q 8 -160 16 -145 Q -5 -151 -26 -144 Q -30 -158 -22 -171 Z"
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.6" stroke-linejoin="round"/>
+    <line x1="-28" y1="-170" x2="18" y2="-180" stroke="{outline}" stroke-width="4.6" stroke-linecap="round"/>
+    <line x1="-28" y1="-170" x2="18" y2="-180" stroke="{hull}" stroke-width="1.8" stroke-linecap="round"/>
 
-    <path d="M -78 -134 L 46 -152" stroke="{outline}" stroke-width="8" stroke-linecap="round"/>
-    <path d="M -78 -134 L 46 -152" stroke="{hull}" stroke-width="3.5" stroke-linecap="round"/>
+    <!-- Main Topsail (Voile intermédiaire) -->
+    <path d="M -32 -138 Q -4 -144 24 -147 Q 15 -120 26 -97 Q -5 -106 -36 -96 Q -44 -118 -32 -138 Z"
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M -16 -141 Q -22 -120 -15 -100" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <path d="M 6 -144 Q 1 -121 8 -100" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <line x1="-38" y1="-137" x2="29" y2="-148" stroke="{outline}" stroke-width="5.2" stroke-linecap="round"/>
+    <line x1="-38" y1="-137" x2="29" y2="-148" stroke="{hull}" stroke-width="2.1" stroke-linecap="round"/>
 
-    <path d="M -70 -126 Q -14 -140 38 -144 Q 26 -86 44 -28 Q -12 -36 -74 -26 Q -94 -78 -70 -126 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
+    <!-- Main Crow's Nest (Hune) -->
+    <g stroke="{outline}" stroke-width="2.8" stroke-linejoin="round">
+      <path d="M -20 -99 Q -4 -102 12 -99 L 8 -84 Q -4 -86 -16 -84 Z" fill="{hull}"/>
+      <path d="M -20 -95 Q -4 -98 12 -95" fill="none" stroke-width="2"/>
+      <line x1="-9" y1="-99" x2="-8" y2="-85" stroke-width="1.8"/>
+      <line x1="1" y1="-99" x2="0" y2="-85" stroke-width="1.8"/>
+      <ellipse cx="-4" cy="-84" rx="11" ry="2.6" fill="{hull_dark}"/>
+    </g>
+
+    <!-- Main Course Sail (Grand-voile basse) -->
+    <path d="M -46 -72 Q -4 -79 36 -82 Q 24 -40 38 -2 Q -4 -14 -50 -2 Q -59 -38 -46 -72 Z"
+          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M -22 -75 Q -30 -40 -22 -8" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <path d="M 10 -79 Q 4 -40 12 -7" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
+    <line x1="-54" y1="-71" x2="42" y2="-83" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>
+    <line x1="-54" y1="-71" x2="42" y2="-83" stroke="{hull}" stroke-width="2.5" stroke-linecap="round"/>
 
     {emblem}
   </g>
 
-  <!-- Hull & Deck -->
+  <!-- Deck Bulkhead, Railings, Bowsprit & Ship's Wheel -->
+  <g id="deck-details" stroke="{outline}" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Ship's Wheel (Barre à roue sur la dunette) -->
+    <g transform="translate(55, 2)">
+      <circle cx="0" cy="0" r="8.5" fill="none" stroke="{hull}" stroke-width="3.2"/>
+      <circle cx="0" cy="0" r="8.5" fill="none" stroke="{outline}" stroke-width="1.8"/>
+      <circle cx="0" cy="0" r="2.2" fill="{outline}"/>
+      <line x1="-11.5" y1="0" x2="11.5" y2="0" stroke-width="1.8"/>
+      <line x1="0" y1="-11.5" x2="0" y2="11.5" stroke-width="1.8"/>
+      <line x1="-8" y1="-8" x2="8" y2="8" stroke-width="1.8"/>
+      <line x1="-8" y1="8" x2="8" y2="-8" stroke-width="1.8"/>
+    </g>
+
+    <!-- Forecastle Railing & Front Deck Bulkhead (ferme totalement la jonction beaupré / pont) -->
+    <g>
+      {fore_posts}
+      <line x1="-134" y1="-4" x2="-50" y2="2" stroke="{outline}" stroke-width="5.6"/>
+      <line x1="-134" y1="-4" x2="-50" y2="2" stroke="{hull}" stroke-width="2.6"/>
+      <path d="M -133 6 L -102 8 L -102 24 L -144 24 Z" fill="{hull}" stroke-width="3.4"/>
+      <path d="M -133 6 L -102 8 L -102 24 L -144 24 Z" fill="{hull_dark}" opacity="0.28" stroke="none"/>
+      <line x1="-135" y1="12" x2="-106" y2="14" stroke-width="2" opacity="0.65"/>
+    </g>
+
+    <!-- Quarterdeck Railing (Bastingage arrière) -->
+    <g>
+      {aft_posts}
+      <line x1="80" y1="-10" x2="138" y2="-21" stroke="{outline}" stroke-width="5.6"/>
+      <line x1="80" y1="-10" x2="138" y2="-21" stroke="{hull}" stroke-width="2.6"/>
+    </g>
+
+    <!-- Bowsprit (Beaupré émergeant du château avant, avec colliers métalliques perpendiculaires) -->
+    <g id="bowsprit">
+      <path d="M -132 22 L -223 -21 L -219 -28 L -124 13 Z" fill="{hull}" stroke="{outline}" stroke-width="3.8"/>
+      {bowsprit_bands_svg}
+    </g>
+  </g>
+
+  <!-- Hull, Rudder, Figurehead, Anchor, Cannons & Stern -->
   <g id="hull">
-    <path d="M 62 -4 L 114 -12 L 106 32 L 58 38 Z"
-          fill="{hull_dark}" stroke="{outline}" stroke-width="6" stroke-linejoin="round"/>
-    <path d="M -98 -6 C -80 4, -36 16, 42 22 C 62 24, 78 6, 98 4 L 118 2 C 110 46, 84 82, 48 92 C -4 106, -54 96, -74 74 C -92 52, -100 22, -98 -6 Z"
-          fill="{hull}" stroke="{outline}" stroke-width="6.5" stroke-linejoin="round"/>
-    <path d="M -84 44 C -40 58, 22 64, 88 52 C 78 72, 64 86, 44 91 C -4 102, -52 93, -72 72 C -78 64, -82 54, -84 44 Z"
-          fill="{hull_dark}" opacity="0.55"/>
-    <path d="M -92 22 C -42 36, 18 42, 108 32" fill="none" stroke="{outline}" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M -85 44 C -36 56, 20 62, 98 52" fill="none" stroke="{outline}" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M -73 64 C -30 76, 18 80, 78 72" fill="none" stroke="{outline}" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M -98 -6 C -80 4, -36 16, 42 22 C 62 24, 78 6, 98 4 L 118 2 C 110 46, 84 82, 48 92 C -4 106, -54 96, -74 74 C -92 52, -100 22, -98 -6 Z"
-          fill="none" stroke="{outline}" stroke-width="6.5" stroke-linejoin="round"/>
+    <!-- Rudder (Gouvernail arrière) -->
+    <path d="M 101 52 L 122 48 Q 124 72 118 91 L 98 91 Z"
+          fill="{hull}" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M 101 52 L 122 48 Q 124 72 118 91 L 98 91 Z"
+          fill="{hull_dark}" opacity="0.35" stroke="none"/>
+    <rect x="100" y="65" width="18" height="4.2" rx="1.2" fill="#6f788c" stroke="{outline}" stroke-width="1.8"/>
+    <rect x="98" y="79" width="18" height="4.2" rx="1.2" fill="#6f788c" stroke="{outline}" stroke-width="1.8"/>
 
-    <circle cx="-54" cy="14" r="6.5" fill="{outline}"/>
-    <circle cx="-22" cy="22" r="6.5" fill="{outline}"/>
-    <circle cx="12" cy="27" r="6.5" fill="{outline}"/>
-    <circle cx="46" cy="30" r="6.5" fill="{outline}"/>
-    <circle cx="90" cy="16" r="5.5" fill="{outline}"/>
+    <!-- Main Hull Body -->
+    <path d="M -154 12
+             C -136 22, -120 20, -108 6
+             L -52 12
+             C -40 24, 16 26, 36 14
+             L 56 4
+             L 82 -4
+             L 134 -14
+             C 138 -4, 134 16, 126 36
+             C 116 58, 108 78, 96 91
+             L -96 91
+             C -128 91, -146 58, -154 12 Z"
+          fill="{hull}" stroke="{outline}" stroke-width="4.5" stroke-linejoin="round"/>
 
+    <!-- Lower Hull Shading -->
+    <path d="M -132 62 C -58 72, 40 72, 112 56 C 106 72, 100 84, 94 90 L -94 90 C -114 90, -124 78, -132 62 Z"
+          fill="{hull_dark}" opacity="0.52"/>
+
+    <!-- Upper Trim Rail Molding -->
+    <path d="M -150 18 C -134 28, -118 26, -106 13 L -54 19 C -40 31, 18 33, 38 21 L 58 11 L 84 3 L 134 -7"
+          fill="none" stroke="{outline}" stroke-width="3" opacity="0.85"/>
+
+    <!-- Wood Plank Lines -->
+    <path d="M -144 38 C -64 48, 36 48, 122 30" fill="none" stroke="{outline}" stroke-width="2.4" opacity="0.65"/>
+    <path d="M -134 60 C -58 70, 38 70, 112 52" fill="none" stroke="{outline}" stroke-width="2.4" opacity="0.65"/>
+    <path d="M -118 76 C -48 84, 38 84, 102 72" fill="none" stroke="{outline}" stroke-width="2" opacity="0.55"/>
+
+    <!-- Carved Bow Scroll Figurehead & Beakhead Rail (même bois que la coque) -->
+    <g id="figurehead" stroke="{outline}" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Beakhead rail struts -->
+      <line x1="-144" y1="21" x2="-141" y2="35" stroke-width="2.6"/>
+      <line x1="-134" y1="24" x2="-132" y2="37" stroke-width="2.6"/>
+      <line x1="-123" y1="26" x2="-122" y2="38" stroke-width="2.6"/>
+      <!-- Lower cheek rail -->
+      <path d="M -154 24 Q -138 40 -113 40 L -113 34 Q -136 34 -150 19 Z"
+            fill="{hull}" stroke-width="2.6"/>
+      <!-- Clean geometric fiddlehead scroll silhouette -->
+      <path d="M -142 46
+               C -160 42, -174 28, -174 13
+               C -174 3, -165 -2, -156 2
+               C -149 5, -148 15, -153 22
+               C -150 28, -146 33, -141 37 Z"
+            fill="{hull}" stroke-width="3.2"/>
+      <!-- Single crisp spiral groove -->
+      <path d="M -144 39
+               C -158 35, -167 24, -167 13
+               C -167 6, -161 4, -156 8
+               C -153 11, -154 16, -158 17
+               C -161 17, -162 13, -159 12"
+            fill="none" stroke-width="2.4"/>
+    </g>
+
+    <!-- Belaying Pin Racks (Râteliers de cabillots) -->
+    {pinracks_svg}
+
+    <!-- Anchor (Ancre à l'avant) -->
+    <g transform="translate(-98, 42)" stroke="{outline}" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Contours noirs (couche externe) -->
+      <circle cx="0" cy="-19" r="4" fill="none" stroke-width="4.8"/>
+      <line x1="0" y1="-15" x2="0" y2="16" stroke-width="6.4"/>
+      <line x1="-7" y1="-8" x2="7" y2="-8" stroke-width="5.4"/>
+      <path d="M -12 7 C -11 19, 11 19, 12 7" fill="none" stroke-width="5.8"/>
+      <polygon points="-14,6 -9,4 -10,10" fill="{outline}" stroke-width="2.4"/>
+      <polygon points="14,6 9,4 10,10" fill="{outline}" stroke-width="2.4"/>
+      <!-- Corps gris métallique (couche interne) -->
+      <circle cx="0" cy="-19" r="4" fill="none" stroke="#9aa5b8" stroke-width="2.0"/>
+      <line x1="0" y1="-15" x2="0" y2="16" stroke="#9aa5b8" stroke-width="3.0"/>
+      <line x1="-7" y1="-8" x2="7" y2="-8" stroke="#9aa5b8" stroke-width="2.2"/>
+      <path d="M -12 7 C -11 19, 11 19, 12 7" fill="none" stroke="#9aa5b8" stroke-width="2.6"/>
+      <polygon points="-14,6 -9,4 -10,10" fill="#9aa5b8" stroke="none"/>
+      <polygon points="14,6 9,4 10,10" fill="#9aa5b8" stroke="none"/>
+    </g>
+
+    <!-- 7 Gunports & Cannons -->
+    {gunports_svg}
+
+    <!-- Stern Porthole -->
+    <circle cx="68" cy="22" r="5.5" fill="{outline}"/>
+    <circle cx="68" cy="22" r="2.6" fill="#52576a"/>
+
+    <!-- Stern Cabin Gallery & 3 Arched Windows -->
+    <path d="M 88 8 L 135 -1 L 130 33 L 84 40 Z"
+          fill="{hull}" stroke="{outline}" stroke-width="3.6" stroke-linejoin="round"/>
+    <path d="M 88 8 L 135 -1 L 130 33 L 84 40 Z"
+          fill="{hull_dark}" opacity="0.28" stroke="none"/>
+    <!-- Gallery roof overhang & lower sill -->
+    <path d="M 86 9 L 137 -2 L 135 -7 L 89 3 Z" fill="{hull}" stroke="{outline}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M 82 39 L 132 31 L 128 38 L 85 45 Z" fill="{hull}" stroke="{outline}" stroke-width="2.6" stroke-linejoin="round"/>
+    <g stroke="{outline}" stroke-width="2.4" stroke-linejoin="round">
+      <path d="M 91 32 L 91 17 Q 96 10 102 15 L 102 31 Z" fill="#3a3042"/>
+      <path d="M 105 30 L 105 15 Q 110 8 116 13 L 116 29 Z" fill="#3a3042"/>
+      <path d="M 119 28 L 119 13 Q 124 7 129 12 L 129 27 Z" fill="#3a3042"/>
+    </g>
+
+    <!-- Glowing Windows & Stern Lantern -->
     <g opacity="{lantern_opacity}">
-      <circle cx="-54" cy="14" r="3.2" fill="#ffd97d"/>
-      <circle cx="-22" cy="22" r="3.2" fill="#ffd97d"/>
-      <circle cx="12" cy="27" r="3.2" fill="#ffd97d"/>
-      <circle cx="46" cy="30" r="3.2" fill="#ffd97d"/>
-      <circle cx="116" cy="-12" r="14" fill="#ffbe55" opacity="0.30"/>
-      <circle cx="116" cy="-12" r="5.5" fill="#fff0a8" stroke="{outline}" stroke-width="3"/>
+      <!-- Windows warm glow -->
+      <path d="M 92 31 L 92 17 Q 96 11 101 15 L 101 30 Z" fill="#ffe082"/>
+      <path d="M 106 29 L 106 15 Q 110 9 115 13 L 115 28 Z" fill="#ffe082"/>
+      <path d="M 120 27 L 120 13 Q 124 8 128 12 L 128 26 Z" fill="#ffe082"/>
+      <!-- Window mullions -->
+      <g stroke="{outline}" stroke-width="1.6">
+        <line x1="96.5" y1="12" x2="96.5" y2="31"/>
+        <line x1="91.5" y1="22" x2="101.5" y2="21"/>
+        <line x1="110.5" y1="10" x2="110.5" y2="29"/>
+        <line x1="105.5" y1="20" x2="115.5" y2="19"/>
+        <line x1="124" y1="9" x2="124" y2="27"/>
+        <line x1="119.5" y1="18" x2="128.5" y2="17"/>
+      </g>
+      <!-- Stern Lantern -->
+      <circle cx="134" cy="-26" r="14" fill="#ffbe55" opacity="0.34"/>
+      <path d="M 129 -31 L 139 -31 L 137 -20 L 131 -20 Z"
+            fill="#fff2ad" stroke="{outline}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M 128 -31 L 134 -38 L 140 -31 Z"
+            fill="#3d384f" stroke="{outline}" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="134" y1="-20" x2="134" y2="-13" stroke="{outline}" stroke-width="2.8"/>
     </g>
   </g>
   {wake_svg}
@@ -1242,6 +1606,7 @@ def build_celestial_body(
 # ---------------------------------------------------------------------------
 # 1. Circular Badge Icon (512x512)
 # ---------------------------------------------------------------------------
+
 def render_icon_svg() -> str:
     """Render the clean vector fox head favicon (512x512, transparent background)."""
     ink = "#0f2030"
@@ -1394,6 +1759,7 @@ def render_icon_svg() -> str:
 </svg>
 """
 
+
 # ---------------------------------------------------------------------------
 # 2. Panoramic Login Scene (1920x1080)
 # ---------------------------------------------------------------------------
@@ -1402,7 +1768,9 @@ def render_scene_svg(
     dt_utc: dt.datetime,
     ship_x: float = 960.0,
     moon_phase_override: Optional[float] = None,
+    bow_offset_x: float = 0.0,
 ) -> str:
+    """Render the full 1920x1080 animated pirate ship scene synchronized with Paris ephemeris."""
     sun_alt, sun_az = solar_position(dt_utc)
     moon_alt, moon_az, real_phase = moon_position_and_phase(dt_utc)
     moon_phase = (moon_phase_override % 1.0) if moon_phase_override is not None else real_phase
@@ -1467,14 +1835,19 @@ def render_scene_svg(
         pal, horizon_y=horizon_y, sky_height=horizon_y, sky_mid_stop=0.58,
         phase_overridden=(moon_phase_override is not None),
     )
-    ship_svg = build_pirate_ship(pal, float(pal["lantern_opacity"]), include_wake=True)
+    ship_svg = build_pirate_ship(
+        pal,
+        float(pal["lantern_opacity"]),
+        include_wake=True,
+        bow_offset_x=bow_offset_x,
+    )
 
-    outline = pal["outline"]
-    water_base = pal["water_base"]
-    water_light = pal["water_light"]
-    water_dark = pal["water_dark"]
-    foam = pal["foam"]
-    water_mid = lerp_color(str(water_base), str(water_light), 0.45)
+    outline = str(pal["outline"])
+    water_base = str(pal["water_base"])
+    water_light = str(pal["water_light"])
+    water_dark = str(pal["water_dark"])
+    foam = str(pal["foam"])
+    water_mid = lerp_color(water_base, water_light, 0.45)
 
     waves_far = build_periodic_wave(
         layer_id="waves-far",
@@ -1482,10 +1855,10 @@ def render_scene_svg(
         period=480.0,
         amp=11.0,
         phase_x=40.0,
-        fill_color=str(water_base),
-        shadow_color=str(water_dark),
-        foam_color=str(foam),
-        outline_color=str(outline),
+        fill_color=water_base,
+        shadow_color=water_dark,
+        foam_color=foam,
+        outline_color=outline,
         stroke_width=3.5,
         foam_thickness=3.5,
         heave_class="heave-far",
@@ -1498,14 +1871,14 @@ def render_scene_svg(
     )
     waves_mid_back = build_periodic_wave(
         layer_id="waves-mid-back",
-        base_y=772.0,
+        base_y=782.0,
         period=640.0,
-        amp=16.0,
+        amp=14.0,
         phase_x=290.0,
         fill_color=water_mid,
-        shadow_color=str(water_dark),
-        foam_color=str(foam),
-        outline_color=str(outline),
+        shadow_color=water_dark,
+        foam_color=foam,
+        outline_color=outline,
         stroke_width=5.5,
         foam_thickness=7.0,
         heave_class="heave-mid-back",
@@ -1518,16 +1891,16 @@ def render_scene_svg(
     )
     waves_mid_front = build_periodic_wave(
         layer_id="waves-mid-front",
-        base_y=816.0,
+        base_y=818.0,
         period=640.0,
-        amp=20.0,
+        amp=16.0,
         phase_x=60.0,
-        fill_color=str(water_light),
-        shadow_color=str(water_dark),
-        foam_color=str(foam),
-        outline_color=str(outline),
+        fill_color=water_light,
+        shadow_color=water_dark,
+        foam_color=foam,
+        outline_color=outline,
         stroke_width=6.5,
-        foam_thickness=9.5,
+        foam_thickness=9.0,
         heave_class="heave-mid-front",
         scroll_class="scroll-640-fast",
         stroke_opacity=1.0,
@@ -1542,10 +1915,10 @@ def render_scene_svg(
         period=960.0,
         amp=34.0,
         phase_x=420.0,
-        fill_color=str(water_dark),
-        shadow_color=str(outline),
-        foam_color=str(foam),
-        outline_color=str(outline),
+        fill_color=water_dark,
+        shadow_color=outline,
+        foam_color=foam,
+        outline_color=outline,
         stroke_width=7.0,
         foam_thickness=12.0,
         heave_class="heave-front",
@@ -1584,8 +1957,8 @@ def render_scene_svg(
     </clipPath>
     <style>
       .ship-bob {{
-        transform-box: fill-box;
-        transform-origin: 50% 75%;
+        transform-box: view-box;
+        transform-origin: 0px 0px;
         animation: shipBob 6.5s ease-in-out infinite;
       }}
       .flag-wave {{
@@ -1606,20 +1979,37 @@ def render_scene_svg(
       .scroll-640-fast {{ animation: scroll640 9.0s linear infinite; }}
       .scroll-960      {{ animation: scroll960 6.8s linear infinite; }}
 
-      .shimmer {{ animation: shimmer 4.2s ease-in-out infinite; }}
-      .spray-pop-a {{ animation: sprayPop 2.4s ease-out infinite; }}
-      .spray-pop-b {{ animation: sprayPop 2.4s ease-out 1.1s infinite; }}
+      .bow-surge {{
+        transform-box: view-box;
+        transform-origin: -68px 50px;
+        animation: bowSurge 3.4s ease-in-out infinite;
+      }}
       .wake-flow {{
-        transform-box: fill-box;
-        transform-origin: 0% 50%;
+        transform-box: view-box;
+        transform-origin: 96px 46px;
         animation: wakeFlow 3.2s ease-in-out infinite;
       }}
+      .spray-pop-a {{
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: sprayPop 2.4s ease-out infinite;
+      }}
+      .spray-pop-b {{
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: sprayPop 2.4s ease-out 1.1s infinite;
+      }}
+      .shimmer {{ animation: shimmer 4.2s ease-in-out infinite; }}
       .star-twinkle-a {{ animation: twinkle 4.5s ease-in-out infinite; }}
       .star-twinkle-b {{ animation: twinkle 6.0s ease-in-out 1.5s infinite; }}
 
       @keyframes shipBob {{
         0%, 100% {{ transform: translateY(3px) rotate(-1.8deg); }}
-        50%      {{ transform: translateY(-5px) rotate(2.0deg); }}
+        50%      {{ transform: translateY(-4px) rotate(1.9deg); }}
+      }}
+      @keyframes bowSurge {{
+        0%, 100% {{ transform: translateY(0px) scaleY(0.95); }}
+        50%      {{ transform: translateY(-1.5px) scaleY(1.06); }}
       }}
       @keyframes flagWave {{
         0%, 100% {{ transform: scaleX(1) skewY(0deg); }}
@@ -1638,12 +2028,12 @@ def render_scene_svg(
       @keyframes shimmer    {{ 0%, 100% {{ opacity: 1; }} 50% {{ opacity: 0.65; }} }}
       @keyframes sprayPop {{
         0%   {{ transform: translate(0px, 2px) scale(0.7); opacity: 0; }}
-        35%  {{ opacity: 0.9; }}
-        100% {{ transform: translate(10px, -9px) scale(1.05); opacity: 0; }}
+        35%  {{ opacity: 0.92; }}
+        100% {{ transform: translate(-6px, -9px) scale(1.05); opacity: 0; }}
       }}
       @keyframes wakeFlow {{
-        0%, 100% {{ transform: scaleX(0.96) translateY(0px); opacity: 0.85; }}
-        50%      {{ transform: scaleX(1.05) translateY(1.5px); opacity: 1; }}
+        0%, 100% {{ transform: scaleX(0.96) translateY(0px); opacity: 0.88; }}
+        50%      {{ transform: scaleX(1.05) translateY(1.2px); opacity: 1; }}
       }}
       @keyframes twinkle {{
         0%, 100% {{ opacity: 1; }}
@@ -1692,9 +2082,13 @@ def render_scene_svg(
   {waves_far}
   {waves_mid_back}
 
-  <!-- 4. Pirate Ship & Waterline Wake (submerged hull hidden behind waves-mid-front) -->
-  <g transform="translate({ship_x:.1f}, 758) scale(1.22)">
-    {ship_svg}
+  <!-- 4. Pirate Ship + Stern Wake + Hull-Hugging Bow Wave (waterline clipped behind waves-mid-front) -->
+  <g transform="translate({ship_x:.1f}, 812.9) scale(1.22)">
+    <g class="ship-bob">
+      <g transform="translate(0, -45)">
+        {ship_svg}
+      </g>
+    </g>
   </g>
 
   <!-- 5. Foreground Parallax Swell -->
@@ -1713,6 +2107,7 @@ def render_scene_svg(
 # ---------------------------------------------------------------------------
 
 def atomic_write(path: Path, content: str) -> None:
+    """Write content atomically via a temporary sibling file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(content, encoding="utf-8")
@@ -1720,6 +2115,7 @@ def atomic_write(path: Path, content: str) -> None:
 
 
 def parse_utc_datetime(value: str | None) -> dt.datetime:
+    """Parse an ISO-8601 timestamp string into a timezone-aware UTC datetime."""
     if not value:
         return dt.datetime.now(dt.timezone.utc)
     normalized = value.strip().replace("Z", "+00:00")
@@ -1730,6 +2126,7 @@ def parse_utc_datetime(value: str | None) -> dt.datetime:
 
 
 def _build_http_server(default_ship_x: float) -> type[BaseHTTPRequestHandler]:
+    """Build an HTTP request handler serving live-rendered SVGs."""
     class PirateSvgHandler(BaseHTTPRequestHandler):
         def _handle_request(self, send_body: bool) -> None:
             parsed = urlparse(self.path)
@@ -1805,6 +2202,7 @@ class _ReusableHTTPServer(ThreadingHTTPServer):
 
 
 def serve_http(host: str, port: int, default_ship_x: float) -> None:
+    """Start the lightweight threaded HTTP server for on-demand SVG rendering."""
     handler = _build_http_server(default_ship_x)
     server = _ReusableHTTPServer((host, port), handler)
     print(f"Serving Paris solar/lunar pirate SVGs on http://{host}:{port}/pirate-assets/ (ship_x={default_ship_x})")
@@ -1817,6 +2215,7 @@ def serve_http(host: str, port: int, default_ship_x: float) -> None:
 
 
 def main() -> None:
+    """CLI entry point for file generation or HTTP serving."""
     env_ship_x = float(os.environ.get("SHIP_X", "960"))
     parser = argparse.ArgumentParser(
         description="Render Paris-synchronized pirate ship SVGs for Authentik."
@@ -1889,13 +2288,16 @@ def main() -> None:
     m_alt, m_az, m_phase = moon_position_and_phase(dt_utc)
     eff_phase = (args.moon_phase % 1.0) if args.moon_phase is not None else m_phase
 
-    if args.mode in ("all", "icon"):
-        atomic_write(args.out_dir / args.icon_name, render_icon_svg())
-    if args.mode in ("all", "scene"):
-        atomic_write(
-            args.out_dir / args.scene_name,
-            render_scene_svg(dt_utc, ship_x=args.ship_x, moon_phase_override=args.moon_phase),
-        )
+    try:
+        if args.mode in ("all", "icon"):
+            atomic_write(args.out_dir / args.icon_name, render_icon_svg())
+        if args.mode in ("all", "scene"):
+            atomic_write(
+                args.out_dir / args.scene_name,
+                render_scene_svg(dt_utc, ship_x=args.ship_x, moon_phase_override=args.moon_phase),
+            )
+    except OSError as exc:
+        raise SystemExit(f"Erreur lors de l'écriture des SVGs dans {args.out_dir}: {exc}") from exc
 
     print(
         f"Rendered ({args.mode}) for Paris @ {dt_utc.strftime('%Y-%m-%d %H:%M:%S UTC')} "
