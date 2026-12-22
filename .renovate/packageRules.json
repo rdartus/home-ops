@@ -53,6 +53,14 @@
       "enabled": false
     },
     {
+      "description": "Cilium : garder le bootstrap Talos (04-cni-cilium.yaml.tpl) et l'OCIRepository Flux alignés dans une seule PR sans automerge",
+      "matchPackageNames": ["quay.io/cilium/charts/cilium"],
+      "groupName": "cilium",
+      "groupSlug": "cilium",
+      "minimumReleaseAge": "3 days",
+      "automerge": false
+    },
+    {
       "description": "Talos & Kubernetes : séparation par branche mineure, rebase auto si main avance, jamais d'automerge",
       "matchPackageNames": ["siderolabs/talos", "kubernetes/kubernetes"],
       "separateMultipleMinor": true,

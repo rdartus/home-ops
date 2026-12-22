@@ -27,6 +27,15 @@ Les templates `.yaml.tpl` évaluent la version Talos **en cours d'exécution** s
 - **`SecurityProfileConfig`** (`talos/all/02-machine.yaml.tpl`) : `workloadIsolation: false` en Talos >= 1.14 afin que Longhorn/iSCSI puisse accéder au namespace PID/mount hôte (`iscsid`).
 - **`UserVolumeConfig` `extra`** (`talos/all/03-kubelet.yaml.tpl`) : remplace `machine.kubelet.extraMounts` (retiré en Talos 1.14) en exposant `/var/mnt/extra` (`volumeType: directory`) sans toucher aux données existantes sur `EPHEMERAL` (`local-path-provisioner` : CNPG, Vault, Redis).
 - **`UnattendedInstallConfig`** (`talos/node/<host>/01-install-disk.yaml.tpl`) : remplace `machine.install` en Talos >= 1.14 avec `provisioning.diskSelector.match` sur le modèle du SSD et `wipe: false`.
+- **`KubeInlineManifestConfig` `cilium-bootstrap`** (`talos/control-plane/04-cni-cilium.yaml.tpl`) : remplace `cluster.inlineManifests` en Talos >= 1.14 pour amorcer Cilium dès le bootstrap control-plane (sans Flannel ni `kube-proxy`), avant le démarrage de Flux.
+
+## Bootstrap Cilium lors d'une reconstruction complète
+
+Lors d'une réinstallation Talos from scratch, `04-cni-cilium.yaml.tpl` injecte un Job idempotent `kube-system/cilium-bootstrap` en `hostNetwork: true` (`dnsPolicy: Default`) qui parle directement à Talos KubePrism (`127.0.0.1:7445`) :
+
+1. **Si `daemonset/cilium` existe déjà** (ex. lors d'un `talosctl upgrade-k8s` sur cluster vivant), le Job supprime son `ClusterRoleBinding` temporaire et quitte immédiatement en `0` sans toucher au dataplane ; `ttlSecondsAfterFinished: 300` nettoie le Job au bout de 5 min pour éviter tout conflit de champ immuable sur un futur upgrade.
+2. **Sur cluster vierge**, le Job rend le chart `oci://quay.io/cilium/charts/cilium` (`helm template --include-crds --no-hooks`, sans `ServiceMonitor` ni Hubble) avec les mêmes paramètres dataplane que `kubernetes/apps/kube-system/cilium/app/helm-values.yaml`, applique via `kubectl apply --server-side --force-conflicts`, puis supprime son `ClusterRoleBinding`.
+3. Les nœuds passent `Ready`, CoreDNS démarre, puis **Flux** (`kubernetes/apps/kube-system/cilium/app/helmrelease.yaml`, `install.disableTakeOwnership: false`) adopte automatiquement les ressources Cilium et applique la configuration complète (Hubble + métriques) sans recréer le réseau ni rencontrer de conflit `cannot re-use a name`.
 
 ---
 

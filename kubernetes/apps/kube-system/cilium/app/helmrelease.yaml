@@ -5,6 +5,7 @@ kind: HelmRelease
 metadata:
   name: cilium
 spec:
+  releaseName: cilium
   interval: 30m
   timeout: 15m
   chartRef:
@@ -12,9 +13,12 @@ spec:
     name: cilium
     namespace: flux-system
   install:
+    # Adopt resources bootstrapped by Talos KubeInlineManifestConfig (cilium-bootstrap)
+    disableTakeOwnership: false
     remediation:
       retries: 3
   upgrade:
+    disableTakeOwnership: false
     cleanupOnFail: true
     remediation:
       strategy: rollback

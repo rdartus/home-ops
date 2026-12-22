@@ -986,476 +986,1041 @@ def build_periodic_wave(
 
 
 def build_ship_wake_stern(foam_color: str, outline_color: str) -> str:
-    """Trailing stern wake ribbons rendered BEHIND the hull so they emerge cleanly from the stern."""
+    """Trailing stern wake with a left-to-right scrolling foam ribbon behind the hull."""
+    period = 96.0
+    start_u = 4.0
+    ribbon_cmds: List[str] = [f"M {start_u:.1f} 66.0"]
+    top_cmds: List[str] = [f"M {start_u:.1f} 60.0"]
+    streak_paths: List[str] = []
+
+    u0 = start_u
+    for _ in range(4):
+        u_mid = u0 + 0.42 * period
+        u1 = u0 + period
+        ribbon_cmds.append(
+            f"C {u0 + 0.16 * period:.1f} 66.0, {u_mid - 0.14 * period:.1f} 57.5, {u_mid:.1f} 57.5 "
+            f"C {u_mid + 0.18 * period:.1f} 57.5, {u1 - 0.18 * period:.1f} 66.0, {u1:.1f} 66.0"
+        )
+        top_cmds.append(
+            f"C {u0 + 0.18 * period:.1f} 60.5, {u_mid - 0.14 * period:.1f} 54.5, {u_mid:.1f} 54.5 "
+            f"C {u_mid + 0.20 * period:.1f} 54.5, {u1 - 0.20 * period:.1f} 60.5, {u1:.1f} 60.5"
+        )
+        streak_paths.append(
+            f'<path d="M {u_mid - 8.0:.1f} 65.5 Q {u_mid + 16.0:.1f} 62.0 {u_mid + 42.0:.1f} 65.0" '
+            f'fill="none" stroke="{foam_color}" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/>'
+        )
+        u0 = u1
+
+    end_u = u0
+    ribbon_d = " ".join(ribbon_cmds) + f" L {end_u:.1f} 78.0 L {start_u:.1f} 78.0 Z"
+    top_d = " ".join(top_cmds)
+
     return f"""<g id="ship-wake-stern" class="wake-flow">
-  <path d="M 92 44 C 126 39, 170 37, 218 41 C 238 43, 256 41, 268 38 C 248 48, 214 52, 174 52 C 138 52, 108 56, 86 58 Z"
-        fill="{foam_color}" opacity="0.78"/>
-  <path d="M 106 37 C 140 32, 180 31, 220 35 C 182 38, 142 40, 106 43 Z"
-        fill="{foam_color}" opacity="0.50"/>
-  <path d="M 106 42 C 140 37, 180 36, 226 40"
-        fill="none" stroke="{outline_color}" stroke-width="2.5" stroke-linecap="round" opacity="0.38"/>
+  <linearGradient id="stern-fade-grad" gradientUnits="userSpaceOnUse" x1="100" y1="0" x2="288" y2="0">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+    <stop offset="62%" stop-color="#ffffff" stop-opacity="0.92"/>
+    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <mask id="stern-wake-mask" maskUnits="userSpaceOnUse" x="96" y="48" width="200" height="34">
+    <path d="M 100 54 C 154 50, 224 52, 286 56 L 286 78 L 98 78 Z" fill="url(#stern-fade-grad)"/>
+  </mask>
+  <g mask="url(#stern-wake-mask)">
+    <g class="bow-scroll">
+      <path d="{ribbon_d}" fill="{foam_color}" opacity="0.72"/>
+      <path d="{top_d}" fill="none" stroke="{foam_color}" stroke-width="3.2" stroke-linecap="round" opacity="0.55"/>
+      <path d="{top_d}" fill="none" stroke="{outline_color}" stroke-width="2.0" stroke-linecap="round" opacity="0.30"/>
+      {' '.join(streak_paths)}
+    </g>
+  </g>
 </g>"""
+
+
+def _catmull_rom_segments(pts: List[Tuple[float, float]]) -> str:
+    """Convert an ordered list of (x, y) points into smooth cubic Bezier `C` commands."""
+    n = len(pts)
+    cmds: List[str] = []
+    for i in range(n - 1):
+        p0 = pts[i - 1] if i > 0 else pts[0]
+        p1 = pts[i]
+        p2 = pts[i + 1]
+        p3 = pts[i + 2] if i + 2 < n else pts[n - 1]
+        c1x = p1[0] + (p2[0] - p0[0]) / 6.0
+        c1y = p1[1] + (p2[1] - p0[1]) / 6.0
+        c2x = p2[0] - (p3[0] - p1[0]) / 6.0
+        c2y = p2[1] - (p3[1] - p1[1]) / 6.0
+        cmds.append(
+            f"C {c1x:.2f} {c1y:.2f}, {c2x:.2f} {c2y:.2f}, {p2[0]:.2f} {p2[1]:.2f}"
+        )
+    return " ".join(cmds)
+
+
+def _teardrop_spine_y(x: float) -> float:
+    """C2-smooth teardrop spine: plump at hull-water contact (x ≈ -83), sleek fine tail toward stern."""
+    y_line = 61.0 + 0.140 * (x + 46.0)
+    bulb = -11.8 * math.exp(-(((x + 83.0) / 16.5) ** 2))
+    front_drop = 30.0 * (max(0.0, (-87.0 - x) / 31.0) ** 2.2)
+    return y_line + bulb + front_drop
 
 
 def build_ship_bow_wave(
     water_light: str,
+    water_dark: str,
     foam_color: str,
     outline_color: str,
     offset_x: float = 0.0,
 ) -> str:
-    """Hull-hugging bow wave & animated bow spray rendered on the near side of the hull
-    (and clipped cleanly at the waterline behind `waves-mid-front`).
+    """Seamless single-path teardrop bow wave animated with a continuous left-to-right traveling swell.
+
+    - Zero piecewise clip strips or skewY seams: body, shadow, foam cap, and cartoon outline
+      are each ONE unbroken smooth cubic Bezier path across the entire teardrop.
+    - Cross-browser SMIL `<animate attributeName="d">` morphs 12 phase-matched keyframe curves
+      over 1.65 s (period 96 px, matching `waves-mid-front` horizontal speed) so every crest
+      glides smoothly from the bow-waterline contact down the fine tail.
     """
-    tx = f' transform="translate({offset_x:.1f}, 0)"' if abs(offset_x) > 1e-6 else ""
-    return f"""<g id="ship-bow-wave"{tx}>
-  <g class="bow-surge">
-    <!-- Inner water swell under the foam crest, extending below waves-mid-front -->
-    <path d="M -91 66 L -91 60 C -92 43, -84 29, -71 29 C -58 29, -44 38, -24 52 L -16 66 Z"
-          fill="{water_light}"/>
-    <!-- Crisp curling white foam crest hugging the bow flank -->
-    <path d="M -91 58 C -92 43, -84 29, -71 29 C -58 29, -44 38, -24 52 L -26 59 C -46 47, -58 39, -70 39 C -80 39, -85 48, -86 60 Z"
-          fill="{foam_color}" opacity="0.96"/>
-    <!-- Cartoon outline along the rising & cresting bow wave -->
-    <path d="M -91 58 C -92 43, -84 29, -71 29 C -58 29, -44 38, -26 51"
-          fill="none" stroke="{outline_color}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M -80 37 Q -71 34 -61 39"
-          fill="none" stroke="{outline_color}" stroke-width="2.2" stroke-linecap="round" opacity="0.50"/>
+    period = 96.0
+    x_start = -118.0
+    x_end = 74.0
+    num_samples = 19  # 18 uniform cubic Bezier segments (~10.7 px each)
+    num_frames = 12   # 30° phase steps, closed loop (frame 12 == frame 0)
+    bottom_y = 90.0
+
+    xs = [x_start + (x_end - x_start) * i / (num_samples - 1) for i in range(num_samples)]
+
+    body_frames: List[str] = []
+    shadow_frames: List[str] = []
+    foam_frames: List[str] = []
+    outline_frames: List[str] = []
+
+    for frame_idx in range(num_frames + 1):
+        phi = 2.0 * math.pi * (frame_idx % num_frames) / num_frames
+        top_pts: List[Tuple[float, float]] = []
+        foam_bot_pts: List[Tuple[float, float]] = []
+        shadow_pts: List[Tuple[float, float]] = []
+
+        for x in xs:
+            base_y = _teardrop_spine_y(x)
+            bulb_w = math.exp(-(((x + 82.0) / 26.0) ** 2))
+            amp = 2.0 + 1.1 * math.exp(-(((x + 80.0) / 34.0) ** 2))
+
+            theta = 2.0 * math.pi * (x - x_start) / period - phi
+            # Asymmetric swell (sharper crest, broader trough) traveling strictly left -> right
+            wave = -math.cos(theta) - 0.16 * math.sin(2.0 * theta)
+
+            y_top = base_y + amp * wave
+            foam_thick = (4.0 + 3.2 * bulb_w) - (1.0 + 0.9 * bulb_w) * wave
+            y_foam = y_top + foam_thick
+            y_shadow = y_foam + 5.2 + 1.4 * bulb_w
+
+            top_pts.append((x, y_top))
+            foam_bot_pts.append((x, y_foam))
+            shadow_pts.append((x, y_shadow))
+
+        top_open = f"M {top_pts[0][0]:.2f} {top_pts[0][1]:.2f} {_catmull_rom_segments(top_pts)}"
+        body_d = f"{top_open} L {x_end:.1f} {bottom_y:.1f} L {x_start:.1f} {bottom_y:.1f} Z"
+
+        sh_open = f"M {shadow_pts[0][0]:.2f} {shadow_pts[0][1]:.2f} {_catmull_rom_segments(shadow_pts)}"
+        shadow_d = f"{sh_open} L {x_end:.1f} {bottom_y:.1f} L {x_start:.1f} {bottom_y:.1f} Z"
+
+        foam_rev = list(reversed(foam_bot_pts))
+        foam_d = (
+            f"{top_open} L {foam_rev[0][0]:.2f} {foam_rev[0][1]:.2f} "
+            f"{_catmull_rom_segments(foam_rev)} Z"
+        )
+
+        body_frames.append(body_d)
+        shadow_frames.append(shadow_d)
+        foam_frames.append(foam_d)
+        outline_frames.append(top_open)
+
+    # Single seamless interior clip strictly inside the water body (tucked beneath the animated foam cap)
+    inner_pts = [(x, _teardrop_spine_y(x) + 6.0) for x in xs]
+    inner_clip_d = (
+        f"M {inner_pts[0][0]:.2f} {inner_pts[0][1]:.2f} {_catmull_rom_segments(inner_pts)} "
+        f"L {x_end:.1f} {bottom_y:.1f} L {x_start:.1f} {bottom_y:.1f} Z"
+    )
+
+    # Subtle scrolling streaks & foam bubbles inside the turquoise swell (same 96 px / 1.65 s speed)
+    streak_items: List[str] = []
+    u0 = -240.0
+    for _ in range(4):
+        sx1 = u0 + 14.0
+        sx2 = u0 + 44.0
+        streak_items.append(
+            f'<path d="M {sx1:.1f} 61.5 Q {(sx1 + sx2) * 0.5:.1f} 63.6 {sx2:.1f} 61.8" '
+            f'fill="none" stroke="{foam_color}" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>'
+        )
+        streak_items.append(
+            f'<circle cx="{u0 + 58.0:.1f}" cy="60.4" r="1.9" fill="{foam_color}" opacity="0.70"/>'
+        )
+        streak_items.append(
+            f'<circle cx="{u0 + 82.0:.1f}" cy="64.0" r="1.5" fill="{foam_color}" opacity="0.55"/>'
+        )
+        u0 += period
+
+    return f"""<g id="ship-bow-wave" transform="translate({offset_x:.1f}, 0)">
+  <defs>
+    <clipPath id="bow-inner-clip">
+      <path d="{inner_clip_d}"/>
+    </clipPath>
+  </defs>
+  <g class="bow-heave">
+    <!-- 1. Seamless teardrop water body -->
+    <path d="{body_frames[0]}" fill="{water_light}">
+      <animate attributeName="d" dur="1.65s" repeatCount="indefinite" values="{';'.join(body_frames)}"/>
+    </path>
+    <!-- 2. Seamless internal depth shading -->
+    <path d="{shadow_frames[0]}" fill="{water_dark}" opacity="0.24">
+      <animate attributeName="d" dur="1.65s" repeatCount="indefinite" values="{';'.join(shadow_frames)}"/>
+    </path>
+    <!-- 3. Scrolling foam streaks & bubbles tucked smoothly beneath the foam cap -->
+    <g clip-path="url(#bow-inner-clip)">
+      <g transform="translate(-83, 56) rotate(8.5) translate(83, -56)">
+        <g class="bow-scroll">
+          {' '.join(streak_items)}
+        </g>
+      </g>
+    </g>
+    <!-- 4. Seamless animated white foam cap (lush on bulb, refined on tail) -->
+    <path d="{foam_frames[0]}" fill="{foam_color}" opacity="0.95">
+      <animate attributeName="d" dur="1.65s" repeatCount="indefinite" values="{';'.join(foam_frames)}"/>
+    </path>
+    <!-- 5. Single unbroken crisp cartoon outline -->
+    <path d="{outline_frames[0]}" fill="none" stroke="{outline_color}" stroke-width="4.2"
+          stroke-linecap="round" stroke-linejoin="round">
+      <animate attributeName="d" dur="1.65s" repeatCount="indefinite" values="{';'.join(outline_frames)}"/>
+    </path>
   </g>
-  <!-- Animated bow spray bubbles -->
-  <circle class="spray-pop-a" cx="-104" cy="29" r="2.7" fill="{foam_color}"/>
-  <circle class="spray-pop-b" cx="-97" cy="19" r="2.1" fill="{foam_color}"/>
-  <circle class="spray-pop-b" cx="-111" cy="37" r="1.9" fill="{foam_color}"/>
-  <circle class="spray-pop-a" cx="-84" cy="21" r="2.2" fill="{foam_color}"/>
+  <!-- Bow spray droplets launching off the hull-water contact bulb -->
+  <circle class="spray-pop-a" cx="-104" cy="52" r="2.3" fill="{foam_color}"/>
+  <circle class="spray-pop-b" cx="-96" cy="42" r="2.0" fill="{foam_color}"/>
+  <circle class="spray-pop-c" cx="-108" cy="60" r="1.8" fill="{foam_color}"/>
+  <circle class="spray-pop-a" cx="-86" cy="39" r="1.7" fill="{foam_color}"/>
 </g>"""
 
 
-def build_pirate_ship(pal: Dict[str, object], lantern_opacity: float, include_wake: bool = False) -> str:
-    """Three-masted pirate galleon in canonical local space centered around (0, 0).
+def build_pirate_ship(
+    pal: Dict[str, object],
+    lantern_opacity: float,
+    include_wake: bool = False,
+    bow_offset_x: float = 0.0,
+) -> str:
+    """Clean geometric pirate ship in canonical local space centered around (0, 0).
 
-    Sails use dynamic `#sail-grad-main` and `#sail-grad-aft` radial gradients
-    generated in `<defs>` so shadows follow the Sun/Moon naturally.
+    - Sails use dynamic `#sail-grad-main` and `#sail-grad-aft` radial gradients.
+    - When `include_wake=True`, the stern wake renders behind `#hull` and the
+      hull-hugging bow wave + spray render on top of `#hull`, while the entire
+      ship remains behind `waves-mid-front` for a clean waterline cut.
     """
-    outline = pal["outline"]
-    hull = pal["hull"]
-    hull_dark = pal["hull_dark"]
+    outline = str(pal["outline"])
+    hull = str(pal["hull"])
+    hull_dark = str(pal["hull_dark"])
 
-    # Emblème centré sur la grand-voile basse du mât central
-    emblem = build_fox_emblem(-6.0, -40.0, 52.0, tilt_deg=-3.0)
-    wake_svg = build_ship_wake(str(pal["foam"]), str(outline)) if include_wake else ""
+    # Outlines noirs renforcés + teinte de bois simplifiée uniforme (`hull`)
+    ink = "#000000"
+    iron = str(pal.get("iron", "#7B8494"))
+    iron_dark = str(pal.get("iron_dark", "#3C424F"))
+    flag_col = str(pal.get("flag", "#333142"))
+    lantern_glow = str(pal.get("lantern", "#FFE07A"))
+    lantern_op = max(0.0, min(1.0, float(lantern_opacity)))
+    halo_op = lantern_op * 0.42
 
-    # 7 sabords ouverts avec mantelets relevés et gueules de canons suivant la courbe de coque
-    gunport_coords = [
-        (-70, 50), (-46, 52), (-22, 53), (2, 53), (26, 52), (50, 50), (74, 47)
-    ]
-    gunports = []
-    for gx, gy in gunport_coords:
-        gunports.append(f"""
-      <g transform="translate({gx}, {gy})">
-        <rect x="-7.5" y="-6.5" width="15" height="13" rx="1.8" fill="{outline}"/>
-        <path d="M -8.5 -6.5 L -4.5 -14 L 10.5 -14 L 7.5 -6.5 Z"
-              fill="{hull}" stroke="{outline}" stroke-width="2.4" stroke-linejoin="round"/>
-        <circle cx="0" cy="0.5" r="4.5" fill="#52576a" stroke="{outline}" stroke-width="2"/>
-        <circle cx="0" cy="0.5" r="1.8" fill="{outline}"/>
-      </g>""")
-    gunports_svg = "".join(gunports)
+    emblem = build_fox_emblem(-18.0, -83.0, 74.0, tilt_deg=-4.0)
+    wake_stern_svg = build_ship_wake_stern(str(pal["foam"]), outline) if include_wake else ""
+    bow_wave_svg = (
+        build_ship_bow_wave(
+            str(pal["water_light"]),
+            str(pal["water_dark"]),
+            str(pal["foam"]),
+            outline,
+            offset_x=bow_offset_x,
+        )
+        if include_wake
+        else ""
+    )
 
-    # Générateur de haubans en échelle (ratlines)
-    def make_ratlines(x_top_l: float, x_top_r: float, y_top: float,
-                      x_bot_l: float, x_bot_r: float, y_bot: float, rungs: int,
-                      mid_rope: bool = True) -> str:
-        lines = [
-            f'<line x1="{x_top_l:.1f}" y1="{y_top:.1f}" x2="{x_bot_l:.1f}" y2="{y_bot:.1f}"/>',
-            f'<line x1="{x_top_r:.1f}" y1="{y_top:.1f}" x2="{x_bot_r:.1f}" y2="{y_bot:.1f}"/>',
-        ]
-        if mid_rope:
-            lines.append(
-                f'<line x1="{(x_top_l + x_top_r)/2:.1f}" y1="{y_top:.1f}" '
-                f'x2="{(x_bot_l + x_bot_r)/2:.1f}" y2="{y_bot:.1f}"/>'
+    def _shroud_ladder(
+        x_bl: float, y_bl: float, x_br: float, y_br: float,
+        x_tl: float, y_tl: float, x_tr: float, y_tr: float,
+        strands: int = 3,
+        rungs: int = 9,
+        deadeyes: bool = False,
+    ) -> str:
+        """Hauban en échelle de corde (côté lointain / tribord)."""
+        parts = []
+        for s in range(strands):
+            u = s / max(1, strands - 1)
+            xb = x_bl + (x_br - x_bl) * u
+            yb = y_bl + (y_br - y_bl) * u
+            xt = x_tl + (x_tr - x_tl) * u
+            yt = y_tl + (y_tr - y_tl) * u
+            parts.append(f'<line x1="{xb:.1f}" y1="{yb:.1f}" x2="{xt:.1f}" y2="{yt:.1f}"/>')
+        for i in range(1, rungs):
+            t = i / rungs
+            lx = x_bl + (x_tl - x_bl) * t
+            ly = y_bl + (y_tl - y_bl) * t
+            rx = x_br + (x_tr - x_br) * t
+            ry = y_br + (y_tr - y_br) * t
+            parts.append(f'<line x1="{lx:.1f}" y1="{ly:.1f}" x2="{rx:.1f}" y2="{ry:.1f}"/>')
+        if deadeyes:
+            for s in range(strands):
+                u = s / max(1, strands - 1)
+                dx = x_bl + (x_br - x_bl) * u
+                dy = y_bl + (y_br - y_bl) * u
+                parts.append(
+                    f'<ellipse cx="{dx:.1f}" cy="{dy:.1f}" rx="2.3" ry="3.0" '
+                    f'fill="{hull}" stroke="{ink}" stroke-width="1.8"/>'
+                )
+        return "\n      ".join(parts)
+
+    def _near_shroud_channel(
+        x_tl: float, y_tl: float, x_tr: float, y_tr: float,
+        x_bl: float, y_bl: float, x_br: float, y_br: float,
+        strands: int = 4,
+        rungs: int = 11,
+        rung_stop_t: float = 0.14,
+    ) -> str:
+        """Hauban bâbord complet : échelle à 4 cordages descendant devant le pavois,
+        terminant dans 4 paires de caps-de-mouton + rides sur porte-hauban & cadènes.
+        """
+        parts = []
+        parts.append(f'<g fill="none" stroke="{ink}" stroke-width="1.9" stroke-linecap="round">')
+        for s in range(strands):
+            u = s / max(1, strands - 1)
+            xt = x_tl + (x_tr - x_tl) * u
+            yt = y_tl + (y_tr - y_tl) * u
+            xb = x_bl + (x_br - x_bl) * u
+            yb = y_bl + (y_br - y_bl) * u
+            parts.append(f'<line x1="{xt:.1f}" y1="{yt:.1f}" x2="{xb:.1f}" y2="{yb:.1f}"/>')
+        parts.append("</g>")
+
+        parts.append(f'<g fill="none" stroke="{ink}" stroke-width="1.5" stroke-linecap="round">')
+        for i in range(rungs):
+            t = rung_stop_t + (0.94 - rung_stop_t) * (i / max(1, rungs - 1))
+            lx = x_bl + (x_tl - x_bl) * t
+            ly = y_bl + (y_tl - y_bl) * t
+            rx = x_br + (x_tr - x_br) * t
+            ry = y_br + (y_tr - y_br) * t
+            mx = (lx + rx) / 2.0
+            my = (ly + ry) / 2.0 + 1.0
+            parts.append(f'<path d="M {lx:.1f},{ly:.1f} Q {mx:.1f},{my:.1f} {rx:.1f},{ry:.1f}"/>')
+        parts.append("</g>")
+
+        lanyard_h = 6.2
+        plank_h = 3.8
+        cadene_h = 4.4
+        dx_dir = x_br - x_bl
+        dy_dir = y_br - y_bl
+        pad_x = 5.6
+        pad_y = pad_x * (dy_dir / max(1.0, abs(dx_dir)))
+        px0, py0 = x_bl - pad_x, y_bl + lanyard_h - pad_y
+        px1, py1 = x_br + pad_x, y_br + lanyard_h + pad_y
+
+        parts.append(f'<g stroke="{ink}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round">')
+        for s in range(strands):
+            u = s / max(1, strands - 1)
+            cx = x_bl + (x_br - x_bl) * u
+            cy = y_bl + (y_br - y_bl) * u + lanyard_h + plank_h
+            parts.append(
+                f'<line x1="{cx:.1f}" y1="{cy - 0.5:.1f}" x2="{cx:.1f}" y2="{cy + cadene_h:.1f}" '
+                f'stroke="{ink}" stroke-width="2.6"/>'
             )
-        for k in range(1, rungs + 1):
-            t = k / (rungs + 1)
-            lx = x_top_l + (x_bot_l - x_top_l) * t
-            rx = x_top_r + (x_bot_r - x_top_r) * t
-            ry = y_top + (y_bot - y_top) * t
-            lines.append(f'<line x1="{lx:.1f}" y1="{ry:.1f}" x2="{rx:.1f}" y2="{ry:.1f}"/>')
-        return "\n      ".join(lines)
+            parts.append(
+                f'<line x1="{cx:.1f}" y1="{cy - 0.5:.1f}" x2="{cx:.1f}" y2="{cy + cadene_h:.1f}" '
+                f'stroke="{hull}" stroke-width="0.9"/>'
+            )
+        parts.append(
+            f'<path d="M {px0:.1f},{py0:.1f} L {px1:.1f},{py1:.1f} '
+            f'A {plank_h / 2:.1f},{plank_h / 2:.1f} 0 0,1 {px1:.1f},{py1 + plank_h:.1f} '
+            f'L {px0:.1f},{py0 + plank_h:.1f} '
+            f'A {plank_h / 2:.1f},{plank_h / 2:.1f} 0 0,1 {px0:.1f},{py0:.1f} Z" '
+            f'fill="{hull}" stroke="{ink}" stroke-width="2.2"/>'
+        )
+        for s in range(strands):
+            u = s / max(1, strands - 1)
+            cx = x_bl + (x_br - x_bl) * u
+            cy_top = y_bl + (y_br - y_bl) * u
+            cy_bot = cy_top + lanyard_h
+            parts.append(
+                f'<line x1="{cx - 1.2:.1f}" y1="{cy_top + 1.8:.1f}" '
+                f'x2="{cx - 1.2:.1f}" y2="{cy_bot - 0.8:.1f}" stroke="{ink}" stroke-width="1.5"/>'
+            )
+            parts.append(
+                f'<line x1="{cx + 1.2:.1f}" y1="{cy_top + 1.8:.1f}" '
+                f'x2="{cx + 1.2:.1f}" y2="{cy_bot - 0.8:.1f}" stroke="{ink}" stroke-width="1.5"/>'
+            )
+            parts.append(
+                f'<circle cx="{cx:.1f}" cy="{cy_bot - 1.0:.1f}" r="2.0" '
+                f'fill="{hull}" stroke="{ink}" stroke-width="1.7"/>'
+            )
+            parts.append(
+                f'<ellipse cx="{cx:.1f}" cy="{cy_top:.1f}" rx="2.3" ry="2.8" '
+                f'fill="{hull}" stroke="{ink}" stroke-width="1.9"/>'
+            )
+        parts.append("</g>")
+        return "\n      ".join(parts)
 
-    bg_ratlines_svg = "\n      ".join([
-        make_ratlines(-114, -100, -14, -124, -106, 12, 5),
-        make_ratlines(-86, -70, -14, -80, -60, 14, 5),
-        make_ratlines(-28, -14, -10, -38, -18, 26, 6),
-        make_ratlines(4, 20, -10, 14, 34, 24, 6),
-    ])
-    mizzen_ratlines_svg = make_ratlines(76, 82, -62, 92, 102, -4, 10, mid_rope=False)
-
-    # Colliers métalliques strictement perpendiculaires au beaupré
-    def make_bowsprit_band(t: float, dt: float = 0.042) -> str:
-        def pt(p0, p1, u):
-            return p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u
-        t0, t1 = t - dt / 2, t + dt / 2
-        x1, y1 = pt((-219.0, -28.0), (-124.0, 13.0), t0)
-        x2, y2 = pt((-219.0, -28.0), (-124.0, 13.0), t1)
-        x3, y3 = pt((-223.0, -21.0), (-132.0, 22.0), t1)
-        x4, y4 = pt((-223.0, -21.0), (-132.0, 22.0), t0)
+    def _turned_baluster(cx: float, y_bot: float, height: float, half_w: float = 2.0) -> str:
+        """Balustre tourné (forme galbée en fuseau pour le gaillard d'avant)."""
+        y_top = y_bot - height
+        y1 = y_top + height * 0.22
+        y2 = y_bot - height * 0.28
+        nw = half_w * 0.52
         return (
-            f'<polygon points="{x1:.1f},{y1:.1f} {x2:.1f},{y2:.1f} {x3:.1f},{y3:.1f} {x4:.1f},{y4:.1f}" '
-            f'fill="#6f788c" stroke="{outline}" stroke-width="2.2" stroke-linejoin="round"/>'
+            f'<path d="M {cx - nw:.1f},{y_top:.1f} L {cx + nw:.1f},{y_top:.1f} '
+            f'C {cx + nw:.1f},{y1:.1f} {cx + half_w:.1f},{y1:.1f} {cx + half_w:.1f},{y2:.1f} '
+            f'C {cx + half_w:.1f},{y_bot - 1.2:.1f} {cx + nw:.1f},{y_bot:.1f} {cx + nw:.1f},{y_bot:.1f} '
+            f'L {cx - nw:.1f},{y_bot:.1f} '
+            f'C {cx - nw:.1f},{y_bot:.1f} {cx - half_w:.1f},{y_bot - 1.2:.1f} {cx - half_w:.1f},{y2:.1f} '
+            f'C {cx - half_w:.1f},{y1:.1f} {cx - nw:.1f},{y1:.1f} {cx - nw:.1f},{y_top:.1f} Z" '
+            f'fill="{hull}" stroke="{ink}" stroke-width="1.8" stroke-linejoin="round"/>'
         )
 
-    bowsprit_bands_svg = "\n    ".join(make_bowsprit_band(t) for t in (0.28, 0.56, 0.80))
+    def _bowsprit_hoop(
+        t: float,
+        half_len: float = 2.6,
+        x0: float = -158.0, y0: float = 6.0, r0: float = 6.5,
+        x1: float = -288.0, y1: float = -68.0, r1: float = 3.1,
+    ) -> str:
+        """Cerceau métallique épousant exactement le cône du beaupré."""
+        dx, dy = x1 - x0, y1 - y0
+        length = (dx * dx + dy * dy) ** 0.5
+        ux, uy = dx / length, dy / length
+        nx, ny = -uy, ux
+        ta = max(0.0, t - half_len / length)
+        tb = min(1.0, t + half_len / length)
+        ra = r0 + (r1 - r0) * ta + 0.4
+        rb = r0 + (r1 - r0) * tb + 0.4
+        xa, ya = x0 + dx * ta, y0 + dy * ta
+        xb, yb = x0 + dx * tb, y0 + dy * tb
+        p1 = (xa + nx * ra, ya + ny * ra)
+        p2 = (xb + nx * rb, yb + ny * rb)
+        p3 = (xb - nx * rb, yb - ny * rb)
+        p4 = (xa - nx * ra, ya - ny * ra)
+        return (
+            f'<polygon points="{p1[0]:.1f},{p1[1]:.1f} {p2[0]:.1f},{p2[1]:.1f} '
+            f'{p3[0]:.1f},{p3[1]:.1f} {p4[0]:.1f},{p4[1]:.1f}" '
+            f'fill="{iron}" stroke="{ink}" stroke-width="2.4" stroke-linejoin="round"/>'
+        )
 
-    # Balustrades (montants en bois + main courante) pour le château avant et la dunette arrière
-    fore_posts = "\n      ".join(
-        f'<rect x="{x - 1.6:.1f}" y="{-3.5 + (x + 132) * 0.075:.1f}" width="3.2" height="11.5" '
-        f'fill="{hull}" stroke="{outline}" stroke-width="1.8"/>'
-        for x in range(-131, -50, 8)
-    )
-    aft_posts = "\n      ".join(
-        f'<rect x="{x - 1.6:.1f}" y="{-10.5 - (x - 84) * 0.19:.1f}" width="3.2" height="11.5" '
-        f'fill="{hull}" stroke="{outline}" stroke-width="1.8"/>'
-        for x in range(83, 136, 8)
-    )
-
-    # Râteliers de cabillots (belaying pins)
-    def make_pinrack(x0: float, y0: float, count: int = 4) -> str:
-        w = count * 7.5 + 4
-        pins = []
+    def _baluster_run(
+        x0: float, y0: float, x1: float, y1: float,
+        count: int, height: float, post_w: float = 3.2, mid_bar: bool = False,
+    ) -> str:
+        """Poteaux de balustrade droits en bois uniforme avec contour noir."""
+        parts = []
+        if mid_bar:
+            ym0 = y0 - height * 0.48
+            ym1 = y1 - height * 0.48
+            parts.append(
+                f'<line x1="{x0:.1f}" y1="{ym0:.1f}" x2="{x1:.1f}" y2="{ym1:.1f}" '
+                f'stroke="{ink}" stroke-width="2.4"/>'
+            )
         for i in range(count):
-            px = x0 + 5.5 + i * 7.5
-            pins.append(
-                f'<path d="M {px:.1f} {y0-5.5:.1f} C {px-1.5:.1f} {y0-2:.1f}, {px+1.5:.1f} {y0-2:.1f}, {px:.1f} {y0+1:.1f}" fill="none" stroke-width="2.2"/>'
-                f'<line x1="{px:.1f}" y1="{y0+5:.1f}" x2="{px:.1f}" y2="{y0+8.5:.1f}" stroke-width="2"/>'
+            t = i / max(1, count - 1)
+            px = x0 + (x1 - x0) * t
+            py = y0 + (y1 - y0) * t
+            parts.append(
+                f'<rect x="{px - post_w / 2:.1f}" y="{py - height:.1f}" '
+                f'width="{post_w:.1f}" height="{height:.1f}" '
+                f'fill="{hull}" stroke="{ink}" stroke-width="1.9"/>'
             )
+        return "\n      ".join(parts)
+
+    def _cannon_port(cx: float, cy: float) -> str:
         return (
-            f'<g stroke="{outline}" stroke-linecap="round">'
-            + "".join(pins)
-            + f'<rect x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="4.8" rx="1.6" fill="{hull}" stroke-width="2"/>'
-            + "</g>"
+            f"<g>"
+            f'<path d="M {cx - 8.5:.1f},{cy - 6.8:.1f} L {cx + 8.5:.1f},{cy - 6.8:.1f} '
+            f'L {cx + 11.0:.1f},{cy - 13.0:.1f} L {cx - 6.0:.1f},{cy - 13.0:.1f} Z" '
+            f'fill="{hull}" stroke="{ink}" stroke-width="2.4" stroke-linejoin="round"/>'
+            f'<rect x="{cx - 8.0:.1f}" y="{cy - 6.8:.1f}" width="16.0" height="13.8" rx="1.5" '
+            f'fill="{hull_dark}" stroke="{ink}" stroke-width="2.6"/>'
+            f'<circle cx="{cx - 0.5:.1f}" cy="{cy + 0.5:.1f}" r="5.1" '
+            f'fill="{iron_dark}" stroke="{ink}" stroke-width="2.2"/>'
+            f'<circle cx="{cx + 1.0:.1f}" cy="{cy + 0.5:.1f}" r="2.3" '
+            f'fill="{ink}" stroke="{iron}" stroke-width="1.0"/>'
+            f"</g>"
         )
 
-    pinracks_svg = make_pinrack(-80, 29, 4) + "\n    " + make_pinrack(12, 31, 4)
+    def _stern_window(cx: float, cy: float, w: float, h: float, tilt: float = -8.0) -> str:
+        hw, hh = w / 2.0, h / 2.0
+        arch_d = (
+            f"M {-hw:.1f},{hh:.1f} L {-hw:.1f},{-hh * 0.25:.1f} "
+            f"A {hw:.1f},{hw:.1f} 0 0,1 {hw:.1f},{-hh * 0.25:.1f} "
+            f"L {hw:.1f},{hh:.1f} Z"
+        )
+        return (
+            f'<g transform="translate({cx:.1f},{cy:.1f}) skewY({tilt:.1f})">'
+            f'<path d="{arch_d}" fill="#3A332A" stroke="{ink}" stroke-width="2.6" stroke-linejoin="round"/>'
+            f'<path d="{arch_d}" fill="{lantern_glow}" fill-opacity="{lantern_op:.3f}" stroke="none"/>'
+            f'<line x1="0" y1="{-hh:.1f}" x2="0" y2="{hh:.1f}" stroke="{ink}" stroke-width="2.0"/>'
+            f'<line x1="{-hw:.1f}" y1="{-hh * 0.08:.1f}" x2="{hw:.1f}" y2="{-hh * 0.08:.1f}" stroke="{ink}" stroke-width="2.0"/>'
+            f'<line x1="{-hw:.1f}" y1="{hh * 0.46:.1f}" x2="{hw:.1f}" y2="{hh * 0.46:.1f}" stroke="{ink}" stroke-width="2.0"/>'
+            f'<path d="{arch_d}" fill="none" stroke="{ink}" stroke-width="2.6" stroke-linejoin="round"/>'
+            f"</g>"
+        )
 
-    return f"""<g id="pirate-ship" class="ship-bob">
-  <!-- Background Rigging, Stays & Ratlines -->
-  <g id="rigging" stroke="{outline}" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Crossed stays & shrouds -->
-    <g fill="none" stroke-width="2" opacity="0.82">
-      <line x1="-220" y1="-24" x2="-94" y2="-168"/>
-      <line x1="-220" y1="-24" x2="-168" y2="24"/>
-      <line x1="-94" y1="-168" x2="-4" y2="-198"/>
-      <line x1="-4" y1="-198" x2="74" y2="-146"/>
-      <line x1="-94" y1="-136" x2="-4" y2="-88"/>
-      <line x1="-4" y1="-142" x2="-94" y2="-86"/>
-      <line x1="-4" y1="-142" x2="74" y2="-84"/>
-      <line x1="74" y1="-120" x2="-4" y2="-88"/>
-      <line x1="74" y1="-146" x2="118" y2="-100"/>
-      <line x1="118" y1="-100" x2="124" y2="-24"/>
+    # Haubans côté lointain (tribord)
+    shrouds_far_svg = "\n      ".join([
+        _shroud_ladder(-151, -21, -135, -20, -136, -138, -128, -138, strands=3, rungs=8),
+        _shroud_ladder(-35, 3.5, -19, 4.0, -17, -142, -9, -142, strands=3, rungs=10, deadeyes=True),
+        _shroud_ladder(74, -22, 85, -24, 92, -116, 97, -116, strands=3, rungs=8),
+    ])
+
+    # Haubans côté proche (bâbord, descendant devant la balustrade courbe et le plat-bord)
+    shrouds_near_svg = "\n      ".join([
+        _near_shroud_channel(-122, -138, -106, -138, -103, 4.5, -75, 6.5, strands=4, rungs=11, rung_stop_t=0.14),
+        _near_shroud_channel(-2, -142, 16, -142, 16, 12.2, 44, 12.2, strands=4, rungs=11, rung_stop_t=0.12),
+    ])
+    shroud_mizzen_near_svg = _shroud_ladder(110, -34, 123, -38, 98, -116, 104, -116, strands=3, rungs=9)
+
+    # Balustres tournés du gaillard d'avant en fer à cheval (3/4) :
+    fc_far_balusters = "\n      ".join([
+        _turned_baluster(x, y, 12.2, half_w=1.7)
+        for x, y in [
+            (-172.0, -20.5), (-161.0, -21.2), (-150.0, -21.2), (-139.0, -21.0),
+            (-114.5, -20.2), (-104.5, -19.8),
+        ]
+    ])
+    fc_near_balusters = "\n      ".join([
+        _turned_baluster(x, y, h, half_w=hw)
+        for x, y, h, hw in [
+            (-181.5, -17.2, 11.4, 1.5),
+            (-175.5, -13.8, 11.8, 1.8),
+            (-168.0, -11.7, 12.0, 1.9),
+            (-159.0, -10.5, 12.0, 2.0),
+            (-149.0, -9.8,  12.0, 2.0),
+            (-139.0, -9.1,  12.0, 2.0),
+            (-128.5, -8.4,  12.0, 2.0),
+            (-118.0, -7.7,  12.0, 2.0),
+            (-107.5, -7.0,  12.0, 2.0),
+            (-97.0,  -6.3,  12.0, 2.0),
+            (-86.5,  -5.6,  12.0, 2.0),
+            (-76.0,  -4.8,  12.0, 2.0),
+        ]
+    ])
+
+    # 4 cerceaux métalliques répartis le long du beaupré
+    bowsprit_hoops_svg = "\n      ".join([
+        _bowsprit_hoop(0.24, half_len=2.8),
+        _bowsprit_hoop(0.49, half_len=2.7),
+        _bowsprit_hoop(0.71, half_len=2.5),
+        _bowsprit_hoop(0.91, half_len=2.2),
+    ])
+
+    # 7 sabords bien dégagés sous les cadènes
+    cannon_positions = [
+        (-86.0, 38.5),
+        (-55.0, 41.0),
+        (-24.0, 42.5),
+        (7.0, 42.5),
+        (38.0, 41.5),
+        (69.0, 38.0),
+        (100.0, 34.0),
+    ]
+    cannons_svg = "\n      ".join(_cannon_port(cx, cy) for cx, cy in cannon_positions)
+
+    # Barre à roue en 3/4
+    wheel_cx, wheel_cy = 74.0, -21.5
+    wheel_rx, wheel_ry = 9.4, 12.2
+    wheel_spokes = "\n      ".join(
+        f'<line x1="{wheel_cx:.1f}" y1="{wheel_cy:.1f}" '
+        f'x2="{wheel_cx + (wheel_rx + 4.2) * c:.1f}" y2="{wheel_cy + (wheel_ry + 4.2) * s:.1f}"/>'
+        for c, s in [
+            (1.0, 0.0), (0.707, 0.707), (0.0, 1.0), (-0.707, 0.707),
+            (-1.0, 0.0), (-0.707, -0.707), (0.0, -1.0), (0.707, -0.707),
+        ]
+    )
+
+    qdeck_front_posts = _baluster_run(47, -1, 69, 2, count=5, height=10.5, post_w=2.8)
+    poop_far_posts = _baluster_run(104, -40, 157, -52.5, count=7, height=10.5, post_w=3.0)
+    poop_near_posts = _baluster_run(117, -23, 176, -38, count=8, height=10.5, post_w=3.0, mid_bar=True)
+
+    windows_svg = "\n      ".join([
+        _stern_window(131.0, 4.0, 13.5, 22.0, tilt=-8.0),
+        _stern_window(149.0, 1.0, 13.5, 22.0, tilt=-8.0),
+        _stern_window(167.0, -2.0, 12.5, 21.0, tilt=-8.0),
+    ])
+
+    return f"""<g id="pirate-ship">
+  {wake_stern_svg}
+
+  <!-- Gréement arrière, étais, balancines hautes & haubans tribord -->
+  <g id="rigging-back" fill="none" stroke="{ink}" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="1.6" opacity="0.92">
+      {shrouds_far_svg}
     </g>
-
-    <!-- Background Ratlines (haubans en échelle) -->
-    <g stroke-width="1.8" opacity="0.9">
-      {bg_ratlines_svg}
+    <g stroke-width="2.0">
+      <!-- Étais avant amurés sur le bord supérieur des cerceaux 4 et 3 -->
+      <line x1="-274.4" y1="-64.6" x2="-126" y2="-238"/>
+      <line x1="-248.1" y1="-50.4" x2="-126" y2="-198"/>
+      <!-- Sous-barbe partant du bord inférieur du cerceau extérieur et contournant le museau/menton -->
+      <path d="M -278.2,-58.0 C -264,-22 -242,14 -198,25"/>
+      <!-- Étais inter-mâts -->
+      <line x1="-126" y1="-238" x2="-6" y2="-288"/>
+      <line x1="-126" y1="-210" x2="-6" y2="-156"/>
+      <line x1="-126" y1="-152" x2="-6" y2="-220"/>
+      <line x1="-6" y1="-288" x2="96" y2="-218"/>
+      <line x1="-6" y1="-220" x2="96" y2="-182"/>
+      <line x1="-6" y1="-156" x2="96" y2="-212"/>
+      <!-- Drisse de pic de la brigantine (séparée de la balancine du hunier d'artimon) & pataras -->
+      <line x1="96" y1="-204" x2="162" y2="-176"/>
+      <line x1="96" y1="-218" x2="178" y2="-56"/>
+      <line x1="162" y1="-176" x2="172" y2="-54"/>
     </g>
-  </g>
-
-  <!-- Mizzen / Aft Mast (Mât d'artimon à droite) -->
-  <g id="aft-mast">
-    <!-- Spanker / Gaff Sail (Voile aurique arrière) -->
-    <path d="M 38 -16 L 118 -102 Q 112 -58 124 -26 Q 82 -24 38 -16 Z"
-          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-    <!-- Gaff & Boom spars -->
-    <line x1="36" y1="-15" x2="126" y2="-26" stroke="{outline}" stroke-width="5" stroke-linecap="round"/>
-    <line x1="36" y1="-15" x2="126" y2="-26" stroke="{hull}" stroke-width="2" stroke-linecap="round"/>
-    <line x1="74" y1="-64" x2="120" y2="-104" stroke="{outline}" stroke-width="4.5" stroke-linecap="round"/>
-    <line x1="74" y1="-64" x2="120" y2="-104" stroke="{hull}" stroke-width="1.8" stroke-linecap="round"/>
-
-    <!-- Mizzen Mast pole -->
-    <rect x="70" y="-151" width="7.5" height="166" rx="3" fill="{hull}" stroke="{outline}" stroke-width="3.6"/>
-    <!-- Mizzen Ratlines (échelle inclinée devant la voile aurique) -->
-    <g stroke="{outline}" stroke-width="1.8" stroke-linecap="round" opacity="0.92">
-      {mizzen_ratlines_svg}
-    </g>
-    <!-- Mizzen Flag -->
-    <g transform="translate(77, -148)">
-      <g class="flag-wave">
-        <path d="M 0 0 C 9 -6, 17 3, 28 -2 C 21 5, 16 11, 0 11 Z"
-              fill="#3d384f" stroke="{outline}" stroke-width="2.6" stroke-linejoin="round"/>
-      </g>
-    </g>
-    <!-- Mizzen Upper Square Sail -->
-    <path d="M 52 -114 Q 74 -119 96 -123 Q 88 -98 97 -77 Q 72 -85 48 -76 Q 42 -96 52 -114 Z"
-          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M 65 -116 Q 60 -98 66 -81" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <path d="M 81 -120 Q 77 -100 83 -80" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <!-- Mizzen Yards -->
-    <line x1="46" y1="-114" x2="100" y2="-124" stroke="{outline}" stroke-width="5" stroke-linecap="round"/>
-    <line x1="46" y1="-114" x2="100" y2="-124" stroke="{hull}" stroke-width="2" stroke-linecap="round"/>
-    <line x1="42" y1="-62" x2="108" y2="-68" stroke="{outline}" stroke-width="5" stroke-linecap="round"/>
-    <line x1="42" y1="-62" x2="108" y2="-68" stroke="{hull}" stroke-width="2" stroke-linecap="round"/>
-  </g>
-
-  <!-- Foremast (Mât de misaine à gauche) -->
-  <g id="fore-mast">
-    <rect x="-98" y="-174" width="8.5" height="196" rx="3.5" fill="{hull}" stroke="{outline}" stroke-width="3.8"/>
-    <!-- Fore Flag -->
-    <g transform="translate(-90, -171)">
-      <g class="flag-wave">
-        <path d="M 0 0 C 10 -6, 19 3, 31 -2 C 23 6, 17 12, 0 12 Z"
-              fill="#3d384f" stroke="{outline}" stroke-width="2.6" stroke-linejoin="round"/>
-      </g>
-    </g>
-    <!-- Fore Topsail -->
-    <path d="M -116 -133 Q -94 -138 -72 -141 Q -80 -114 -70 -90 Q -96 -99 -121 -89 Q -128 -112 -116 -133 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M -102 -136 Q -108 -115 -101 -94" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <path d="M -86 -139 Q -90 -116 -84 -93" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <line x1="-124" y1="-132" x2="-66" y2="-142" stroke="{outline}" stroke-width="5.2" stroke-linecap="round"/>
-    <line x1="-124" y1="-132" x2="-66" y2="-142" stroke="{hull}" stroke-width="2.1" stroke-linecap="round"/>
-
-    <!-- Fore Crow's Nest (Hune) -->
-    <g stroke="{outline}" stroke-width="2.8" stroke-linejoin="round">
-      <path d="M -109 -93 Q -94 -96 -79 -93 L -83 -79 Q -94 -81 -105 -79 Z" fill="{hull}"/>
-      <path d="M -109 -89 Q -94 -92 -79 -89" fill="none" stroke-width="2"/>
-      <line x1="-99" y1="-93" x2="-98" y2="-80" stroke-width="1.8"/>
-      <line x1="-89" y1="-93" x2="-90" y2="-80" stroke-width="1.8"/>
-      <ellipse cx="-94" cy="-79" rx="10" ry="2.5" fill="{hull_dark}"/>
-    </g>
-
-    <!-- Fore Course Sail (Voile basse) -->
-    <path d="M -124 -68 Q -94 -73 -62 -76 Q -72 -40 -60 -6 Q -94 -17 -128 -6 Q -136 -38 -124 -68 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M -106 -71 Q -114 -40 -106 -11" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <path d="M -82 -74 Q -88 -40 -80 -10" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <line x1="-132" y1="-67" x2="-56" y2="-77" stroke="{outline}" stroke-width="5.8" stroke-linecap="round"/>
-    <line x1="-132" y1="-67" x2="-56" y2="-77" stroke="{hull}" stroke-width="2.4" stroke-linecap="round"/>
-  </g>
-
-  <!-- Jib Sails (Focs triangulaires devant le mât de misaine) -->
-  <g id="jib-sails">
-    <!-- Lower small staysail -->
-    <path d="M -184 -12 Q -158 -29 -140 -40 Q -140 -22 -134 -8 Q -158 -16 -184 -12 Z"
-          fill="url(#sail-grad-aft)" stroke="{outline}" stroke-width="3.6" stroke-linejoin="round"/>
-    <!-- Outer jib -->
-    <path d="M -212 -26 Q -166 -70 -128 -106 Q -146 -64 -150 -28 Q -180 -34 -212 -26 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-    <!-- Inner jib -->
-    <path d="M -154 -25 Q -130 -50 -108 -68 Q -124 -36 -130 -4 Q -142 -15 -154 -25 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-  </g>
-
-  <!-- Main Mast (Grand mât central) -->
-  <g id="main-mast">
-    <rect x="-9" y="-204" width="9.5" height="236" rx="4" fill="{hull}" stroke="{outline}" stroke-width="3.8"/>
-    <!-- Main Pirate Flag -->
-    <g transform="translate(0, -201)">
-      <g id="pirate-flag" class="flag-wave">
-        <path d="M 0 0 C 11 -7, 21 4, 34 -2 C 25 6, 18 13, 0 13 Z"
-              fill="#3d384f" stroke="{outline}" stroke-width="2.8" stroke-linejoin="round"/>
-      </g>
-    </g>
-
-    <!-- Main Topgallant Sail (Voile haute) -->
-    <path d="M -22 -171 Q -4 -176 14 -179 Q 8 -160 16 -145 Q -5 -151 -26 -144 Q -30 -158 -22 -171 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.6" stroke-linejoin="round"/>
-    <line x1="-28" y1="-170" x2="18" y2="-180" stroke="{outline}" stroke-width="4.6" stroke-linecap="round"/>
-    <line x1="-28" y1="-170" x2="18" y2="-180" stroke="{hull}" stroke-width="1.8" stroke-linecap="round"/>
-
-    <!-- Main Topsail (Voile intermédiaire) -->
-    <path d="M -32 -138 Q -4 -144 24 -147 Q 15 -120 26 -97 Q -5 -106 -36 -96 Q -44 -118 -32 -138 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M -16 -141 Q -22 -120 -15 -100" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <path d="M 6 -144 Q 1 -121 8 -100" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <line x1="-38" y1="-137" x2="29" y2="-148" stroke="{outline}" stroke-width="5.2" stroke-linecap="round"/>
-    <line x1="-38" y1="-137" x2="29" y2="-148" stroke="{hull}" stroke-width="2.1" stroke-linecap="round"/>
-
-    <!-- Main Crow's Nest (Hune) -->
-    <g stroke="{outline}" stroke-width="2.8" stroke-linejoin="round">
-      <path d="M -20 -99 Q -4 -102 12 -99 L 8 -84 Q -4 -86 -16 -84 Z" fill="{hull}"/>
-      <path d="M -20 -95 Q -4 -98 12 -95" fill="none" stroke-width="2"/>
-      <line x1="-9" y1="-99" x2="-8" y2="-85" stroke-width="1.8"/>
-      <line x1="1" y1="-99" x2="0" y2="-85" stroke-width="1.8"/>
-      <ellipse cx="-4" cy="-84" rx="11" ry="2.6" fill="{hull_dark}"/>
-    </g>
-
-    <!-- Main Course Sail (Grand-voile basse) -->
-    <path d="M -46 -72 Q -4 -79 36 -82 Q 24 -40 38 -2 Q -4 -14 -50 -2 Q -59 -38 -46 -72 Z"
-          fill="url(#sail-grad-main)" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M -22 -75 Q -30 -40 -22 -8" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <path d="M 10 -79 Q 4 -40 12 -7" fill="none" stroke="{outline}" stroke-width="1.4" opacity="0.35"/>
-    <line x1="-54" y1="-71" x2="42" y2="-83" stroke="{outline}" stroke-width="6" stroke-linecap="round"/>
-    <line x1="-54" y1="-71" x2="42" y2="-83" stroke="{hull}" stroke-width="2.5" stroke-linecap="round"/>
-
-    {emblem}
-  </g>
-
-  <!-- Deck Bulkhead, Railings, Bowsprit & Ship's Wheel -->
-  <g id="deck-details" stroke="{outline}" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Ship's Wheel (Barre à roue sur la dunette) -->
-    <g transform="translate(55, 2)">
-      <circle cx="0" cy="0" r="8.5" fill="none" stroke="{hull}" stroke-width="3.2"/>
-      <circle cx="0" cy="0" r="8.5" fill="none" stroke="{outline}" stroke-width="1.8"/>
-      <circle cx="0" cy="0" r="2.2" fill="{outline}"/>
-      <line x1="-11.5" y1="0" x2="11.5" y2="0" stroke-width="1.8"/>
-      <line x1="0" y1="-11.5" x2="0" y2="11.5" stroke-width="1.8"/>
-      <line x1="-8" y1="-8" x2="8" y2="8" stroke-width="1.8"/>
-      <line x1="-8" y1="8" x2="8" y2="-8" stroke-width="1.8"/>
-    </g>
-
-    <!-- Forecastle Railing & Front Deck Bulkhead (ferme totalement la jonction beaupré / pont) -->
-    <g>
-      {fore_posts}
-      <line x1="-134" y1="-4" x2="-50" y2="2" stroke="{outline}" stroke-width="5.6"/>
-      <line x1="-134" y1="-4" x2="-50" y2="2" stroke="{hull}" stroke-width="2.6"/>
-      <path d="M -133 6 L -102 8 L -102 24 L -144 24 Z" fill="{hull}" stroke-width="3.4"/>
-      <path d="M -133 6 L -102 8 L -102 24 L -144 24 Z" fill="{hull_dark}" opacity="0.28" stroke="none"/>
-      <line x1="-135" y1="12" x2="-106" y2="14" stroke-width="2" opacity="0.65"/>
-    </g>
-
-    <!-- Quarterdeck Railing (Bastingage arrière) -->
-    <g>
-      {aft_posts}
-      <line x1="80" y1="-10" x2="138" y2="-21" stroke="{outline}" stroke-width="5.6"/>
-      <line x1="80" y1="-10" x2="138" y2="-21" stroke="{hull}" stroke-width="2.6"/>
-    </g>
-
-    <!-- Bowsprit (Beaupré émergeant du château avant, avec colliers métalliques perpendiculaires) -->
-    <g id="bowsprit">
-      <path d="M -132 22 L -223 -21 L -219 -28 L -124 13 Z" fill="{hull}" stroke="{outline}" stroke-width="3.8"/>
-      {bowsprit_bands_svg}
+    <!-- Balancines hautes (derrière les mâts et les hunes) -->
+    <g stroke-width="1.9">
+      <!-- Hunier de misaine -->
+      <line x1="-161" y1="-204" x2="-126" y2="-238"/>
+      <line x1="-90" y1="-217" x2="-126" y2="-238"/>
+      <!-- Perroquet & hunier de grand-mât -->
+      <line x1="-40" y1="-261" x2="-6" y2="-288"/>
+      <line x1="25" y1="-272" x2="-6" y2="-288"/>
+      <line x1="-55" y1="-214" x2="-6" y2="-262"/>
+      <line x1="39" y1="-227" x2="-6" y2="-262"/>
+      <!-- Hunier d'artimon (tête de mât distincte de la drisse de pic) -->
+      <line x1="59" y1="-182" x2="96" y2="-224"/>
+      <line x1="129" y1="-193" x2="96" y2="-224"/>
     </g>
   </g>
 
-  <!-- Hull, Rudder, Figurehead, Anchor, Cannons & Stern -->
-  <g id="hull">
-    <!-- Rudder (Gouvernail arrière) -->
-    <path d="M 101 52 L 122 48 Q 124 72 118 91 L 98 91 Z"
-          fill="{hull}" stroke="{outline}" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M 101 52 L 122 48 Q 124 72 118 91 L 98 91 Z"
-          fill="{hull_dark}" opacity="0.35" stroke="none"/>
-    <rect x="100" y="65" width="18" height="4.2" rx="1.2" fill="#6f788c" stroke="{outline}" stroke-width="1.8"/>
-    <rect x="98" y="79" width="18" height="4.2" rx="1.2" fill="#6f788c" stroke="{outline}" stroke-width="1.8"/>
-
-    <!-- Main Hull Body -->
-    <path d="M -154 12
-             C -136 22, -120 20, -108 6
-             L -52 12
-             C -40 24, 16 26, 36 14
-             L 56 4
-             L 82 -4
-             L 134 -14
-             C 138 -4, 134 16, 126 36
-             C 116 58, 108 78, 96 91
-             L -96 91
-             C -128 91, -146 58, -154 12 Z"
-          fill="{hull}" stroke="{outline}" stroke-width="4.5" stroke-linejoin="round"/>
-
-    <!-- Lower Hull Shading -->
-    <path d="M -132 62 C -58 72, 40 72, 112 56 C 106 72, 100 84, 94 90 L -94 90 C -114 90, -124 78, -132 62 Z"
-          fill="{hull_dark}" opacity="0.52"/>
-
-    <!-- Upper Trim Rail Molding -->
-    <path d="M -150 18 C -134 28, -118 26, -106 13 L -54 19 C -40 31, 18 33, 38 21 L 58 11 L 84 3 L 134 -7"
-          fill="none" stroke="{outline}" stroke-width="3" opacity="0.85"/>
-
-    <!-- Wood Plank Lines -->
-    <path d="M -144 38 C -64 48, 36 48, 122 30" fill="none" stroke="{outline}" stroke-width="2.4" opacity="0.65"/>
-    <path d="M -134 60 C -58 70, 38 70, 112 52" fill="none" stroke="{outline}" stroke-width="2.4" opacity="0.65"/>
-    <path d="M -118 76 C -48 84, 38 84, 102 72" fill="none" stroke="{outline}" stroke-width="2" opacity="0.55"/>
-
-    <!-- Carved Bow Scroll Figurehead & Beakhead Rail (même bois que la coque) -->
-    <g id="figurehead" stroke="{outline}" stroke-linecap="round" stroke-linejoin="round">
-      <!-- Beakhead rail struts -->
-      <line x1="-144" y1="21" x2="-141" y2="35" stroke-width="2.6"/>
-      <line x1="-134" y1="24" x2="-132" y2="37" stroke-width="2.6"/>
-      <line x1="-123" y1="26" x2="-122" y2="38" stroke-width="2.6"/>
-      <!-- Lower cheek rail -->
-      <path d="M -154 24 Q -138 40 -113 40 L -113 34 Q -136 34 -150 19 Z"
+  <!-- Coque intérieure & gaillard tribord (derrière les mâts) -->
+  <g id="hull-interior" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <g id="forecastle-far">
+      <path d="M -182,-16
+               C -182,-20 -164,-21.5 -140,-21
+               L -98,-19.5
+               L -72,-5.5
+               L -172,-7.5 Z"
             fill="{hull}" stroke-width="2.6"/>
-      <!-- Clean geometric fiddlehead scroll silhouette -->
-      <path d="M -142 46
-               C -160 42, -174 28, -174 13
-               C -174 3, -165 -2, -156 2
-               C -149 5, -148 15, -153 22
-               C -150 28, -146 33, -141 37 Z"
-            fill="{hull}" stroke-width="3.2"/>
-      <!-- Single crisp spiral groove -->
-      <path d="M -144 39
-               C -158 35, -167 24, -167 13
-               C -167 6, -161 4, -156 8
-               C -153 11, -154 16, -158 17
-               C -161 17, -162 13, -159 12"
-            fill="none" stroke-width="2.4"/>
+      {fc_far_balusters}
+      <path d="M -170,-34.8
+               C -160,-35.6 -148,-35.4 -136,-34.8
+               L -100,-33.0
+               A 2.2,2.2 0 0,1 -100,-28.6
+               L -136,-30.4
+               C -148,-31.0 -160,-31.2 -170,-30.4 Z"
+            fill="{hull}" stroke-width="2.6"/>
     </g>
 
-    <!-- Belaying Pin Racks (Râteliers de cabillots) -->
-    {pinracks_svg}
+    <path d="M -68,3
+             C -20,6 24,6 49,3
+             L 56,18
+             L -68,18 Z"
+          fill="{hull}" stroke-width="2.8"/>
+    <path d="M -66,10 C -20,12 22,12 49,10" fill="none" stroke-width="2.0"/>
+    <path d="M -68,3 C -20,6 24,6 49,3 L 49,7 C 24,10 -20,10 -68,7 Z"
+          fill="{hull}" stroke-width="2.4"/>
 
-    <!-- Anchor (Ancre à l'avant) -->
-    <g transform="translate(-98, 42)" stroke="{outline}" stroke-linecap="round" stroke-linejoin="round">
-      <!-- Contours noirs (couche externe) -->
-      <circle cx="0" cy="-19" r="4" fill="none" stroke-width="4.8"/>
-      <line x1="0" y1="-15" x2="0" y2="16" stroke-width="6.4"/>
-      <line x1="-7" y1="-8" x2="7" y2="-8" stroke-width="5.4"/>
-      <path d="M -12 7 C -11 19, 11 19, 12 7" fill="none" stroke-width="5.8"/>
-      <polygon points="-14,6 -9,4 -10,10" fill="{outline}" stroke-width="2.4"/>
-      <polygon points="14,6 9,4 10,10" fill="{outline}" stroke-width="2.4"/>
-      <!-- Corps gris métallique (couche interne) -->
-      <circle cx="0" cy="-19" r="4" fill="none" stroke="#9aa5b8" stroke-width="2.0"/>
-      <line x1="0" y1="-15" x2="0" y2="16" stroke="#9aa5b8" stroke-width="3.0"/>
-      <line x1="-7" y1="-8" x2="7" y2="-8" stroke="#9aa5b8" stroke-width="2.2"/>
-      <path d="M -12 7 C -11 19, 11 19, 12 7" fill="none" stroke="#9aa5b8" stroke-width="2.6"/>
-      <polygon points="-14,6 -9,4 -10,10" fill="#9aa5b8" stroke="none"/>
-      <polygon points="14,6 9,4 10,10" fill="#9aa5b8" stroke="none"/>
-    </g>
-
-    <!-- 7 Gunports & Cannons -->
-    {gunports_svg}
-
-    <!-- Stern Porthole -->
-    <circle cx="68" cy="22" r="5.5" fill="{outline}"/>
-    <circle cx="68" cy="22" r="2.6" fill="#52576a"/>
-
-    <!-- Stern Cabin Gallery & 3 Arched Windows -->
-    <path d="M 88 8 L 135 -1 L 130 33 L 84 40 Z"
-          fill="{hull}" stroke="{outline}" stroke-width="3.6" stroke-linejoin="round"/>
-    <path d="M 88 8 L 135 -1 L 130 33 L 84 40 Z"
-          fill="{hull_dark}" opacity="0.28" stroke="none"/>
-    <!-- Gallery roof overhang & lower sill -->
-    <path d="M 86 9 L 137 -2 L 135 -7 L 89 3 Z" fill="{hull}" stroke="{outline}" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M 82 39 L 132 31 L 128 38 L 85 45 Z" fill="{hull}" stroke="{outline}" stroke-width="2.6" stroke-linejoin="round"/>
-    <g stroke="{outline}" stroke-width="2.4" stroke-linejoin="round">
-      <path d="M 91 32 L 91 17 Q 96 10 102 15 L 102 31 Z" fill="#3a3042"/>
-      <path d="M 105 30 L 105 15 Q 110 8 116 13 L 116 29 Z" fill="#3a3042"/>
-      <path d="M 119 28 L 119 13 Q 124 7 129 12 L 129 27 Z" fill="#3a3042"/>
-    </g>
-
-    <!-- Glowing Windows & Stern Lantern -->
-    <g opacity="{lantern_opacity}">
-      <!-- Windows warm glow -->
-      <path d="M 92 31 L 92 17 Q 96 11 101 15 L 101 30 Z" fill="#ffe082"/>
-      <path d="M 106 29 L 106 15 Q 110 9 115 13 L 115 28 Z" fill="#ffe082"/>
-      <path d="M 120 27 L 120 13 Q 124 8 128 12 L 128 26 Z" fill="#ffe082"/>
-      <!-- Window mullions -->
-      <g stroke="{outline}" stroke-width="1.6">
-        <line x1="96.5" y1="12" x2="96.5" y2="31"/>
-        <line x1="91.5" y1="22" x2="101.5" y2="21"/>
-        <line x1="110.5" y1="10" x2="110.5" y2="29"/>
-        <line x1="105.5" y1="20" x2="115.5" y2="19"/>
-        <line x1="124" y1="9" x2="124" y2="27"/>
-        <line x1="119.5" y1="18" x2="128.5" y2="17"/>
-      </g>
-      <!-- Stern Lantern -->
-      <circle cx="134" cy="-26" r="14" fill="#ffbe55" opacity="0.34"/>
-      <path d="M 129 -31 L 139 -31 L 137 -20 L 131 -20 Z"
-            fill="#fff2ad" stroke="{outline}" stroke-width="2.4" stroke-linejoin="round"/>
-      <path d="M 128 -31 L 134 -38 L 140 -31 Z"
-            fill="#3d384f" stroke="{outline}" stroke-width="2.2" stroke-linejoin="round"/>
-      <line x1="134" y1="-20" x2="134" y2="-13" stroke="{outline}" stroke-width="2.8"/>
+    <g id="deck-far-perspective">
+      <path d="M 81,-18 C 88,-24 94,-35 103,-39 L 179,-57 L 180,-34 L 78,-6 Z"
+            fill="{hull}" stroke-width="2.8"/>
+      <path d="M 101,-40 L 160,-54 L 160,-44 L 101,-30 Z"
+            fill="{hull_dark}" stroke-width="2.2"/>
+      <g>{poop_far_posts}</g>
+      <path d="M 155,-47 C 160,-68 178,-68 184,-50 L 155,-44 Z"
+            fill="{hull}" stroke-width="2.8"/>
+      <path d="M 158,-51 C 164,-63 175,-63 180,-50" fill="none" stroke-width="2.2"/>
+      <path d="M 79,-17
+               C 87,-23 93,-38 103,-49
+               L 158,-61.5
+               L 159,-56.5
+               L 105,-44
+               C 96,-34 90,-19 83,-13 Z"
+            fill="{hull}" stroke-width="2.8"/>
     </g>
   </g>
-  {wake_svg}
-</g>"""
 
+  <!-- Mâts, hunes & pavillons (entre coque intérieure et extérieure) -->
+  <g id="masts" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <polygon points="-131,-6 -121,-6 -123.5,-246 -128.5,-246" fill="{hull}" stroke-width="3.2"/>
+    <polygon points="-12,18 0,18 -3.2,-296 -8.8,-296" fill="{hull}" stroke-width="3.4"/>
+    <rect x="-12.2" y="-13" width="12.4" height="7.5" rx="1.2" fill="{iron}" stroke-width="2.4"/>
+    <polygon points="92,-14 101,-14 98.5,-228 94.5,-228" fill="{hull}" stroke-width="3.2"/>
+
+    <path d="M -126,-244 C -112,-250 -102,-234 -84,-242 C -94,-230 -108,-228 -126,-228 Z"
+          fill="{flag_col}" stroke-width="2.6"/>
+    <path d="M -6,-294 C 12,-302 22,-282 44,-290 C 32,-276 14,-274 -6,-276 Z"
+          fill="{flag_col}" stroke-width="2.8"/>
+    <path d="M 96,-226 C 110,-232 118,-218 136,-224 C 126,-212 112,-210 96,-212 Z"
+          fill="{flag_col}" stroke-width="2.6"/>
+
+    <g id="crows-nest-fore">
+      <path d="M -144,-158 L -108,-161 L -113,-141 L -139,-139 Z" fill="{hull}" stroke-width="3.0"/>
+      <line x1="-142" y1="-149" x2="-110" y2="-151" stroke-width="2.2"/>
+      <line x1="-132" y1="-158" x2="-131" y2="-140" stroke-width="1.8"/>
+      <line x1="-120" y1="-159" x2="-121" y2="-141" stroke-width="1.8"/>
+    </g>
+
+    <g id="crows-nest-main">
+      <path d="M -26,-162 L 14,-165 L 9,-143 L -21,-141 Z" fill="{hull}" stroke-width="3.2"/>
+      <line x1="-24" y1="-152" x2="12" y2="-154" stroke-width="2.2"/>
+      <line x1="-13" y1="-162" x2="-12" y2="-142" stroke-width="1.8"/>
+      <line x1="1" y1="-163" x2="0" y2="-143" stroke-width="1.8"/>
+    </g>
+
+    <rect x="87" y="-131" width="19" height="8" rx="2" fill="{hull}" stroke-width="2.6"/>
+  </g>
+
+  <!-- Gaillard avant courbe (devant le mât de misaine), oreille arrière & beaupré -->
+  <g id="forecastle-near-and-bowsprit" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M -185,-16
+             C -187,-5 -188,2 -192,8
+             L -152,8
+             L -152,-10
+             C -168,-11 -181,-13 -185,-16 Z"
+          fill="{hull}" stroke-width="3.0"/>
+    <path d="M -181,-11 C -182,-5 -183,0 -185,5" fill="none" stroke-width="2.2"/>
+
+    <g id="forecastle-railing-near">
+      <path d="M -185,-18.5
+               C -183,-13.5 -170,-11.5 -150,-10.2
+               L -72,-5.0
+               L -72,-1.0
+               L -152,-6.5
+               C -172,-7.8 -186,-10.5 -187,-16.5 Z"
+            fill="{hull}" stroke-width="2.4"/>
+      {fc_near_balusters}
+      <path d="M -170,-34.8
+               C -180,-34.2 -186,-32.2 -186,-28.5
+               C -186,-22.5 -168,-21.2 -148,-19.8
+               L -72,-14.6
+               A 2.4,2.4 0 0,0 -72,-19.4
+               L -148,-24.6
+               C -166,-25.8 -179,-26.8 -179.5,-29.2
+               C -179.8,-30.6 -175,-31.0 -170,-30.4"
+            fill="{hull}" stroke="{ink}" stroke-width="2.6"/>
+      <rect x="-171.6" y="-33.6" width="3.8" height="2.4" fill="{hull}" stroke="none"/>
+    </g>
+
+    <!-- Oreille arrière du renard isolée derrière le beaupré -->
+    <g id="figurehead-back-ear">
+      <polygon points="-210,-14 -201,-29 -197,-11" fill="{hull}" stroke-width="3.0"/>
+    </g>
+
+    <g id="bowsprit">
+      <path d="M -154.8,0.4
+               L -286.4,-70.6
+               A 3.1,3.1 0 1,0 -289.6,-65.4
+               L -161.2,11.6 Z"
+            fill="{hull}" stroke-width="3.4"/>
+      {bowsprit_hoops_svg}
+    </g>
+  </g>
+
+  <!-- Demi-pont (barre à roue 3/4, cloison avec porte cintrée & garde-corps) -->
+  <g id="quarterdeck-structure" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <g id="ships-wheel">
+      <path d="M 70,-20 L 78,-20 L 80,-5 L 68,-5 Z" fill="{hull}" stroke-width="2.6"/>
+      <g fill="none" stroke-width="2.6">{wheel_spokes}</g>
+      <ellipse cx="{wheel_cx:.1f}" cy="{wheel_cy:.1f}" rx="{wheel_rx:.1f}" ry="{wheel_ry:.1f}"
+               fill="none" stroke="{ink}" stroke-width="5.6"/>
+      <ellipse cx="{wheel_cx:.1f}" cy="{wheel_cy:.1f}" rx="{wheel_rx:.1f}" ry="{wheel_ry:.1f}"
+               fill="none" stroke="{hull}" stroke-width="2.2"/>
+      <ellipse cx="{wheel_cx:.1f}" cy="{wheel_cy:.1f}" rx="3.0" ry="3.6"
+               fill="{hull}" stroke="{ink}" stroke-width="2.2"/>
+    </g>
+
+    <path d="M 44,16 L 44,-2 L 73,2 L 73,16 Z" fill="{hull}" stroke-width="2.8"/>
+    <path d="M 49,15 L 49,5.5 A 4.5,5.0 0 0,1 58,5.5 L 58,15 Z" fill="{hull_dark}" stroke-width="2.4"/>
+
+    <g>{qdeck_front_posts}</g>
+    <path d="M 43,-12.5 L 72,-9.5 L 72,-4.5 L 43,-7.5 Z" fill="{hull}" stroke-width="2.6"/>
+  </g>
+
+  <!-- Fanal de poupe -->
+  <g id="stern-lantern" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="188" cy="-71" r="14.5" fill="{lantern_glow}" fill-opacity="{halo_op:.3f}" stroke="none"/>
+    <path d="M 181,-57 L 187,-62" fill="none" stroke-width="2.8"/>
+    <polygon points="183,-64 193,-64 195,-77 181,-77" fill="#463E33" stroke-width="2.4"/>
+    <polygon points="183,-64 193,-64 195,-77 181,-77" fill="{lantern_glow}" fill-opacity="{lantern_op:.3f}" stroke="none"/>
+    <line x1="188" y1="-77" x2="188" y2="-64" stroke-width="1.8"/>
+    <polygon points="183,-64 193,-64 195,-77 181,-77" fill="none" stroke-width="2.4"/>
+    <path d="M 179,-77 L 188,-84 L 197,-77 Z" fill="{iron_dark}" stroke-width="2.4"/>
+    <rect x="182" y="-64" width="12" height="3.5" rx="1" fill="{iron_dark}" stroke-width="2.2"/>
+  </g>
+
+  <!-- Coque extérieure (#hull) -->
+  <g id="hull" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <g id="rudder">
+      <path d="M 140,36 L 154,32 L 160,74 Q 158,82 146,82 L 136,82 Z"
+            fill="{hull}" stroke-width="3.6"/>
+      <rect x="137" y="47" width="19" height="4.5" rx="1" fill="{iron_dark}" stroke-width="2.2"/>
+      <rect x="135" y="64" width="22" height="4.5" rx="1" fill="{iron_dark}" stroke-width="2.2"/>
+    </g>
+
+    <path d="M -212,-6
+             C -194,8 -176,10 -164,1
+             C -158,-3 -154,-8 -151,-9
+             L -70,-2
+             C -64,7 -60,15 -52,15
+             L 55,15
+             C 62,15 65,6 70,-4
+             C 73,-9 79,-10 92,-12
+             C 103,-14 108,-21 114,-35
+             L 183,-51
+             L 186,-42
+             L 174,16
+             C 167,24 156,28 150,42
+             C 144,58 140,74 134,82
+             L -126,82
+             C -152,82 -172,62 -184,38
+             C -194,18 -204,6 -212,-6 Z"
+          fill="{hull}" stroke-width="4.2"/>
+
+    <g id="poop-near-railing">
+      <path d="M 115,-23 L 179,-39 L 181,-48 L 117,-33 Z" fill="{hull_dark}" stroke-width="2.4"/>
+      {poop_near_posts}
+    </g>
+
+    <path d="M -166,10 C -96,26 30,28 118,18" fill="none" stroke-width="2.2"/>
+    <path d="M -182,42 C -100,56 36,56 148,37" fill="none" stroke-width="2.8"/>
+    <path d="M -172,56 C -94,69 40,69 142,55" fill="none" stroke-width="2.6"/>
+    <path d="M -158,68 C -82,78 44,78 136,68" fill="none" stroke-width="2.0"/>
+
+    <g id="bow-rails">
+      <rect x="-199" y="2" width="4.4" height="14" fill="{hull}" stroke-width="2.2"/>
+      <rect x="-187" y="7" width="4.6" height="15" fill="{hull}" stroke-width="2.2"/>
+      <rect x="-175" y="9" width="4.6" height="16" fill="{hull}" stroke-width="2.2"/>
+      <path d="M -206,10
+               C -190,20 -172,25 -150,27
+               A 2.6,2.6 0 0,1 -150,32.2
+               C -173,30.2 -192,24.8 -208,14.8 Z"
+            fill="{hull}" stroke-width="2.8"/>
+    </g>
+
+    <path d="M -213,-8
+             C -194,7 -174,8 -161,-4
+             C -157,-8 -154,-11 -151,-11
+             L -68,-3
+             C -62,6 -58,14 -51,14
+             L 54,14
+             C 60,14 63,6 68,-5
+             C 71,-11 78,-12 91,-14
+             C 101,-16 106,-23 113,-37
+             L 185,-54
+             L 186,-48
+             L 116,-31
+             C 110,-18 103,-10 92,-8
+             C 80,-6 75,-5 72,1
+             C 67,12 63,20 53,20
+             L -52,20
+             C -62,20 -66,11 -72,3
+             L -148,-4.5
+             C -152,0 -156,5 -162,9
+             C -177,17 -198,13 -215,-2 Z"
+          fill="{hull}" stroke-width="2.8"/>
+
+    <path d="M 118,18 L 173,10 L 168,21 L 122,25 Z"
+          fill="{hull_dark}" stroke-width="2.4"/>
+
+    <!-- Tête et oreille avant du renard (devant le beaupré) -->
+    <g id="figurehead">
+      <path d="M -215,12
+               C -215,24 -203,35 -189,33
+               C -194,25 -199,18 -201,8 Z"
+            fill="{hull}" stroke-width="3.2"/>
+      <path d="M -237,-14
+               L -220,-17
+               L -208,-30
+               L -202,-11
+               C -196,-5 -196,6 -202,14
+               L -217,15
+               L -212,5
+               L -224,1
+               L -235,-7 Z"
+            fill="{hull}" stroke-width="3.4"/>
+      <path d="M -224,-3 Q -214,-2 -206,-6" fill="none" stroke-width="2.2"/>
+      <path d="M -221,-11 L -215,-12" fill="none" stroke-width="2.4"/>
+      <circle cx="-235.5" cy="-13.5" r="2.2" fill="{ink}" stroke="none"/>
+    </g>
+
+    <g id="anchor" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="-126" cy="5.0" r="6.2" fill="{hull}" stroke-width="2.6"/>
+      <circle cx="-126" cy="5.0" r="3.0" fill="{hull_dark}" stroke-width="2.0"/>
+      <line x1="-126" y1="6.0" x2="-126" y2="14.0" stroke="{ink}" stroke-width="5.2"/>
+      <line x1="-126" y1="6.0" x2="-126" y2="14.0" stroke="{hull}" stroke-width="1.8"/>
+      <circle cx="-126" cy="15.8" r="3.8" fill="none" stroke="{ink}" stroke-width="4.4"/>
+      <circle cx="-126" cy="15.8" r="3.8" fill="none" stroke="{iron}" stroke-width="1.8"/>
+      <path d="M -126,19 L -126,46
+               M -135,24.5 L -117,24.5
+               M -140,34 C -139,43 -131,47 -126,49 C -121,47 -113,43 -112,34"
+            fill="none" stroke="{ink}" stroke-width="6.8"/>
+      <path d="M -126,19 L -126,46
+               M -135,24.5 L -117,24.5
+               M -140,34 C -139,43 -131,47 -126,49 C -121,47 -113,43 -112,34"
+            fill="none" stroke="{iron}" stroke-width="2.8"/>
+      <circle cx="-135.5" cy="24.5" r="2.3" fill="{iron}" stroke="{ink}" stroke-width="2.0"/>
+      <circle cx="-116.5" cy="24.5" r="2.3" fill="{iron}" stroke="{ink}" stroke-width="2.0"/>
+      <polygon points="-145,36 -140,29 -136,37" fill="{iron}" stroke-width="2.2"/>
+      <polygon points="-107,36 -112,29 -116,37" fill="{iron}" stroke-width="2.2"/>
+    </g>
+
+    <g id="cannons">
+      {cannons_svg}
+    </g>
+
+    <g id="porthole">
+      <circle cx="96" cy="3" r="6.5" fill="{hull}" stroke-width="2.6"/>
+      <circle cx="96" cy="3" r="3.4" fill="{hull_dark}" stroke-width="2.2"/>
+    </g>
+
+    <g id="stern-cabin">
+      <path d="M 118,-14 L 179,-27 L 175,13 L 114,21 Z"
+            fill="{hull}" stroke-width="3.4"/>
+      <path d="M 117,-15
+               C 119,-23 125,-26 134,-28
+               L 181,-38
+               L 182,-27
+               L 117,-14 Z"
+            fill="{hull}" stroke-width="3.0"/>
+      <path d="M 114,-11 L 183,-25 L 182,-29 L 114,-15 Z"
+            fill="{hull}" stroke-width="2.4"/>
+      <path d="M 112,18 L 177,10 L 176,16 L 112,24 Z"
+            fill="{hull}" stroke-width="2.8"/>
+      {windows_svg}
+    </g>
+  </g>
+
+  <!-- Haubans bâbord + porte-haubans, caps-de-mouton & cadènes -->
+  <g id="shrouds-near">
+    {shrouds_near_svg}
+  </g>
+
+  <!-- Cordages d'attache des voiles (écoutes & amures nettoyées) -->
+  <g id="sail-rigging" fill="none" stroke="{ink}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Écoutes des focs -->
+    <line x1="-194" y1="-58" x2="-165" y2="-28"/>
+    <line x1="-172" y1="-38" x2="-148" y2="-24"/>
+
+    <!-- Misaine : écoutes basses & écoutes du hunier recalées aux bouts de la basse vergue -->
+    <line x1="-174" y1="-34" x2="-164" y2="-25"/>
+    <line x1="-80" y1="-38" x2="-52" y2="14"/>
+    <line x1="-162" y1="-158" x2="-180.5" y2="-124.5"/>
+    <line x1="-92" y1="-162" x2="-77.5" y2="-138.5"/>
+
+    <!-- Grand-mât : écoutes basses & écoutes supérieures recalées aux bouts des vergues inférieures -->
+    <path d="M -64,-24 Q -46,1 -14,13"/>
+    <path d="M 46,-28 Q 56,-14 68,-7"/>
+    <line x1="-52" y1="-160" x2="-73.5" y2="-133.5"/>
+    <line x1="38" y1="-166" x2="51.5" y2="-142.5"/>
+    <line x1="-38" y1="-222" x2="-55.5" y2="-214.0"/>
+    <line x1="24" y1="-228" x2="38.5" y2="-227.0"/>
+
+    <!-- Artimon : écoutes basses & écoutes du hunier recalées aux bouts de la vergue barrée -->
+    <path d="M 52,-52 Q 72,-40 92,-26"/>
+    <line x1="128" y1="-58" x2="144" y2="-45"/>
+    <line x1="60" y1="-134" x2="50.5" y2="-112.0"/>
+    <line x1="128" y1="-140" x2="136.5" y2="-120.0"/>
+
+    <!-- Brigantine : balancine & écoute de bôme -->
+    <line x1="98" y1="-148" x2="168" y2="-71"/>
+    <line x1="168" y1="-71" x2="174" y2="-54"/>
+  </g>
+
+  <!-- Voile arrière aurique (brigantine + corne + bôme) -->
+  <g id="sail-spanker" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M 98,-122
+             L 161,-175
+             Q 152,-120 166,-71
+             Q 132,-68 98,-65 Z"
+          fill="url(#sail-grad-aft)" stroke-width="3.6"/>
+    <path d="M 96,-121 L 164,-178" fill="none" stroke="{ink}" stroke-width="7.0"/>
+    <path d="M 96,-121 L 164,-178" fill="none" stroke="{hull}" stroke-width="2.4"/>
+    <path d="M 96,-65 L 170,-71" fill="none" stroke="{ink}" stroke-width="7.0"/>
+    <path d="M 96,-65 L 170,-71" fill="none" stroke="{hull}" stroke-width="2.4"/>
+    <g fill="none" stroke="{ink}" stroke-width="1.6">
+      {shroud_mizzen_near_svg}
+    </g>
+  </g>
+
+  <!-- Voiles d'avant (focs amurés sur les cerceaux 4 et 3, guindants alignés sur les étais) -->
+  <g id="sails-jib" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M -167.6,-189.4
+             L -274.4,-64.6
+             Q -232,-64 -194,-58
+             Q -190,-122 -167.6,-189.4 Z"
+          fill="url(#sail-grad-main)" stroke-width="3.6"/>
+    <path d="M -168.7,-146.3
+             L -248.1,-50.4
+             Q -208,-48 -172,-38
+             Q -172,-92 -168.7,-146.3 Z"
+          fill="url(#sail-grad-main)" stroke-width="3.6"/>
+  </g>
+
+  <!-- Voiles carrées -->
+  <g id="sails-square" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M -154,-204
+             L -96,-215
+             Q -106,-188 -92,-162
+             Q -126,-172 -162,-158
+             Q -172,-182 -154,-204 Z"
+          fill="url(#sail-grad-main)" stroke-width="3.6"/>
+    <path d="M -132,-208 Q -144,-184 -138,-164" fill="none" stroke-width="1.6" stroke-opacity="0.45"/>
+    <path d="M -112,-212 Q -122,-186 -114,-166" fill="none" stroke-width="1.6" stroke-opacity="0.45"/>
+    <path d="M -161,-201 L -90,-214 L -91,-220 L -162,-207 Z" fill="{hull}" stroke-width="2.8"/>
+
+    <path d="M -172,-124
+             L -84,-136
+             Q -98,-88 -80,-38
+             Q -126,-50 -174,-34
+             Q -190,-78 -172,-124 Z"
+          fill="url(#sail-grad-main)" stroke-width="3.8"/>
+    <path d="M -144,-128 Q -158,-82 -146,-40" fill="none" stroke-width="1.7" stroke-opacity="0.45"/>
+    <path d="M -112,-132 Q -126,-84 -112,-42" fill="none" stroke-width="1.7" stroke-opacity="0.45"/>
+    <path d="M -180,-121 L -77,-135 L -78,-142 L -181,-128 Z" fill="{hull}" stroke-width="3.0"/>
+
+    <path d="M -34,-262
+             L 20,-271
+             Q 12,-248 24,-228
+             Q -6,-236 -38,-222
+             Q -46,-244 -34,-262 Z"
+          fill="url(#sail-grad-main)" stroke-width="3.4"/>
+    <path d="M -10,-266 Q -18,-246 -12,-230" fill="none" stroke-width="1.5" stroke-opacity="0.45"/>
+    <path d="M -40,-259 L 25,-270 L 24,-275 L -41,-264 Z" fill="{hull}" stroke-width="2.6"/>
+
+    <path d="M -48,-214
+             L 32,-225
+             Q 20,-194 38,-166
+             Q -8,-178 -52,-160
+             Q -64,-188 -48,-214 Z"
+          fill="url(#sail-grad-main)" stroke-width="3.6"/>
+    <path d="M -22,-218 Q -34,-190 -24,-166" fill="none" stroke-width="1.6" stroke-opacity="0.45"/>
+    <path d="M 8,-222 Q -4,-194 8,-170" fill="none" stroke-width="1.6" stroke-opacity="0.45"/>
+    <path d="M -55,-211 L 39,-224 L 38,-230 L -56,-217 Z" fill="{hull}" stroke-width="2.8"/>
+
+    <path d="M -64,-133
+             L 44,-141
+             Q 28,-88 46,-28
+             Q -10,-42 -64,-24
+             Q -82,-78 -64,-133 Z"
+          fill="url(#sail-grad-main)" stroke-width="4.0"/>
+    <path d="M -36,-135 Q -50,-82 -36,-30" fill="none" stroke-width="1.6" stroke-opacity="0.38"/>
+    <path d="M 10,-139 Q -4,-84 12,-33" fill="none" stroke-width="1.6" stroke-opacity="0.38"/>
+    {emblem}
+    <path d="M -73,-130 L 52,-139 L 51,-146 L -74,-137 Z" fill="{hull}" stroke-width="3.2"/>
+
+    <path d="M 66,-182
+             L 124,-191
+             Q 114,-164 128,-140
+             Q 96,-148 60,-134
+             Q 50,-158 66,-182 Z"
+          fill="url(#sail-grad-aft)" stroke-width="3.6"/>
+    <path d="M 94,-186 Q 84,-162 92,-142" fill="none" stroke-width="1.6" stroke-opacity="0.45"/>
+    <path d="M 59,-179 L 130,-190 L 129,-196 L 58,-185 Z" fill="{hull}" stroke-width="2.8"/>
+
+    <path d="M 58,-112
+             L 130,-119
+             Q 118,-88 128,-58
+             Q 90,-66 52,-52
+             Q 42,-82 58,-112 Z"
+          fill="url(#sail-grad-aft)" stroke-width="3.6"/>
+    <path d="M 86,-115 Q 76,-86 84,-59" fill="none" stroke-width="1.6" stroke-opacity="0.42"/>
+    <path d="M 108,-117 Q 100,-88 106,-60" fill="none" stroke-width="1.6" stroke-opacity="0.42"/>
+    <path d="M 51,-109 L 137,-117 L 136,-123 L 50,-115 Z" fill="{hull}" stroke-width="2.8"/>
+  </g>
+
+  {bow_wave_svg}
+</g>"""
 
 def build_stars_group(
     positions: List[Tuple[float, float, float, str]],
@@ -1792,7 +2357,7 @@ def render_scene_svg(
         eff_moon_y,
         moon_phase,
         sail_cx=ship_x,
-        sail_cy=624.0,
+        sail_cy=595.0,
         soft_z=220.0,
     )
 
@@ -1979,25 +2544,29 @@ def render_scene_svg(
       .scroll-640-fast {{ animation: scroll640 9.0s linear infinite; }}
       .scroll-960      {{ animation: scroll960 6.8s linear infinite; }}
 
-      .bow-surge {{
-        transform-box: view-box;
-        transform-origin: -68px 50px;
-        animation: bowSurge 3.4s ease-in-out infinite;
+      .bow-heave {{
+        animation: bowHeave 6.5s ease-in-out infinite;
+      }}
+      .bow-scroll {{
+        animation: bowScroll96 1.65s linear infinite;
       }}
       .wake-flow {{
-        transform-box: view-box;
-        transform-origin: 96px 46px;
-        animation: wakeFlow 3.2s ease-in-out infinite;
+        animation: wakeHeave 4.2s ease-in-out infinite;
       }}
       .spray-pop-a {{
         transform-box: fill-box;
         transform-origin: center;
-        animation: sprayPop 2.4s ease-out infinite;
+        animation: sprayArc 1.9s ease-out infinite;
       }}
       .spray-pop-b {{
         transform-box: fill-box;
         transform-origin: center;
-        animation: sprayPop 2.4s ease-out 1.1s infinite;
+        animation: sprayArc 2.1s ease-out -0.7s infinite;
+      }}
+      .spray-pop-c {{
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: sprayArc 1.75s ease-out -1.2s infinite;
       }}
       .shimmer {{ animation: shimmer 4.2s ease-in-out infinite; }}
       .star-twinkle-a {{ animation: twinkle 4.5s ease-in-out infinite; }}
@@ -2007,9 +2576,18 @@ def render_scene_svg(
         0%, 100% {{ transform: translateY(3px) rotate(-1.8deg); }}
         50%      {{ transform: translateY(-4px) rotate(1.9deg); }}
       }}
-      @keyframes bowSurge {{
-        0%, 100% {{ transform: translateY(0px) scaleY(0.95); }}
-        50%      {{ transform: translateY(-1.5px) scaleY(1.06); }}
+      @keyframes bowHeave {{
+        0%, 100% {{ transform: translateY(-0.8px); }}
+        30%      {{ transform: translateY(-1.8px); }}
+        70%      {{ transform: translateY(1.4px); }}
+      }}
+      @keyframes bowScroll96 {{
+        from {{ transform: translateX(0px); }}
+        to   {{ transform: translateX(96px); }}
+      }}
+      @keyframes wakeHeave {{
+        0%, 100% {{ transform: translateY(0px); opacity: 0.90; }}
+        50%      {{ transform: translateY(1.2px); opacity: 1; }}
       }}
       @keyframes flagWave {{
         0%, 100% {{ transform: scaleX(1) skewY(0deg); }}
@@ -2026,14 +2604,11 @@ def render_scene_svg(
       @keyframes scroll640  {{ from {{ transform: translateX(0px); }} to {{ transform: translateX(640px); }} }}
       @keyframes scroll960  {{ from {{ transform: translateX(0px); }} to {{ transform: translateX(960px); }} }}
       @keyframes shimmer    {{ 0%, 100% {{ opacity: 1; }} 50% {{ opacity: 0.65; }} }}
-      @keyframes sprayPop {{
-        0%   {{ transform: translate(0px, 2px) scale(0.7); opacity: 0; }}
-        35%  {{ opacity: 0.92; }}
-        100% {{ transform: translate(-6px, -9px) scale(1.05); opacity: 0; }}
-      }}
-      @keyframes wakeFlow {{
-        0%, 100% {{ transform: scaleX(0.96) translateY(0px); opacity: 0.88; }}
-        50%      {{ transform: scaleX(1.05) translateY(1.2px); opacity: 1; }}
+      @keyframes sprayArc {{
+        0%   {{ transform: translate(0px, 2px) scale(0.55); opacity: 0; }}
+        25%  {{ transform: translate(3px, -5px) scale(1.00); opacity: 0.88; }}
+        65%  {{ transform: translate(12px, -6px) scale(0.80); opacity: 0.55; }}
+        100% {{ transform: translate(22px, 1px) scale(0.35); opacity: 0; }}
       }}
       @keyframes twinkle {{
         0%, 100% {{ opacity: 1; }}
@@ -2083,9 +2658,9 @@ def render_scene_svg(
   {waves_mid_back}
 
   <!-- 4. Pirate Ship + Stern Wake + Hull-Hugging Bow Wave (waterline clipped behind waves-mid-front) -->
-  <g transform="translate({ship_x:.1f}, 812.9) scale(1.22)">
+  <g transform="translate({ship_x:.1f}, 815.3) scale(1.22)">
     <g class="ship-bob">
-      <g transform="translate(0, -45)">
+      <g transform="translate(0, -65)">
         {ship_svg}
       </g>
     </g>
@@ -2118,7 +2693,7 @@ def parse_utc_datetime(value: str | None) -> dt.datetime:
     """Parse an ISO-8601 timestamp string into a timezone-aware UTC datetime."""
     if not value:
         return dt.datetime.now(dt.timezone.utc)
-    normalized = value.strip().replace("Z", "+00:00")
+    normalized = value.strip().replace("Z", "+00:00").replace("z", "+00:00")
     parsed = dt.datetime.fromisoformat(normalized)
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=dt.timezone.utc)
@@ -2164,8 +2739,20 @@ def _build_http_server(default_ship_x: float) -> type[BaseHTTPRequestHandler]:
                 self.send_error(400, "Invalid moon_phase parameter")
                 return
 
+            bow_offset_raw = qs.get("bow_offset_x", [None])[0]
+            try:
+                bow_offset_x = float(bow_offset_raw) if bow_offset_raw is not None else -60
+            except ValueError:
+                self.send_error(400, "Invalid bow_offset_x parameter")
+                return
+
             if path in ("/pirate-assets/pirate-scene.svg", "/pirate-scene.svg"):
-                svg = render_scene_svg(dt_utc, ship_x=ship_x, moon_phase_override=moon_phase_override)
+                svg = render_scene_svg(
+                    dt_utc,
+                    ship_x=ship_x,
+                    moon_phase_override=moon_phase_override,
+                    bow_offset_x=bow_offset_x,
+                )
             elif path in ("/pirate-assets/pirate-icon.svg", "/pirate-icon.svg"):
                 svg = render_icon_svg()
             else:
@@ -2216,7 +2803,17 @@ def serve_http(host: str, port: int, default_ship_x: float) -> None:
 
 def main() -> None:
     """CLI entry point for file generation or HTTP serving."""
-    env_ship_x = float(os.environ.get("SHIP_X", "960"))
+    try:
+        env_ship_x = float(os.environ.get("SHIP_X") or "960")
+    except ValueError:
+        env_ship_x = 960.0
+    try:
+        env_port = int(os.environ.get("PORT") or "8080")
+    except ValueError:
+        env_port = 8080
+
+    default_base_dir = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+
     parser = argparse.ArgumentParser(
         description="Render Paris-synchronized pirate ship SVGs for Authentik."
     )
@@ -2233,7 +2830,7 @@ def main() -> None:
     parser.add_argument(
         "--port",
         type=int,
-        default=int(os.environ.get("PORT", "8080")),
+        default=env_port,
         help="Bind port for --serve mode (default: 8080)",
     )
     parser.add_argument(
@@ -2252,7 +2849,7 @@ def main() -> None:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=Path(__file__).resolve().parent / "generated",
+        default=default_base_dir / "generated",
         help="Output directory for generated SVGs",
     )
     parser.add_argument(
@@ -2266,6 +2863,12 @@ def main() -> None:
         type=float,
         default=env_ship_x,
         help="Horizontal center of the ship in pirate-scene.svg (default 960; use ~1180 for sidebar_left)",
+    )
+    parser.add_argument(
+        "--bow-offset-x",
+        type=float,
+        default=0.0,
+        help="Horizontal fine-tuning offset for the bow wave in ship-local pixels (default: 0.0)",
     )
     parser.add_argument(
         "--icon-name",
@@ -2283,7 +2886,11 @@ def main() -> None:
         serve_http(args.host, args.port, args.ship_x)
         return
 
-    dt_utc = parse_utc_datetime(args.dt_iso)
+    try:
+        dt_utc = parse_utc_datetime(args.dt_iso)
+    except ValueError as exc:
+        raise SystemExit(f"Paramètre --datetime invalide ({args.dt_iso!r}): {exc}") from exc
+
     alt, az = solar_position(dt_utc)
     m_alt, m_az, m_phase = moon_position_and_phase(dt_utc)
     eff_phase = (args.moon_phase % 1.0) if args.moon_phase is not None else m_phase
@@ -2294,7 +2901,12 @@ def main() -> None:
         if args.mode in ("all", "scene"):
             atomic_write(
                 args.out_dir / args.scene_name,
-                render_scene_svg(dt_utc, ship_x=args.ship_x, moon_phase_override=args.moon_phase),
+                render_scene_svg(
+                    dt_utc,
+                    ship_x=args.ship_x,
+                    moon_phase_override=args.moon_phase,
+                    bow_offset_x=args.bow_offset_x,
+                ),
             )
     except OSError as exc:
         raise SystemExit(f"Erreur lors de l'écriture des SVGs dans {args.out_dir}: {exc}") from exc
