@@ -306,3 +306,25 @@ entries:
         ak-stage-identification form.pf-c-form .pf-c-button.pf-m-primary:hover {
           background-color: var(--ps-sec-bg-hover) !important;
         }
+        
+        /* --- Recalage de la mire à gauche sur desktop pour dégager le bateau --- */
+        @media (min-width: 992px) {
+          .pf-c-login.content_left {
+            justify-content: flex-start !important;
+            justify-items: start !important;
+            padding-inline-start: clamp(1.5rem, 4vw, 4rem) !important;
+          }
+
+          .pf-c-login.content_left .ak-login-container {
+            margin-inline-start: 0 !important;
+            margin-inline-end: auto !important;
+            justify-self: start !important;
+            width: 100% !important;
+            max-width: 26rem !important;
+          }
+
+          .pf-c-login.content_left .pf-c-login__main {
+            width: 100% !important;
+            max-width: 26rem !important;
+          }
+        }
