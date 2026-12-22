@@ -42,7 +42,7 @@ spec:
       containers:
         - name: cilium-bootstrap
           # renovate: datasource=docker depName=alpine/k8s
-          image: alpine/k8s:1.37.4
+          image: alpine/k8s:1.38.0
           env:
             - name: KUBERNETES_SERVICE_HOST
               value: "127.0.0.1"
