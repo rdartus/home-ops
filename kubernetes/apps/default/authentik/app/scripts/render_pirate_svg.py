@@ -1224,6 +1224,67 @@ def build_pirate_ship(
     lantern_op = max(0.0, min(1.0, float(lantern_opacity)))
     halo_op = lantern_op * 0.42
 
+    # Apparition des lanternes suspendues uniquement la nuit
+    night_lantern_op = clamp((lantern_op - 0.25) / 0.70, 0.0, 1.0)
+
+    def _hanging_lantern(
+        x: float,
+        y: float,
+        rope_len: float = 10.0,
+        scale: float = 0.80,
+        sway_cls: str = "lantern-sway-a",
+        bracket_dx: float = 0.0,
+    ) -> str:
+        """Lanterne suspendue au bout d'un fil, design et métal identiques au fanal de poupe."""
+        body_y = rope_len
+        glow_cy = body_y + 6.5 * scale
+        bracket_svg = ""
+        if abs(bracket_dx) > 0.1:
+            bracket_svg = (
+                f'<path d="M {bracket_dx:.1f},0 L 0,0 M {bracket_dx:.1f},3.2 L {bracket_dx * 0.35:.1f},0" '
+                f'fill="none" stroke="{ink}" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>'
+            )
+        return f"""    <g transform="translate({x:.1f}, {y:.1f})">
+      {bracket_svg}
+      <g class="{sway_cls}">
+        <line x1="0" y1="0" x2="0" y2="{body_y:.1f}" stroke="{ink}" stroke-width="1.6" stroke-linecap="round"/>
+        <circle class="lantern-flicker" cx="0" cy="{glow_cy:.1f}" r="{15.0 * scale:.1f}"
+                fill="{lantern_glow}" fill-opacity="{0.38 * night_lantern_op:.3f}" stroke="none"/>
+        <circle class="lantern-flicker" cx="0" cy="{glow_cy:.1f}" r="{8.0 * scale:.1f}"
+                fill="{lantern_glow}" fill-opacity="{0.56 * night_lantern_op:.3f}" stroke="none"/>
+        <g transform="translate(0, {body_y:.1f}) scale({scale:.2f})" stroke="{ink}" stroke-linejoin="round" stroke-linecap="round">
+          <!-- Corps vitré trapézoïdal (évasé en haut comme le fanal de poupe) -->
+          <polygon points="-5.0,1.8 5.0,1.8 3.9,11.2 -3.9,11.2" fill="#463E33" stroke-width="1.9"/>
+          <polygon points="-5.0,1.8 5.0,1.8 3.9,11.2 -3.9,11.2" fill="{lantern_glow}" fill-opacity="{lantern_op:.3f}" stroke="none"/>
+          <line x1="0" y1="1.8" x2="0" y2="11.2" stroke-width="1.3"/>
+          <polygon points="-5.0,1.8 5.0,1.8 3.9,11.2 -3.9,11.2" fill="none" stroke-width="1.9"/>
+          <!-- Chapeau & socle en métal identique au fanal de poupe (iron_dark) -->
+          <path d="M -6.4,1.8 L 0,-3.4 L 6.4,1.8 Z" fill="{iron_dark}" stroke-width="1.9"/>
+          <rect x="-4.5" y="11.2" width="9.0" height="2.8" rx="0.9" fill="{iron_dark}" stroke-width="1.8"/>
+        </g>
+      </g>
+    </g>"""
+
+    if night_lantern_op > 0.01:
+        hanging_lanterns_svg = (
+            f'<g id="night-lanterns" opacity="{night_lantern_op:.3f}">\n'
+            + "\n".join([
+                # 1. Bout du beaupré (pendue librement au fil)
+                _hanging_lantern(-287.0, -68.0, rope_len=14.0, scale=0.86, sway_cls="lantern-sway-a"),
+                # 2. Mât de misaine (au-dessus du gaillard avant)
+                _hanging_lantern(-132.5, -40.5, rope_len=4.0, scale=0.76, sway_cls="lantern-sway-b", bracket_dx=3.5),
+                # 3. Grande hune (au-dessus du bord de la hune, contre le grand-mât)
+                _hanging_lantern(-7.5, -174.5, rope_len=3.5, scale=0.74, sway_cls="lantern-sway-a", bracket_dx=2.5),
+                # 4. Grand-mât bas (au niveau du collier métallique sur le pont principal)
+                _hanging_lantern(-14.5, -19.5, rope_len=4.5, scale=0.78, sway_cls="lantern-sway-b", bracket_dx=3.5),
+                # 5. Mât d'artimon (juste à côté de la barre à roue)
+                _hanging_lantern(91.0, -30.0, rope_len=4.5, scale=0.76, sway_cls="lantern-sway-a", bracket_dx=3.0),
+            ])
+            + "\n  </g>"
+        )
+    else:
+        hanging_lanterns_svg = ""
+
     emblem = build_fox_emblem(-18.0, -83.0, 74.0, tilt_deg=-4.0)
     wake_stern_svg = build_ship_wake_stern(str(pal["foam"]), outline) if include_wake else ""
     bow_wave_svg = (
@@ -2019,6 +2080,7 @@ def build_pirate_ship(
     <path d="M 51,-109 L 137,-117 L 136,-123 L 50,-115 Z" fill="{hull}" stroke-width="2.8"/>
   </g>
 
+  {hanging_lanterns_svg}
   {bow_wave_svg}
 </g>"""
 
@@ -2531,6 +2593,19 @@ def render_scene_svg(
         transform-origin: 0% 50%;
         animation: flagWave 2.8s ease-in-out infinite;
       }}
+      .lantern-sway-a {{
+        transform-box: view-box;
+        transform-origin: 0px 0px;
+        animation: lanternSway 3.8s ease-in-out infinite;
+      }}
+      .lantern-sway-b {{
+        transform-box: view-box;
+        transform-origin: 0px 0px;
+        animation: lanternSway 4.5s ease-in-out -1.4s infinite;
+      }}
+      .lantern-flicker {{
+        animation: lanternFlicker 2.6s ease-in-out infinite;
+      }}
       .cloud-drift-a {{ animation: cloudDrift 48s ease-in-out infinite; }}
       .cloud-drift-b {{ animation: cloudDrift 62s ease-in-out -18s infinite; }}
 
@@ -2575,6 +2650,16 @@ def render_scene_svg(
       @keyframes shipBob {{
         0%, 100% {{ transform: translateY(3px) rotate(-1.8deg); }}
         50%      {{ transform: translateY(-4px) rotate(1.9deg); }}
+      }}
+      @keyframes lanternSway {{
+        0%, 100% {{ transform: rotate(-6.5deg); }}
+        50%      {{ transform: rotate(6.5deg); }}
+      }}
+      @keyframes lanternFlicker {{
+        0%, 100% {{ opacity: 1; }}
+        35%      {{ opacity: 0.78; }}
+        68%      {{ opacity: 0.94; }}
+        82%      {{ opacity: 0.72; }}
       }}
       @keyframes bowHeave {{
         0%, 100% {{ transform: translateY(-0.8px); }}
