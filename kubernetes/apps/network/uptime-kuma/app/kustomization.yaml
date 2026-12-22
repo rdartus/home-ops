@@ -5,8 +5,6 @@ kind: Kustomization
 resources:
   - ./helmrelease.yaml
   - ./pvc-uptime-kuma-conf.yaml
-  # - ./uptime-kuma-auth.yaml
-  # - ./uptime-kuma-secret.yaml
 
 configMapGenerator:
   - name: uptime-kuma-helm-values

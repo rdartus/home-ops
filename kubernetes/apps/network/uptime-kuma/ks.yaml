@@ -12,8 +12,6 @@ spec:
   interval: 7m
   path: ./kubernetes/apps/network/uptime-kuma/app
   dependsOn:
-    - name: vault-secrets-operator
-      namespace: vault
     - name: traefik
       namespace: network
     - name: longhorn-restore

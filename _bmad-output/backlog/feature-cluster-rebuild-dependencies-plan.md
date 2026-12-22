@@ -90,10 +90,10 @@ context: []
 - [x] Replace `database/cnpg` with `database/cnpg-resources` (and add missing `longhorn-restore`, `csi-driver-smb-ressources`, `authentik`, `traefik-resources` deps) across `default/authentik`, `default/dawarich`, `default/mealie`, `default/sonarr`, `default/radarr`, `default/prowlarr`, `default/coder`, `default/immich`, `default/jellyfin`, `default/onlyoffice`, `default/filebrowser`, and `default/paperless` (removing unused `cnpg` from `default/kavita`).
 - [x] Add `dependsOn: default/onlyoffice` (+ `longhorn-restore`) to `default/filebrowser`, `dependsOn: kube-system/kubernetes-replicator` to `cert-manager-issuers` (Axe 3), and `dependsOn: cert-manager/cert-manager-issuers` to `network/piege-cert-sync`.
 
-### Axe 5 — Harden Vault Cold-Start & DR Procedure
-- [ ] Replace silent key-discarding auto-init in `kubernetes/apps/vault/vault/app/vault-config.yaml` with a safe operator-driven / PGP-encrypted init or Transit/KMS auto-unseal + post-Authentik OIDC configuration script.
-- [ ] Add missing `rluptime-kuma` role/policy and `kv-v2/uptime-kuma/config` seed (or clean up `uptime-kuma`'s VaultAuth if unused).
-- [ ] Document the explicit DR toggle sequence (`longhorn-restore` and `pg-restore`) for cold rebuilds with data preservation.
+### Axe 5 — Harden Vault Cold-Start & DR Procedure (done)
+- [x] Replace silent key-discarding auto-init in `kubernetes/apps/vault/vault/app/vault-config.yaml` with PGP-encrypted `vault operator init` (`vault-pgp.b64`, RSA-4096 fingerprint `8A3ABD0AFD6756A6D99B141A2FBAC0A6F37ADB59`, 3 shares / threshold 2 + PGP-encrypted root token written to `/vault/data/init-pgp.json` with `umask 077` and echoed to pod stdout), and split seeding (`bootstrapVault.sh`) and post-Authentik OIDC setup (`configureOidc.sh`) into idempotent scripts reading `VAULT_TOKEN` from stdin.
+- [x] Remove orphaned unused `network/uptime-kuma/app/ddns-updater-{auth,secret}.yaml` (`rluptime-kuma` / `kv-v2/uptime-kuma/config`), clean `uptime-kuma/app/kustomization.yaml`, and drop unused `vault-secrets-operator` dependency from `uptime-kuma/ks.yaml`.
+- [x] Document the end-to-end cold-rebuild & DR procedure (Talos → Cilium → Flux → Vault PGP decrypt/unseal/bootstrap → `longhorn-restore`/`pg-restore` toggles → post-Authentik OIDC & cleanup) in `docs/runbooks/rebuild-cluster.md` and link it from `docs/README.md`.
 
 ### Axe 6 — Automated Guardrails & Graph Simplification
 - [ ] Add `scripts/audit-flux-deps.py` checking: cycles, missing/commented targets, CRD provider ordering (including same-Kustomization HelmRelease+CR traps and `serviceMonitor.enabled: true`), StorageClass & cross-app secret providers, `wait: false` on platform parents, and VaultAuth role coverage.

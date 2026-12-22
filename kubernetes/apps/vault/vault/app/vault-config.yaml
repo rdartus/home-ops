@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: vault-scripts
-  namespace: default
+  namespace: vault
 data:
   default-policy.json: |
 
@@ -412,55 +412,100 @@ data:
     path "kv-v2/data/gitOps" {
       capabilities = ["read"]
     }
+  vault-pgp.b64: >-
+    mQINBGsq/KwBEACdWrv3mup2mnVBwCgF+qjPhF/hka3BSd0OxhY0kDVb8i77rHybnx7aaZ+MV+KRsBukVGpzMjht65moQ/dYHN7v5covQsspIv+LQCy1cyUNhaVcIBuTC3NEjdX1opjYvaOKT0CiKrh/y4sg+geLvBZeDKOHjKtxE8h5sstl5aseX2r1n6h11wCxdL2821IvF/8LX2iEHUF2c/EXd9ZUXILQKedML03xoigfz+gsSny8Xoig2Kf7iiafFrIhthZ8rjkRht7FAy/96HFCKRVolZ8k3gqwCZfnRWu9E9LTtSms/spnceZqw/NbghOHPrwP8nB1zdJ20KSzSxVbP8iOlcUvbg23Fj/3DZCgB8XWz+au4axptvWqeB/3ViB8Q2Et2FYRWqm0Th9jhYkXD4NhbqyzeODCQIokdPiRdUl3dI2yjSz3OKVjc0DB46ux404KFAJC20xEwGkAPxmO1aHe7xw2k4UriHZ+GvXpj3c8n8hOkvdx8ZKAL7qq/sV8cEzy7tvTRsNaspzqSYLRcIevS+/6WrC4fQpht2O7KPDLudyjCoTgIpQuvDdcJIHctHuYkoJAqJEkm8m11txg2RKcjAF66PPaeapzFIi2En4XuVd11V+MuPvFIcRc+ctuMME8t4+EFGaC9inAWaPJz4spRnzHQcmVC1Dfru4O36lXOiWIBQARAQABtCh2YXVsdCBLbHVzdGVyZm94IDxqZWFudm9pdG91aEBnbWFpbC5jb20+iQJOBBMBCgA4FiEEijq9Cv1nVqbZmxQaL7rApvN621kFAmsq/KwCGwMFCwkIBwIGFQoJCAsCBBYCAwECHgECF4AACgkQL7rApvN621mkhQ/+K84zLxmC2RjVLog40MO9vqpyxXnwB56wp+KiMfutiHQ+1a7SU0bcUrzGVpJ/UpJTdtJ0bSI1izAgh7/3mxWno9Zzm3+AurHXbtD6rdNvELptvXfNO7QGW5gOiCr0BEzUo6SEuKR1zdarGVivqCsdzI+/zkFK6B+Gm1PMLN5CfS1ke2q/zqmviUN6hONvUPGGAlZrv3raxJX8MYoa4oFyJjUhRVmjwzgcRYlhaXDCmZ9JzcERZU3E5fZUgKemdqlA+gWo6FfLatAP8z5DcNLqJ0wsAGbHxVRL17+vs1br1owjGXAgayOGvUhA8UDlBX2rXLs0HIP4SE44yNRa7XnSy3uxOrGLjwrg6rzaWSeFz53GTENPUaPPMJwSg/r5EBrHka20qqubyw5KxZqoweVYMhUksw+i77sbo0D8aQc/mdFZsQnpC9xSn8zJphXRhzRK0Wp/sqBE3RJCUGemGYU514C4jwtLD0skak5K6qx3E8ZjeesQVILdqZKVhaxicgKOF7PpeEkScX9z3NdjP5sXdLloFLm2SztiVqycPLNCAyN8mzaSw0vKwfS1mzlHyozBA0u2OKQS0znev74rzS/ril5N6cmsGYweTba6W7qhPk1W2phRVJWB2S0MATYsJci6qKZxGu2BerVat75BwK7UafHxpcsthtwBTXm6lAXoYTa5Ag0Eayr8rAEQALICEJstRwjqxnbtK5bUhONetkUY8qaknH2gU0uE8O3TQB5EojrTSjqpxXzDwbTrXt4n1OXyUIUdVvUlnHczglWB1Vo8sq4TD3ks9p5D0JtmOVB7+KiOoDtNX9asTVCNq8HqVpcHb9KsUmhWI3IPVIPY89FoGn/B5twedBqdaTheaczbrKLGubKRMXvAj9nO+p2jrfCvFTPEFTW4cUKJm1JG95AMHumioCLsTeyhOv2gvMa3iQSm4m0FjiwC53XTmfhiKqH+2BbYq8NTEuobJ70EPBVLzmaWhO+2FzA/YLdGVSUYsO+725FkxLNuLAzGfvFxVxkplNjAa17t50BMkKkp1FVbBFfypGotLKBBAA79X2n6nVKTOezuT+KRFDqw4xDNTSClkwC0ehaKuygXg1h5My12IK6HBY8PAIKa7EoEizvhBwzyEShQokutn7QsnEdrtHf2guGZFRWU4rqCRgZsPjk9hCvd1ReDtKoqqm+zIpyn1OKPQtF8Ihi5B1njC92pVk44xskEt9ompc/eZHq8yIz7vmhTmAjWfD/Ce6hockQ93FzH/uiVpHb8MSXhNrBqyygYRFh1+GtS1QhkLz1iPutBNCT1QCvauD4MrO9eRigmJq611xD0QI9erx//MD81O6q7qGFwqjq4jvDruGgvkCS7LwMM7SZ8ulQWVVD9ABEBAAGJAjYEGAEKACAWIQSKOr0K/WdWptmbFBovusCm83rbWQUCayr8rAIbDAAKCRAvusCm83rbWXpDEACJ9yTAqbeIJtD5z1cNieFP49Hi8B3YaCRUEYdPspjV1exdkRX/JmkmjB0a0oHAaZOKYOtbX0vpz1f6cLfuzWxkyjCPcfplIQfRZu0ClS0e00smeCyLhDje5XmtukgN7+xODxJQiTO8lQUUlFtALQbpRc3PMTFTX7aZ2RozuFBuzAHAMx2j6O8DTINS9eM1DcshA0ThKFIpIs3Mw73LAt9mpt+2bYvWRgAU5EO336hXRBilwDLr1dTfybyqDxm9NiTU0SakHhJBEgwbbUPpC7FtW7BzVowPtVSH/i2y70MifxBFyKbQ/bWAvF1yfwcKcMW9mShAt/4Z+CtNYMDrD/Zu7FPoK2eL+qpLAnnDuCkBVXBPEDa6bwF42HViebxYka4ZhPS27USrNtP4cMqwKxgwSq5PoTIBMKtELHK3P1mabg75K0gK4HeL302lBXCQpKokPV9KfSCOMg7ExIXxmCR07wgmgFPsAG6o6898iRQiHJkqKvOwZ2DPmoOTLnbuEpI9FV27CWaQBQANKa8gGQuCTPDaSiO1J+e4MP8ZBLhoVABWJ+dT8eW6iS28pOoszZc6vtdrA9Lb/7fdXMgrLl5hCKL8sGr90PXBmxKiGFDl6r+/7s3aQmNe4tqqLMPUsC0Qlkb5bZvnAY43vLmhfgTZZ35DOugKm573I6NRn87wlA==
   initScript.sh: |
-
     #!/bin/sh
-    # Three scenarios
-    # * Vault is not running yet
-    # ** Just wait...
-    # * Vault is running but not initialized
-    # ** Exit, it needs to be initialized and unsealed manually
-    # * Vault is running and initialized but sealed
-    # ** Take action and unseal the vault, then exit
-    # * Vault is running, initialized and unsealed
-    # ** all is good, exit
-
-    ALIAS_ADMIN_GROUP_NAME="authentik Admins"
-
+    # postStart hook: on a brand-new uninitialized Vault, initialize with PGP-encrypted
+    # Shamir unseal shares and root token (fingerprint 8A3ABD0AFD6756A6D99B141A2FBAC0A6F37ADB59).
+    # Plaintext keys are never written to disk or logged.
+    set -u
 
     COUNT=1
     LIMIT=60
-    while [ 1 ]
-    do
-      echo "Checking if Vault is up and running (try $COUNT)..."
-      VAULT_STATUS=$(vault status $1 2>&1)
-      EXIT_STATUS=$?
-      echo "Check Vault status"
-      export STATUS=$(vault status | grep 'Initialized' | awk '{print $2}')
-      echo "status vault $STATUS"
-      if [ "$STATUS" = "false" ]; then
-        # Capture init output in memory so unseal keys and root token are never written to disk.
-        INIT_OUTPUT=$(vault operator init -key-shares=3 -key-threshold=2)
+    while [ "$COUNT" -le "$LIMIT" ]; do
+      echo "Checking if Vault is up and running (try $COUNT/$LIMIT)..."
+      VAULT_STATUS=$(vault status 2>&1 || true)
+      STATUS=$(printf '%s\n' "$VAULT_STATUS" | awk '$1 == "Initialized" {print $2; exit}')
+      echo "status vault: ${STATUS:-unknown}"
 
-        UNSEAL_KEY_1=$(printf '%s\n' "$INIT_OUTPUT" | awk '/^Unseal Key 1:/ {print $4}')
-        UNSEAL_KEY_2=$(printf '%s\n' "$INIT_OUTPUT" | awk '/^Unseal Key 2:/ {print $4}')
-        ROOT_TOKEN=$(printf '%s\n' "$INIT_OUTPUT" | awk '/^Initial Root Token:/ {print $4}')
+      if [ "$STATUS" = "true" ]; then
+        echo "Vault already initialized."
+        exit 0
+      elif [ "$STATUS" = "false" ]; then
+        umask 077
+        PGP_KEY="/config/scripts/vault-pgp.b64"
+        INIT_FILE="/vault/data/init-pgp.json"
 
-        echo "Unsealing Vault"
-        vault operator unseal "$UNSEAL_KEY_1"
-        vault operator unseal "$UNSEAL_KEY_2"
+        echo "Initializing Vault with PGP-encrypted unseal keys and root token..."
+        vault operator init \
+          -key-shares=3 \
+          -key-threshold=2 \
+          -pgp-keys="${PGP_KEY},${PGP_KEY},${PGP_KEY}" \
+          -root-token-pgp-key="${PGP_KEY}" \
+          -format=json > "$INIT_FILE"
+        INIT_RC=$?
 
-        echo "Vault init complete."
-        echo "IMPORTANT: Store unseal keys securely out-of-band; keys are not persisted in /var/tmp."
+        if [ "$INIT_RC" -ne 0 ]; then
+          echo "ERROR: vault operator init failed (rc=$INIT_RC)" >&2
+          rm -f "$INIT_FILE"
+          exit "$INIT_RC"
+        fi
 
-        echo "Start configuration"
-        vault login "$ROOT_TOKEN"
-        vault secrets enable kv-v2
-        vault auth enable oidc
+        {
+          echo "=== VAULT PGP-ENCRYPTED INIT OUTPUT (8A3ABD0AFD6756A6D99B141A2FBAC0A6F37ADB59) ==="
+          cat "$INIT_FILE"
+          echo ""
+          echo "=== END VAULT PGP-ENCRYPTED INIT OUTPUT ==="
+          echo "Next steps (see docs/runbooks/rebuild-cluster.md):"
+          echo "  1. Decrypt unseal shares & root token locally with gpg and save shares to Bitwarden."
+          echo "  2. Unseal Vault (2/3 shares) via 'vault operator unseal'."
+          echo "  3. Pipe root token on stdin to /config/scripts/bootstrapVault.sh."
+          echo "  4. Once Authentik is ready, pipe root token on stdin to /config/scripts/configureOidc.sh."
+          echo "  5. Revoke root token and delete /vault/data/init-pgp.json."
+        } > /proc/1/fd/1 2>&1 || true
+
+        exit 0
+      fi
+
+      COUNT=$((COUNT + 1))
+      sleep 1
+    done
+
+    echo "ERROR: Timed out waiting for Vault status after ${LIMIT}s" >&2
+    printf '%s\n' "${VAULT_STATUS:-}" >&2
+    exit 1
+  bootstrapVault.sh: |
+    #!/bin/sh
+    # Idempotent post-unseal Vault seeding script.
+    # Reads VAULT_TOKEN from stdin (never pass the root token as a CLI argument).
+    set -eu
+
+    if [ -z "${VAULT_TOKEN:-}" ]; then
+      IFS= read -r VAULT_TOKEN
+    fi
+    if [ -z "${VAULT_TOKEN:-}" ]; then
+      echo "ERROR: VAULT_TOKEN must be provided on stdin or via environment." >&2
+      exit 1
+    fi
+    export VAULT_TOKEN
+
+    VAULT_STATUS=$(vault status 2>&1 || true)
+    INIT=$(printf '%s\n' "$VAULT_STATUS" | awk '$1 == "Initialized" {print $2; exit}')
+    SEALED=$(printf '%s\n' "$VAULT_STATUS" | awk '$1 == "Sealed" {print $2; exit}')
+    if [ "$INIT" != "true" ] || [ "$SEALED" != "false" ]; then
+      echo "ERROR: Vault must be initialized and unsealed before running bootstrapVault.sh (Initialized=$INIT, Sealed=$SEALED)." >&2
+      exit 1
+    fi
+
+    echo "Enabling secrets engine and Kubernetes auth (idempotent)..."
+    vault secrets list | grep -q '^kv-v2/' || vault secrets enable kv-v2
+    vault auth list | grep -q '^kubernetes/' || vault auth enable kubernetes
+    vault write auth/kubernetes/config kubernetes_host="https://${KUBERNETES_PORT_443_TCP_ADDR}:443"
+
+    echo "Seeding kv-v2 secrets..."
+
         vault kv put kv-v2/ddns-updater/config CONFIG='@/config/cred/ddns-config'
-        vault auth enable kubernetes
-        vault write auth/kubernetes/config kubernetes_host="https://$KUBERNETES_PORT_443_TCP_ADDR:443"
-
         vault kv put kv-v2/ghcr username="@/config/cred/ghcr-username" token="@/config/cred/ghcr-token"
         # vault kv put kv-v2/postgresql/config init-authentik="@/config/cred/init-authentik.sql" init-radarr-log="@/config/cred/init-radarr-log.sql" init-radarr-main="@/config/cred/init-radarr-main.sql" init-sonarr-log="@/config/cred/init-sonarr-log.sql" init-sonarr-main="@/config/cred/init-sonarr-main.sql" init-prowlarr-log="@/config/cred/init-prowlarr-log.sql" init-prowlarr-main="@/config/cred/init-prowlarr-main.sql" init-user-auth="@/config/cred/init-user-auth.sql" init-DB="@/config/cred/init-DB.sql"
         vault kv put kv-v2/postgresql/superuser username="postgres" password="@/config/cred/DB-superuser-password"
@@ -564,21 +609,21 @@ data:
         bound_service_account_names=cluster-cnpg \
         bound_service_account_namespaces=database \
         policies=plccnpg \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlpgsql \
         bound_service_account_names=default \
         bound_service_account_namespaces=database \
         policies=plcpgsql \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlssh \
         bound_service_account_names=default \
         bound_service_account_namespaces=database \
         policies=plcssh \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlbackup \
@@ -599,259 +644,278 @@ data:
         bound_service_account_names=default \
         bound_service_account_namespaces=network \
         policies=plccrowdsec \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlredis \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcredis \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlpgadmin \
         bound_service_account_names=default \
         bound_service_account_namespaces=database \
         policies=plcpgadmin \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlimmich \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcimmich \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlpaperless \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcpaperless \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlghostfolio \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcghostfolio \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlcoder \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plccoder \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlfilebrowser \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcfilebrowser \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlchristmas \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcchristmas \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlrabbitmq \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcrabbitmq \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlonlyoffice \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plconlyoffice \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlddns-updater \
         bound_service_account_names=default \
         bound_service_account_namespaces=network \
         policies=plcddns-updater \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlarr \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcarr \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rldefault \
         bound_service_account_names=default \
-        bound_service_account_namespaces=default,kube-system,longhorn-system\
+        bound_service_account_namespaces=default,kube-system,longhorn-system \
         policies=plcdefault \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlidm \
         bound_service_account_names=authentik,default \
         bound_service_account_namespaces=default \
         policies=plcidm \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlkubeprom \
         bound_service_account_names=default \
         bound_service_account_namespaces=observability \
         policies=plckubeprom \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlwx \
         bound_service_account_names=automate-wx \
         bound_service_account_namespaces=gpu \
         policies=plcwx \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rltandoor \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plctandoor \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlmealie \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcmealie \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlzerossl \
         bound_service_account_names=cert-manager \
         bound_service_account_namespaces=cert-manager \
         policies=plczerossl \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlgitops \
         bound_service_account_names=default \
         bound_service_account_namespaces=kube-system \
         policies=plcgitops \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlscale \
         bound_service_account_names=default \
         bound_service_account_namespaces=network \
         policies=plcscale \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlupsnap \
         bound_service_account_names=default \
         bound_service_account_namespaces=network \
         policies=plcupsnap \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rltrek \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plctrek \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rldawarich \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcdawarich \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rllivres \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plclivres \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlbooks \
         bound_service_account_names=default \
         bound_service_account_namespaces=default \
         policies=plcbooks \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlmosquitto \
         bound_service_account_names=default \
         bound_service_account_namespaces=home-automation \
         policies=plcmosquitto \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlzigbee2mqtt \
         bound_service_account_names=default \
         bound_service_account_namespaces=home-automation \
         policies=plczigbee2mqtt \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
         vault write auth/kubernetes/role/rlhomeassistant \
         bound_service_account_names=default \
         bound_service_account_namespaces=home-automation \
         policies=plchomeassistant \
-        audience=vault\
+        audience=vault \
         ttl=24h
 
-        vault write auth/oidc/role/reader \
-        bound_audiences="@/config/cred/vaultOIDCClient" \
-        allowed_redirect_uris="https://vault.dartus.fr/ui/vault/auth/oidc/oidc/callback" \
-        allowed_redirect_uris="https://vault.dartus.fr/oidc/callback" \
-        allowed_redirect_uris="http://vault.dartus.fr/ui/vault/auth/oidc/oidc/callback" \
-        allowed_redirect_uris="http://vault.dartus.fr/ui/vault/auth?with=oidc" \
-        allowed_redirect_uris="http://vault.dartus.fr/oidc/callback" \
-        allowed_redirect_uris="http://localhost:8250/oidc/callback" \
-        user_claim="email" \
-        policies="reader"\
-        groups_claim="groups" \
-        oidc_scopes="openid,profile,email"\
-        verbose_oidc_logging=true
+    echo "Vault seeding complete."
+    echo "Next steps:"
+    echo "  1. Confirm the 3 decrypted unseal keys are stored safely in Bitwarden."
+    echo "  2. Wait for default/authentik to become Ready."
+    echo "  3. Pipe the root token on stdin to /config/scripts/configureOidc.sh."
+  configureOidc.sh: |
+    #!/bin/sh
+    # Idempotent post-Authentik OIDC configuration script.
+    # Reads VAULT_TOKEN from stdin (never pass the root token as a CLI argument).
+    set -eu
 
+    if [ -z "${VAULT_TOKEN:-}" ]; then
+      IFS= read -r VAULT_TOKEN
+    fi
+    if [ -z "${VAULT_TOKEN:-}" ]; then
+      echo "ERROR: VAULT_TOKEN must be provided on stdin or via environment." >&2
+      exit 1
+    fi
+    export VAULT_TOKEN
 
-        vault write -f auth/oidc/config \
-        oidc_discovery_url="https://authentik.dartus.fr/application/o/vault/" \
-        oidc_client_id="@/config/cred/vaultOIDCClient" \
-        oidc_client_secret="@/config/cred/vaultOIDCSecret" \
-        default_role="reader"
+    ALIAS_ADMIN_GROUP_NAME="authentik Admins"
 
-        ALIAS_ADMIN_GROUP_NAME="authentik Admins"
+    vault auth list | grep -q '^oidc/' || vault auth enable oidc
 
-        vault write identity/group name="admin" policies="admin" type="external"
-        # Exemple de ligne attendue: "id  8ccda2b8-181f-8569-8099-033e813e2a87" possibilité d'utiliser vault read -field=id.
-        GROUP_ID=$(vault read identity/group/name/admin | awk '$1=="id" {print $2; exit}')
-        # possibilité d'utiliser vault read -field=id: vault read -field=id  identity/group/name/admin
-        MOUNT_ACCESSOR=$(vault auth list 2>/dev/null | awk '$2=="oidc" {print $3; exit}')
+    vault write auth/oidc/role/reader \
+      bound_audiences="@/config/cred/vaultOIDCClient" \
+      allowed_redirect_uris="https://vault.dartus.fr/ui/vault/auth/oidc/oidc/callback" \
+      allowed_redirect_uris="https://vault.dartus.fr/oidc/callback" \
+      allowed_redirect_uris="http://vault.dartus.fr/ui/vault/auth/oidc/oidc/callback" \
+      allowed_redirect_uris="http://vault.dartus.fr/ui/vault/auth?with=oidc" \
+      allowed_redirect_uris="http://vault.dartus.fr/oidc/callback" \
+      allowed_redirect_uris="http://localhost:8250/oidc/callback" \
+      user_claim="email" \
+      policies="reader" \
+      groups_claim="groups" \
+      oidc_scopes="openid,profile,email" \
+      verbose_oidc_logging=true
 
-        vault write identity/group-alias \
-          mount_accessor="$MOUNT_ACCESSOR" \
-          canonical_id="$GROUP_ID" \
-          name="authentik Admins"
+    vault write -f auth/oidc/config \
+      oidc_discovery_url="https://authentik.dartus.fr/application/o/vault/" \
+      oidc_client_id="@/config/cred/vaultOIDCClient" \
+      oidc_client_secret="@/config/cred/vaultOIDCSecret" \
+      default_role="reader"
 
-        unset INIT_OUTPUT ROOT_TOKEN UNSEAL_KEY_1 UNSEAL_KEY_2
-        exit 0
-      elif [ $STATUS = "true" ]; then
-        exit 0
-      elif [ $COUNT -ge $LIMIT ]; then
-        # Dont know what happened... Exiting
-        echo "$VAULT_STAUS" &> /proc/1/fd/1
-        exit 1
-      else
-        # For debugging
-        echo "$VAULT_STATUS" &> /proc/1/fd/1
-        ps aux &> /proc/1/fd/1
-      fi
-      COUNT=$((COUNT+1))
-      sleep 1
-    done
+    vault write identity/group name="admin" policies="admin" type="external"
+    GROUP_ID=$(vault read -field=id identity/group/name/admin)
+    MOUNT_ACCESSOR=$(vault auth list | awk '$1=="oidc/" {print $3; exit}')
+    if [ -z "$MOUNT_ACCESSOR" ]; then
+      MOUNT_ACCESSOR=$(vault auth list | awk '$2=="oidc" {print $3; exit}')
+    fi
+    if [ -z "$MOUNT_ACCESSOR" ]; then
+      echo "ERROR: Could not determine OIDC mount accessor." >&2
+      exit 1
+    fi
+
+    if vault read -format=json identity/group/name/admin | grep -q "\"name\": \"${ALIAS_ADMIN_GROUP_NAME}\""; then
+      echo "Identity group alias '${ALIAS_ADMIN_GROUP_NAME}' already exists; skipping."
+    else
+      vault write identity/group-alias \
+        mount_accessor="$MOUNT_ACCESSOR" \
+        canonical_id="$GROUP_ID" \
+        name="$ALIAS_ADMIN_GROUP_NAME"
+    fi
+
+    echo "Vault OIDC configuration complete."
+    echo "Next steps:"
+    echo "  1. Verify OIDC login on https://vault.dartus.fr as a member of '${ALIAS_ADMIN_GROUP_NAME}'."
+    echo "  2. Revoke the root token: vault token revoke -self"
+    echo "  3. Remove encrypted init artifact: rm -f /vault/data/init-pgp.json"

@@ -9,8 +9,9 @@ Cette documentation décrit le dépôt GitOps, le cluster Kubernetes et les outi
 3. [Procédures d'exploitation](operations.md)
 4. [Contexte structuré pour IA](ai-context.md)
 5. [Runbook upgrade Talos & Kubernetes](runbooks/upgrade-talos.md)
-6. [Rapport d'audit sécurité et plan d'action (2026-12-17)](security-hardening-report-2026-12-17.md)
-7. [Spine d'architecture](../_bmad-output/initiative-home-ops/architecture-home-ops-2026-10-01/architecture-home-ops-2026-10-01.md)
+6. [Runbook reconstruction complète & DR](runbooks/rebuild-cluster.md)
+7. [Rapport d'audit sécurité et plan d'action (2026-12-17)](security-hardening-report-2026-12-17.md)
+8. [Spine d'architecture](../_bmad-output/initiative-home-ops/architecture-home-ops-2026-10-01/architecture-home-ops-2026-10-01.md)
 
 ## Sources de vérité
 
