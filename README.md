@@ -178,12 +178,10 @@ graph TD;
   cert_manager__cert_manager_selfsigned --> vault__vault
   cert_manager__cert_manager_webhook --> cert_manager__cert_manager_issuers
   database__cnpg --> database__cnpg_resources
-  database__cnpg --> default__authentik
   database__cnpg_resources --> database__pg_dump
   database__cnpg_resources --> database__pg_restore
   database__cnpg_resources --> database__pg_restore_test
-  database__cnpg_resources --> database__pgadmin
-  database__cnpg_resources --> default__immich
+  database__cnpg_resources --> default__authentik
   database__cnpg_resources --> default__onlyoffice
   default__authentik --> database__pgadmin
   default__authentik --> default__dawarich
@@ -200,6 +198,7 @@ graph TD;
   default__immich --> default__mealie
   default__jellyfin --> default__books
   default__jellyfin --> default__livres
+  default__onlyoffice --> default__filebrowser
   default__prowlarr --> default__jellyfin
   default__rabbitmq --> default__rabbitmq_resources
   default__radarr --> default__books
@@ -217,36 +216,34 @@ graph TD;
   home_automation__mosquitto --> home_automation__zigbee2mqtt
   home_automation__otbr --> home_automation__home_assistant
   kube_system__cilium --> kube_system__cilium_resources
+  kube_system__cilium --> kube_system__csi_driver_smb
   kube_system__cilium --> vault__vault
   kube_system__cilium_resources --> network__traefik
+  kube_system__csi_driver_smb --> kube_system__csi_driver_smb_ressources
   kube_system__csi_driver_smb_ressources --> database__pg_dump
   kube_system__csi_driver_smb_ressources --> default__filebrowser
   kube_system__kubernetes_replicator --> cert_manager__cert_manager_issuers
   longhorn_system__local_path_provisioner --> vault__vault
   longhorn_system__longhorn --> database__cnpg
   longhorn_system__longhorn --> longhorn_system__longhorn_resources
-  longhorn_system__longhorn_resources --> default__authentik
   longhorn_system__longhorn_resources --> longhorn_system__longhorn_restore
-  longhorn_system__longhorn_resources --> network__headscale
   longhorn_system__longhorn_resources --> observability__kube_prometheus_stack
   longhorn_system__longhorn_restore --> database__pg_dump
   longhorn_system__longhorn_restore --> database__pg_restore_test
-  longhorn_system__longhorn_restore --> default__dawarich
-  longhorn_system__longhorn_restore --> default__immich
-  longhorn_system__longhorn_restore --> default__trek
+  longhorn_system__longhorn_restore --> default__authentik
+  longhorn_system__longhorn_restore --> default__valkey
   longhorn_system__longhorn_restore --> home_automation__matter_server
   longhorn_system__longhorn_restore --> home_automation__mosquitto
   longhorn_system__longhorn_restore --> home_automation__otbr
+  longhorn_system__longhorn_restore --> network__headscale
+  longhorn_system__longhorn_restore --> network__upsnap
+  longhorn_system__longhorn_restore --> network__uptime_kuma
   network__crowdsec --> network__traefik
   network__headscale --> network__headplane
   network__headscale --> network__tailscale
   network__traefik --> cert_manager__cert_manager_issuers
   network__traefik --> default__hajimari
-  network__traefik --> kube_system__csi_driver_smb
-  network__traefik --> kube_system__csi_driver_smb_ressources
   network__traefik --> network__ddns_updater
-  network__traefik --> network__upsnap
-  network__traefik --> network__uptime_kuma
   network__traefik --> vault__vault_resources
   network__traefik_resources --> longhorn_system__longhorn
   network__traefik_resources --> network__piege_cert_sync
@@ -257,8 +254,8 @@ graph TD;
   observability__prometheus_operator_crds --> kube_system__cilium
   vault__vault --> vault__vault_secrets_operator
   vault__vault_secrets_operator --> default__rabbitmq
-  vault__vault_secrets_operator --> default__valkey
   vault__vault_secrets_operator --> gpu__automate_wx
+  vault__vault_secrets_operator --> kube_system__csi_driver_smb_ressources
   vault__vault_secrets_operator --> network__crowdsec
 
   classDef cls_flux_ctrl fill:#1a001a,stroke:#ff00ff,color:#ff00ff,stroke-width:3px,font-weight:bold;

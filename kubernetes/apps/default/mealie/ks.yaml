@@ -16,7 +16,9 @@ spec:
       namespace: vault
     - name: traefik
       namespace: network
-    - name: cnpg
+    - name: authentik
+      namespace: default
+    - name: cnpg-resources
       namespace: database
     # - name: pg-restore
     #   namespace: database

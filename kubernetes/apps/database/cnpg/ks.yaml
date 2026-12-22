@@ -41,6 +41,8 @@ spec:
   dependsOn:
     - name: cnpg
       namespace: *namespace
+    - name: local-path-provisioner
+      namespace: longhorn-system
     - name: vault-secrets-operator
       namespace: vault
     - name: kubernetes-replicator

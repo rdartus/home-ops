@@ -17,10 +17,12 @@ spec:
       namespace: vault
     - name: csi-driver-smb-ressources
       namespace: kube-system
+    - name: longhorn-restore
+      namespace: longhorn-system
     - name: authentik
       namespace: default
-    # - name: onlyoffice
-    #   namespace: default
+    - name: onlyoffice
+      namespace: default
   sourceRef:
     kind: GitRepository
     name: flux-system

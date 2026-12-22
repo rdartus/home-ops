@@ -83,12 +83,12 @@ context: []
 - [x] Move Traefik `ServersTransport` out of `vault/vault/app/vault-tls.yaml` into `vault/vault-resources` (`dependsOn: [vault, traefik]`), and make `vault` depend on `[cilium, local-path-provisioner, cert-manager-selfsigned]` with `wait: true` and `timeout: 15m`.
 - [x] Make `network/traefik` depend on `[cilium-resources, crowdsec]` with `wait: true` and `timeout: 15m`, and make `network/traefik-resources` depend on `cert-manager-issuers`.
 
-### Axe 4 — Fix Storage, Database & Cross-App Secret Dependencies
-- [ ] Pin `local-path-provisioner` to a tagged release (instead of `refs/heads/master`) and add it to `dependsOn` for `vault` and `cnpg-resources`.
-- [ ] Add `dependsOn: longhorn-system/longhorn` (or `longhorn-restore`) to `default/valkey`, `network/upsnap`, and `network/uptime-kuma`.
-- [ ] Make `csi-driver-smb-ressources` depend on `csi-driver-smb`, move `smb-auth` / `smb-secret` into `kube-system` inside `csi-driver-smb-ressources`, and point all 6 SMB StorageClasses to `kube-system/smb-secret`.
-- [ ] Replace `database/cnpg` with `database/cnpg-resources` on `default/authentik`, `default/dawarich`, `default/mealie`, `default/sonarr`, `default/radarr`, `default/prowlarr`, `default/coder`, and `default/paperless`.
-- [ ] Add `dependsOn: default/onlyoffice` to `default/filebrowser`, `dependsOn: kube-system/kubernetes-replicator` to `cert-manager-issuers`, and `dependsOn: cert-manager/cert-manager-issuers` to `network/piege-cert-sync`.
+### Axe 4 — Fix Storage, Database & Cross-App Secret Dependencies (done)
+- [x] Pin `local-path-provisioner` to `v0.0.39` (matching the live cluster image, instead of `refs/heads/master`) in `kubernetes/apps/longhorn-system/local-path-provisioner/app/kustomization.yaml` and `kubernetes/flux/meta/repositories/git/local-path-provisioner.yaml`, add a Renovate regex rule in `renovate.json`, and add it to `dependsOn` for `vault` (Axe 3) and `cnpg-resources`.
+- [x] Add `dependsOn: longhorn-system/longhorn-restore` to `default/valkey`, `network/upsnap`, `network/uptime-kuma`, and `network/headscale` (replacing `longhorn-resources`).
+- [x] Make `csi-driver-smb` depend only on `kube-system/cilium`, make `csi-driver-smb-ressources` depend on `[csi-driver-smb, vault-secrets-operator]`, drop `targetNamespace` on `csi-driver-smb-ressources`, and move `smb-auth` / `smb-secret` from `default/filebrowser` into `csi-driver-smb-ressources` keeping `metadata.namespace: default` (preserving immutable SMB StorageClasses, existing PVs, and live Vault `rldefault` bindings).
+- [x] Replace `database/cnpg` with `database/cnpg-resources` (and add missing `longhorn-restore`, `csi-driver-smb-ressources`, `authentik`, `traefik-resources` deps) across `default/authentik`, `default/dawarich`, `default/mealie`, `default/sonarr`, `default/radarr`, `default/prowlarr`, `default/coder`, `default/immich`, `default/jellyfin`, `default/onlyoffice`, `default/filebrowser`, and `default/paperless` (removing unused `cnpg` from `default/kavita`).
+- [x] Add `dependsOn: default/onlyoffice` (+ `longhorn-restore`) to `default/filebrowser`, `dependsOn: kube-system/kubernetes-replicator` to `cert-manager-issuers` (Axe 3), and `dependsOn: cert-manager/cert-manager-issuers` to `network/piege-cert-sync`.
 
 ### Axe 5 — Harden Vault Cold-Start & DR Procedure
 - [ ] Replace silent key-discarding auto-init in `kubernetes/apps/vault/vault/app/vault-config.yaml` with a safe operator-driven / PGP-encrypted init or Transit/KMS auto-unseal + post-Authentik OIDC configuration script.

@@ -9,7 +9,7 @@ spec:
   interval: 1h
   url: https://github.com/rancher/local-path-provisioner
   ref:
-    branch: master
+    tag: v0.0.39
   ignore: |
     # exclude file from deploy dir
     /deploy/chart/**

@@ -17,6 +17,8 @@ spec:
       namespace: vault
     - name: cnpg-resources
       namespace: database
+    - name: traefik-resources
+      namespace: network
     # - name: pg-restore
     #   namespace: database
     # - name: rabbitmq

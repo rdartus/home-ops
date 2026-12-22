@@ -94,6 +94,19 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?[ \\t]*\\r?\\n\\s*image:\\s*[\"']?[^\"'\\s:]+:(?<currentValue>[^\"'\\s]+)[\"']?",
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?[ \\t]*\\r?\\n\\s*value:\\s*[\"']?(?<currentValue>[^\"'\\s]+)[\"']?"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "Manifeste distant local-path-provisioner épinglé par tag",
+      "managerFilePatterns": [
+        "/(^|/)kubernetes/apps/longhorn-system/local-path-provisioner/app/kustomization\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "https://raw\\.githubusercontent\\.com/rancher/local-path-provisioner/(?<currentValue>v\\d+\\.\\d+\\.\\d+)/deploy/local-path-storage\\.yaml"
+      ],
+      "depNameTemplate": "rancher/local-path-provisioner",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
     }
   ]
 }

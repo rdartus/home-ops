@@ -13,6 +13,14 @@ spec:
   path: ./kubernetes/apps/default/paperless-ngx/app
   prune: true
   dependsOn:
+    - name: vault-secrets-operator
+      namespace: vault
+    - name: cnpg-resources
+      namespace: database
+    - name: longhorn-restore
+      namespace: longhorn-system
+    - name: authentik
+      namespace: default
     - name: valkey
       namespace: *namespace
     - name: endlessh

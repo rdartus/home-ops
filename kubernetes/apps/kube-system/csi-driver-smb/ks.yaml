@@ -12,10 +12,8 @@ spec:
   interval: 30m
   path: ./kubernetes/apps/kube-system/csi-driver-smb/app
   dependsOn:
-    - name: vault-secrets-operator
-      namespace: vault
-    - name: traefik
-      namespace: network
+    - name: cilium
+      namespace: kube-system
   prune: true
   sourceRef:
     kind: GitRepository
@@ -38,15 +36,14 @@ spec:
   interval: 30m
   path: ./kubernetes/apps/kube-system/csi-driver-smb/ressources
   dependsOn:
+    - name: csi-driver-smb
+      namespace: *namespace
     - name: vault-secrets-operator
       namespace: vault
-    - name: traefik
-      namespace: network
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: *namespace
   timeout: 15m
   wait: true

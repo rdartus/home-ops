@@ -8,8 +8,6 @@ resources:
   - ./pvc-db.yaml
   - ./filebrowser-auth.yaml
   - ./filebrowser-secret.yaml
-  - ./smb-secret.yaml
-  - ./smb-auth.yaml
 configMapGenerator:
   - name: filebrowser-helm-values
     files:

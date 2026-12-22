@@ -18,9 +18,9 @@ spec:
       namespace: network
     # - name: pg-restore
     #   namespace: database
-    - name: cnpg
+    - name: cnpg-resources
       namespace: database
-    - name: longhorn-resources
+    - name: longhorn-restore
       namespace: longhorn-system
   prune: true
   sourceRef:

@@ -20,6 +20,8 @@ spec:
       namespace: network
     - name: authentik
       namespace: default
+    - name: cnpg-resources
+      namespace: database
     - name: longhorn-restore
       namespace: longhorn-system
   prune: true

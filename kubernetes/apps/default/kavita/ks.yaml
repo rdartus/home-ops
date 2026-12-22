@@ -16,10 +16,6 @@ spec:
       namespace: vault
     - name: traefik
       namespace: network
-    - name: cnpg
-      namespace: database
-    # - name: pg-restore
-    #   namespace: database
     - name: longhorn-restore
       namespace: longhorn-system
 #OPTIONAL
