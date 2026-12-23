@@ -57,7 +57,7 @@ Attendre que `pod/vault-0` soit `Running` (son `readinessProbe` passe au vert m�
 
 ## Phase 2 — Déchiffrement PGP, unseal et seeding Vault
 
-Lors du premier démarrage sur un PVC `/vault/data` vierge, `initScript.sh` exécute automatiquement `vault operator init` avec **3 parts Shamir (seuil 2)** et le **root token** chiffrés avec la clé publique PGP **`vault-pgp.b64`** (`8A3A BD0A FD67 56A6 D99B 141A 2FBA C0A6 F37A DB59`). Aucune clé en clair n’est écrite sur disque ni dans les logs.
+Lors du premier démarrage sur un PVC `/vault/data` vierge, `initScript.sh` exécute automatiquement `vault operator init` avec **1 part Shamir (seuil 1)** et le **root token** chiffrés avec la clé publique PGP **`vault-pgp.b64`** (`8A3A BD0A FD67 56A6 D99B 141A 2FBA C0A6 F37A DB59`). Aucune clé en clair n’est écrite sur disque ni dans les logs.
 
 1. Récupérer le JSON chiffré (depuis le PVC ou les logs du pod) :
    ```bash
@@ -66,20 +66,17 @@ Lors du premier démarrage sur un PVC `/vault/data` vierge, `initScript.sh` exé
    ```
 2. Déchiffrer localement avec `gpg` (sans jamais envoyer la clé privée dans le cluster) :
    ```bash
-   for i in 0 1 2; do
-     echo "=== UNSEAL KEY $((i+1)) ==="
-     jq -r ".unseal_keys_b64[$i]" /tmp/vault-init-pgp.json | base64 -d | gpg --decrypt
-     echo ""
-   done
+   echo "=== UNSEAL KEY ==="
+   jq -r '.unseal_keys_b64[0]' /tmp/vault-init-pgp.json | base64 -d | gpg --decrypt
+   echo ""
 
    echo "=== ROOT TOKEN ==="
    jq -r '.root_token' /tmp/vault-init-pgp.json | base64 -d | gpg --decrypt
    echo ""
    ```
-   > **Stocker immédiatement les 3 clés d’unseal déchiffrées dans Bitwarden** (en entrées séparées).
-3. Déverrouiller Vault avec 2 des 3 parts Shamir :
+   > **Stocker immédiatement la clé d’unseal déchiffrée dans Bitwarden.**
+3. Déverrouiller Vault avec la part Shamir :
    ```bash
-   kubectl -n vault exec -it vault-0 -- vault operator unseal
    kubectl -n vault exec -it vault-0 -- vault operator unseal
    ```
 4. Exécuter le script idempotent de seeding (le root token est transmis par **stdin**, jamais en argument CLI ni dans `~/.vault-token`) :
@@ -93,13 +90,13 @@ Lors du premier démarrage sur un PVC `/vault/data` vierge, `initScript.sh` exé
    flux get ks -A
    ```
 
-> **Astuce — Migrer le Vault live existant vers la clé PGP (sans reconstruire) :**
+> **Astuce — Migrer le Vault live existant vers 1 part Shamir + clé PGP (sans reconstruire) :**
 > ```bash
 > kubectl -n vault exec -it vault-0 -- vault operator rekey -init \
->   -key-shares=3 -key-threshold=2 \
->   -pgp-keys=/config/scripts/vault-pgp.b64,/config/scripts/vault-pgp.b64,/config/scripts/vault-pgp.b64
-> # Puis exécuter 2x `vault operator rekey` avec 2/3 anciennes clés Bitwarden,
-> # et déchiffrer les nouvelles parts retournées avec `base64 -d | gpg --decrypt`.
+>   -key-shares=1 -key-threshold=1 \
+>   -pgp-keys=/config/scripts/vault-pgp.b64
+> # Puis exécuter `vault operator rekey` avec le quorum actuel (ex: 2/3 anciennes clés Bitwarden),
+> # et déchiffrer la nouvelle part retournée avec `base64 -d | gpg --decrypt`.
 > ```
 
 ---
@@ -136,7 +133,7 @@ Une fois `default/authentik` et `https://authentik.dartus.fr/application/o/vault
    kubectl -n vault exec vault-0 -- rm -f /vault/data/init-pgp.json
    rm -f /tmp/vault-init-pgp.json
    ```
-   *(En cas d’urgence future sans OIDC, un root token temporaire peut être régénéré avec 2/3 clés d’unseal via `vault operator generate-root`.)*
+   *(En cas d’urgence future sans OIDC, un root token temporaire peut être régénéré avec la clé d’unseal via `vault operator generate-root`.)*
 
 ---
 

@@ -437,11 +437,11 @@ data:
         PGP_KEY="/config/scripts/vault-pgp.b64"
         INIT_FILE="/vault/data/init-pgp.json"
 
-        echo "Initializing Vault with PGP-encrypted unseal keys and root token..."
+        echo "Initializing Vault with PGP-encrypted unseal key and root token..."
         vault operator init \
-          -key-shares=3 \
-          -key-threshold=2 \
-          -pgp-keys="${PGP_KEY},${PGP_KEY},${PGP_KEY}" \
+          -key-shares=1 \
+          -key-threshold=1 \
+          -pgp-keys="${PGP_KEY}" \
           -root-token-pgp-key="${PGP_KEY}" \
           -format=json > "$INIT_FILE"
         INIT_RC=$?
@@ -458,8 +458,8 @@ data:
           echo ""
           echo "=== END VAULT PGP-ENCRYPTED INIT OUTPUT ==="
           echo "Next steps (see docs/runbooks/rebuild-cluster.md):"
-          echo "  1. Decrypt unseal shares & root token locally with gpg and save shares to Bitwarden."
-          echo "  2. Unseal Vault (2/3 shares) via 'vault operator unseal'."
+          echo "  1. Decrypt unseal key & root token locally with gpg and save the unseal key to Bitwarden."
+          echo "  2. Unseal Vault (1/1 share) via 'vault operator unseal'."
           echo "  3. Pipe root token on stdin to /config/scripts/bootstrapVault.sh."
           echo "  4. Once Authentik is ready, pipe root token on stdin to /config/scripts/configureOidc.sh."
           echo "  5. Revoke root token and delete /vault/data/init-pgp.json."
@@ -852,7 +852,7 @@ data:
 
     echo "Vault seeding complete."
     echo "Next steps:"
-    echo "  1. Confirm the 3 decrypted unseal keys are stored safely in Bitwarden."
+    echo "  1. Confirm the decrypted unseal key is stored safely in Bitwarden."
     echo "  2. Wait for default/authentik to become Ready."
     echo "  3. Pipe the root token on stdin to /config/scripts/configureOidc.sh."
   configureOidc.sh: |
