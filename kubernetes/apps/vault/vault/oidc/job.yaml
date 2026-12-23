@@ -1,0 +1,247 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-oidc-bootstrap
+  namespace: vault
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 6
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vault-oidc
+    spec:
+      serviceAccountName: vault-oidc-bootstrap
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: configure-oidc
+          # renovate: datasource=docker depName=alpine/k8s
+          image: alpine/k8s:1.37.4
+          env:
+            - name: HOME
+              value: /tmp
+            - name: VAULT_ADDR
+              value: https://vault.vault.svc.cluster.local:8200
+            - name: VAULT_CACERT
+              value: /vault/userconfig/vault-internal-tls/ca.crt
+            - name: AUTHENTIK_DISCOVERY_URL
+              value: https://authentik.dartus.fr/application/o/vault/.well-known/openid-configuration
+            - name: OIDC_DISCOVERY_URL
+              value: https://authentik.dartus.fr/application/o/vault/
+            - name: VAULT_ROLE
+              value: rlvault-oidc
+            - name: ALIAS_ADMIN_GROUP_NAME
+              value: authentik Admins
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: vault-cred
+              mountPath: /config/cred
+              readOnly: true
+            - name: vault-internal-tls
+              mountPath: /vault/userconfig/vault-internal-tls
+              readOnly: true
+            - name: vault-token
+              mountPath: /var/run/secrets/vault
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              umask 077
+
+              VAULT_TOKEN=""
+              cleanup() {
+                rc=$?
+                if [ -n "${VAULT_TOKEN:-}" ]; then
+                  curl -sS -o /dev/null --max-time 10 --cacert "$VAULT_CACERT" \
+                    -X POST \
+                    -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                    "${VAULT_ADDR}/v1/auth/token/revoke-self" || true
+                fi
+                exit "$rc"
+              }
+              trap cleanup EXIT
+
+              echo "Waiting for Vault to become initialized, unsealed, and active..."
+              i=1
+              until curl -fsS --max-time 5 --cacert "$VAULT_CACERT" "${VAULT_ADDR}/v1/sys/health" >/dev/null 2>&1; do
+                if [ "$i" -ge 60 ]; then
+                  echo "ERROR: Timed out waiting for Vault health at ${VAULT_ADDR}" >&2
+                  exit 1
+                fi
+                i=$((i + 1))
+                sleep 5
+              done
+
+              echo "Waiting for Authentik OIDC discovery endpoint..."
+              i=1
+              until curl -fsS --max-time 10 "$AUTHENTIK_DISCOVERY_URL" | jq -e '.issuer' >/dev/null 2>&1; do
+                if [ "$i" -ge 60 ]; then
+                  echo "ERROR: Timed out waiting for Authentik OIDC discovery at ${AUTHENTIK_DISCOVERY_URL}" >&2
+                  exit 1
+                fi
+                i=$((i + 1))
+                sleep 5
+              done
+
+              echo "Authenticating to Vault via Kubernetes role '${VAULT_ROLE}'..."
+              JWT=$(tr -d '\r\n' < /var/run/secrets/vault/token)
+              LOGIN_RESP=$(jq -n --arg role "$VAULT_ROLE" --arg jwt "$JWT" '{role: $role, jwt: $jwt}' | \
+                curl -fsS --cacert "$VAULT_CACERT" \
+                  -H "Content-Type: application/json" \
+                  -X POST \
+                  --data-binary @- \
+                  "${VAULT_ADDR}/v1/auth/kubernetes/login")
+              unset JWT
+              VAULT_TOKEN=$(printf '%s' "$LOGIN_RESP" | jq -er '.auth.client_token')
+              unset LOGIN_RESP
+
+              echo "Ensuring OIDC auth method is enabled..."
+              AUTH_JSON=$(curl -fsS --cacert "$VAULT_CACERT" \
+                -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                "${VAULT_ADDR}/v1/sys/auth")
+              if ! printf '%s' "$AUTH_JSON" | jq -e 'has("oidc/") or ((.data // {}) | has("oidc/"))' >/dev/null; then
+                curl -fsS --cacert "$VAULT_CACERT" \
+                  -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                  -H "Content-Type: application/json" \
+                  -X POST \
+                  --data '{"type":"oidc"}' \
+                  "${VAULT_ADDR}/v1/sys/auth/oidc" >/dev/null
+                AUTH_JSON=$(curl -fsS --cacert "$VAULT_CACERT" \
+                  -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                  "${VAULT_ADDR}/v1/sys/auth")
+              fi
+              MOUNT_ACCESSOR=$(printf '%s' "$AUTH_JSON" | jq -er '(.data["oidc/"].accessor // .["oidc/"].accessor)')
+
+              CLIENT_ID=$(tr -d '\r\n' < /config/cred/vaultOIDCClient)
+              CLIENT_SECRET=$(tr -d '\r\n' < /config/cred/vaultOIDCSecret)
+
+              echo "Configuring OIDC role 'reader'..."
+              jq -n --arg cid "$CLIENT_ID" '{
+                bound_audiences: [$cid],
+                allowed_redirect_uris: [
+                  "https://vault.dartus.fr/ui/vault/auth/oidc/oidc/callback",
+                  "https://vault.dartus.fr/oidc/callback",
+                  "http://vault.dartus.fr/ui/vault/auth/oidc/oidc/callback",
+                  "http://vault.dartus.fr/ui/vault/auth?with=oidc",
+                  "http://vault.dartus.fr/oidc/callback",
+                  "http://localhost:8250/oidc/callback"
+                ],
+                user_claim: "email",
+                policies: ["reader"],
+                groups_claim: "groups",
+                oidc_scopes: ["openid", "profile", "email"],
+                verbose_oidc_logging: true
+              }' | curl -fsS --cacert "$VAULT_CACERT" \
+                -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                -H "Content-Type: application/json" \
+                -X POST \
+                --data-binary @- \
+                "${VAULT_ADDR}/v1/auth/oidc/role/reader" >/dev/null
+
+              echo "Configuring OIDC discovery settings..."
+              jq -n --arg url "$OIDC_DISCOVERY_URL" --arg cid "$CLIENT_ID" --arg csec "$CLIENT_SECRET" '{
+                oidc_discovery_url: $url,
+                oidc_client_id: $cid,
+                oidc_client_secret: $csec,
+                default_role: "reader"
+              }' | curl -fsS --cacert "$VAULT_CACERT" \
+                -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                -H "Content-Type: application/json" \
+                -X POST \
+                --data-binary @- \
+                "${VAULT_ADDR}/v1/auth/oidc/config" >/dev/null
+              unset CLIENT_ID CLIENT_SECRET
+
+              echo "Ensuring external identity group 'admin' and alias '${ALIAS_ADMIN_GROUP_NAME}'..."
+              curl -fsS --cacert "$VAULT_CACERT" \
+                -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                -H "Content-Type: application/json" \
+                -X POST \
+                --data '{"policies":["admin"],"type":"external"}' \
+                "${VAULT_ADDR}/v1/identity/group/name/admin" >/dev/null
+
+              GROUP_JSON=$(curl -fsS --cacert "$VAULT_CACERT" \
+                -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                "${VAULT_ADDR}/v1/identity/group/name/admin")
+              GROUP_ID=$(printf '%s' "$GROUP_JSON" | jq -er '.data.id')
+
+              if printf '%s' "$GROUP_JSON" | jq -e --arg name "$ALIAS_ADMIN_GROUP_NAME" --arg acc "$MOUNT_ACCESSOR" '(.data.alias? | type == "object") and .data.alias.name == $name and .data.alias.mount_accessor == $acc' >/dev/null; then
+                echo "Identity group alias '${ALIAS_ADMIN_GROUP_NAME}' already exists; skipping."
+              else
+                jq -n --arg name "$ALIAS_ADMIN_GROUP_NAME" --arg acc "$MOUNT_ACCESSOR" --arg cid "$GROUP_ID" '{
+                  name: $name,
+                  mount_accessor: $acc,
+                  canonical_id: $cid
+                }' | curl -fsS --cacert "$VAULT_CACERT" \
+                  -H "X-Vault-Token: ${VAULT_TOKEN}" \
+                  -H "Content-Type: application/json" \
+                  -X POST \
+                  --data-binary @- \
+                  "${VAULT_ADDR}/v1/identity/group-alias" >/dev/null
+                echo "Created identity group alias '${ALIAS_ADMIN_GROUP_NAME}'."
+              fi
+
+              if kubectl -n vault get secret vault-bootstrap-token >/dev/null 2>&1; then
+                echo "Revoking temporary bootstrap root token and deleting Secret vault/vault-bootstrap-token..."
+                BOOT_TOKEN=$(kubectl -n vault get secret vault-bootstrap-token -o jsonpath='{.data.token}' | base64 -d)
+                if [ -n "$BOOT_TOKEN" ]; then
+                  HTTP_CODE=$(curl -sS -o /dev/null -w '%{http_code}' --cacert "$VAULT_CACERT" \
+                    -X POST \
+                    -H "X-Vault-Token: ${BOOT_TOKEN}" \
+                    "${VAULT_ADDR}/v1/auth/token/revoke-self")
+                  unset BOOT_TOKEN
+                  case "$HTTP_CODE" in
+                    200|204)
+                      echo "Revoked temporary bootstrap root token (HTTP ${HTTP_CODE})."
+                      ;;
+                    403)
+                      echo "Temporary bootstrap root token already revoked or invalid (HTTP 403)."
+                      ;;
+                    *)
+                      echo "ERROR: Unexpected HTTP status ${HTTP_CODE} while revoking bootstrap root token." >&2
+                      exit 1
+                      ;;
+                  esac
+                fi
+                kubectl -n vault delete secret vault-bootstrap-token --ignore-not-found
+                echo "Deleted Secret vault/vault-bootstrap-token."
+              else
+                echo "No Secret vault/vault-bootstrap-token found; skipping bootstrap token revocation."
+              fi
+
+              echo "Vault OIDC bootstrap complete."
+      volumes:
+        - name: vault-cred
+          secret:
+            secretName: vault-cred
+        - name: vault-internal-tls
+          secret:
+            secretName: vault-internal-tls
+        - name: vault-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: vault
+                  expirationSeconds: 600
+                  path: token
+        - name: tmp
+          emptyDir: {}

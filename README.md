@@ -160,6 +160,7 @@ graph TD;
   network__uptime_kuma["uptime-kuma"]
   default__valkey["valkey"]
   vault__vault["vault"]
+  vault__vault_oidc["vault-oidc"]
   vault__vault_resources["vault-resources"]
   vault__vault_secrets_operator["vault-secrets-operator"]
   home_automation__zigbee2mqtt["zigbee2mqtt"]
@@ -194,6 +195,7 @@ graph TD;
   default__authentik --> default__trek
   default__authentik --> home_automation__home_assistant
   default__authentik --> home_automation__zigbee2mqtt
+  default__authentik --> vault__vault_oidc
   default__onlyoffice --> default__filebrowser
   default__rabbitmq --> default__rabbitmq_resources
   default__sonarr --> default__autobrr
@@ -282,7 +284,7 @@ graph TD;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
   class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
   class observability__grafana,observability__kromgo,observability__kube_prometheus_stack,observability__prometheus_operator_crds cls_observability;
-  class vault__vault,vault__vault_resources,vault__vault_secrets_operator cls_vault;
+  class vault__vault,vault__vault_oidc,vault__vault_resources,vault__vault_secrets_operator cls_vault;
 ```
 
 ### Networking

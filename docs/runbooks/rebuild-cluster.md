@@ -1,12 +1,20 @@
 # Runbook — Reconstruction complète & DR (`klusterfox`)
 
-Procédure pas-à-pas pour reconstruire intégralement le cluster `klusterfox` depuis zéro (réinstallation Talos bare-metal + bootstrap Cilium + Flux + Vault PGP + restauration optionnelle des données).
+Procédure pas-à-pas pour reconstruire intégralement le cluster `klusterfox` depuis zéro (réinstallation Talos bare-metal + bootstrap Cilium + Flux).
+
+Une fois Talos et Flux (`sops-age`) amorcés, **toute la reconstruction est 100 % automatique (zéro action manuelle)** :
+- `cilium-bootstrap` (Job inline Talos) rend les nœuds `Ready` avant Flux ;
+- `vault-0` s’initialise, se déverrouille en mémoire, se peuple (`bootstrapVault.sh`), stocke temporairement le root token dans `Secret vault/vault-bootstrap-token` et fait immédiatement un **rekey PGP** de la clé d’unseal permanente dans `/vault/data/unseal-pgp.json` ;
+- Flux déploie VSO, CNPG, Traefik, Authentik et toutes les applications ;
+- le Job Flux `vault/vault-oidc` configure automatiquement l’authentification OIDC Authentik, **révoque le root token temporaire** et **supprime `Secret vault/vault-bootstrap-token`**.
+
+*(Seules les bascules de restauration de données Longhorn / PostgreSQL restent volontairement opt-in pour ne jamais écraser un cluster en production par erreur.)*
 
 ---
 
 ## Pré-requis poste opérateur
 
-- Outils CLI : `topf`, `talosctl`, `kubectl`, `flux`, `jq`, `gpg` (avec la clé privée correspondant à l’empreinte **`8A3A BD0A FD67 56A6 D99B 141A 2FBA C0A6 F37A DB59`** — `vault Klusterfox <jeanvoitouh@gmail.com>`).
+- Outils CLI : `topf`, `talosctl`, `kubectl`, `flux`, `jq`, `gpg` (avec la clé privée correspondant à l’empreinte **`8A3A BD0A FD67 56A6 D99B 141A 2FBA C0A6 F37A DB59`** — `vault Klusterfox <jeanvoitouh@gmail.com>` — uniquement nécessaire pour archiver la clé d’unseal permanente après le rebuild ou déverrouiller après un futur reboot).
 - Clé privée `age` SOPS (`~/.config/sops/age/keys.txt`).
 - Clé de déploiement SSH Git (`git-ssh-auth`) pour le dépôt `github.com/rdartus/home-ops`.
 
@@ -45,49 +53,41 @@ Procédure pas-à-pas pour reconstruire intégralement le cluster `klusterfox` d
    kubectl -n flux-system create secret generic sops-age \
      --from-file=age.agekey="$HOME/.config/sops/age/keys.txt"
    ```
-2. Installer `flux-operator` puis `flux-instance` (ou `flux install` / `helm install`) conformément à `kubernetes/apps/flux-system/flux-operator/`.
-3. Flux réconcilie automatiquement les couches de fondation dans l’ordre strict :
+2. Installer `flux-operator` puis `flux-instance` conformément à `kubernetes/apps/flux-system/flux-operator/`.
+3. Flux réconcilie automatiquement toutes les couches sans aucune intervention :
    - **L0 :** `prometheus-operator-crds`, `cert-manager`, `local-path-provisioner`, `kubernetes-replicator`
    - **L1 :** `cert-manager-selfsigned`, `cert-manager-webhook`, `cilium` (adopte le bootstrap Talos + active Hubble & métriques)
-   - **L2 :** `cilium-resources`, `vault` (démarre et exécute `initScript.sh`)
-
-Attendre que `pod/vault-0` soit `Running` (son `readinessProbe` passe au vert même non initialisé/scellé).
+   - **L2 :** `cilium-resources`, `vault` (init auto, unseal auto, seeding, Secret temporaire `vault-bootstrap-token`, rekey PGP de la clé d’unseal permanente)
+   - **L3+ :** `vault-secrets-operator`, `crowdsec`, `traefik`, `longhorn`, `cnpg-resources`, `authentik`, toutes les applications
+   - **Post-Authentik :** `vault/vault-oidc` (Job idempotent `vault-oidc-bootstrap`)
 
 ---
 
-## Phase 2 — Déchiffrement PGP, unseal et seeding Vault
+## Phase 2 — Ce que fait Vault automatiquement (+ archivage PGP non bloquant)
 
-Lors du premier démarrage sur un PVC `/vault/data` vierge, `initScript.sh` exécute automatiquement `vault operator init` avec **1 part Shamir (seuil 1)** et le **root token** chiffrés avec la clé publique PGP **`vault-pgp.b64`** (`8A3A BD0A FD67 56A6 D99B 141A 2FBA C0A6 F37A DB59`). Aucune clé en clair n’est écrite sur disque ni dans les logs.
+Sur un PVC `/vault/data` vierge, le hook `postStart` (`initScript.sh`) exécute automatiquement :
+1. `vault operator init -key-shares=1 -key-threshold=1` **en mémoire uniquement** (aucune clé d’unseal en clair sur disque).
+2. `vault operator unseal` immédiat avec la clé temporaire en RAM.
+3. Exécution de `bootstrapVault.sh` (moteur `kv-v2`, auth `kubernetes`, tous les secrets, policies dont `plcvault-oidc`, et rôles dont `rlvault-oidc`).
+4. Création du Secret temporaire en clair `vault/vault-bootstrap-token` (contenant le root token éphémère, via RBAC minimal `vault-bootstrap-token-writer`).
+   - *En cas de diagnostic avant le démarrage d’Authentik uniquement :*
+     ```bash
+     kubectl -n vault get secret vault-bootstrap-token -o jsonpath='{.data.token}' | base64 -d
+     ```
+5. `vault operator rekey -init -key-shares=1 -key-threshold=1 -pgp-keys=/config/scripts/vault-pgp.b64` puis completion via la clé temporaire en RAM : **la clé temporaire est invalidée définitivement** et la clé d’unseal permanente chiffrée PGP (`8A3A BD0A FD67 56A6 D99B 141A 2FBA C0A6 F37A DB59`) est écrite dans `/vault/data/unseal-pgp.json` (et affichée dans les logs du pod).
 
-1. Récupérer le JSON chiffré (depuis le PVC ou les logs du pod) :
-   ```bash
-   kubectl -n vault exec vault-0 -- cat /vault/data/init-pgp.json > /tmp/vault-init-pgp.json
-   # Fallback si besoin : kubectl -n vault logs vault-0
-   ```
-2. Déchiffrer localement avec `gpg` (sans jamais envoyer la clé privée dans le cluster) :
-   ```bash
-   echo "=== UNSEAL KEY ==="
-   jq -r '.unseal_keys_b64[0]' /tmp/vault-init-pgp.json | base64 -d | gpg --decrypt
-   echo ""
+### Archivage post-rebuild de la clé d’unseal permanente (non bloquant)
 
-   echo "=== ROOT TOKEN ==="
-   jq -r '.root_token' /tmp/vault-init-pgp.json | base64 -d | gpg --decrypt
-   echo ""
-   ```
-   > **Stocker immédiatement la clé d’unseal déchiffrée dans Bitwarden.**
-3. Déverrouiller Vault avec la part Shamir :
+Une fois le cluster revenu (sans urgence, le Vault tourne déjà déverrouillé) :
+```bash
+kubectl -n vault exec vault-0 -- cat /vault/data/unseal-pgp.json > /tmp/vault-unseal-pgp.json
+jq -r '.keys_base64[0]' /tmp/vault-unseal-pgp.json | base64 -d | gpg --decrypt
+```
+1. Enregistrer la clé d’unseal déchiffrée dans **Bitwarden**.
+2. Supprimer les artefacts temporaires :
    ```bash
-   kubectl -n vault exec -it vault-0 -- vault operator unseal
-   ```
-4. Exécuter le script idempotent de seeding (le root token est transmis par **stdin**, jamais en argument CLI ni dans `~/.vault-token`) :
-   ```bash
-   jq -r '.root_token' /tmp/vault-init-pgp.json | base64 -d | gpg --decrypt | \
-     kubectl -n vault exec -i vault-0 -- /bin/sh /config/scripts/bootstrapVault.sh
-   ```
-5. Vérifier que `vault-secrets-operator` passe au vert :
-   ```bash
-   kubectl -n vault get vaultconnection default
-   flux get ks -A
+   kubectl -n vault exec vault-0 -- rm -f /vault/data/unseal-pgp.json
+   rm -f /tmp/vault-unseal-pgp.json
    ```
 
 > **Astuce — Migrer le Vault live existant vers 1 part Shamir + clé PGP (sans reconstruire) :**
@@ -101,7 +101,7 @@ Lors du premier démarrage sur un PVC `/vault/data` vierge, `initScript.sh` exé
 
 ---
 
-## Phase 3 — Bascules DR (restauration des données)
+## Phase 3 — Bascules DR (restauration des données, opt-in)
 
 Par défaut, les ressources de restauration sont commentées afin qu’un cluster normal ne réécrase jamais ses données live. Pour une reconstruction **avec restauration de données** :
 
@@ -116,24 +116,30 @@ Par défaut, les ressources de restauration sont commentées afin qu’un cluste
 
 ---
 
-## Phase 4 — Configuration OIDC Vault (post-Authentik) & nettoyage
+## Phase 4 — Configuration OIDC Vault (automatique via Flux `vault/vault-oidc`)
 
-Une fois `default/authentik` et `https://authentik.dartus.fr/application/o/vault/` prêts :
+Dès que `vault/vault`, `default/authentik` et `network/traefik-resources` sont `Ready`, la Kustomization Flux `vault/vault-oidc` lance automatiquement le Job idempotent `vault/vault-oidc-bootstrap` :
+1. Attend que Vault soit initialisé/déverrouillé/actif et que `https://authentik.dartus.fr/application/o/vault/.well-known/openid-configuration` réponde.
+2. S’authentifie via son `ServiceAccount` (`vault-oidc-bootstrap`) et le rôle Kubernetes **`rlvault-oidc`** (policy minimale `plcvault-oidc`).
+3. Active `auth/oidc` si absent, configure le rôle `reader`, `auth/oidc/config`, le groupe externe `admin` (policy `admin`) et l’alias `authentik Admins`.
+4. Si le Secret `vault/vault-bootstrap-token` existe : **révoque le root token temporaire dans Vault** (`POST /v1/auth/token/revoke-self`) puis **supprime le Secret**.
 
-1. Configurer l’authentification OIDC et le mapping du groupe `authentik Admins` → policy `admin` (script idempotent, token lu par stdin) :
-   ```bash
-   jq -r '.root_token' /tmp/vault-init-pgp.json | base64 -d | gpg --decrypt | \
-     kubectl -n vault exec -i vault-0 -- /bin/sh /config/scripts/configureOidc.sh
-   ```
-2. Vérifier la connexion OIDC sur `https://vault.dartus.fr` avec un compte membre de `authentik Admins`.
-3. **Révoquer le root token** et supprimer les artefacts chiffrés temporaires :
-   ```bash
-   jq -r '.root_token' /tmp/vault-init-pgp.json | base64 -d | gpg --decrypt | \
-     kubectl -n vault exec -i vault-0 -- sh -c 'IFS= read -r VAULT_TOKEN && export VAULT_TOKEN && vault token revoke -self'
-   kubectl -n vault exec vault-0 -- rm -f /vault/data/init-pgp.json
-   rm -f /tmp/vault-init-pgp.json
-   ```
-   *(En cas d’urgence future sans OIDC, un root token temporaire peut être régénéré avec la clé d’unseal via `vault operator generate-root`.)*
+### Provisionnement initial unique sur le Vault live déjà initialisé
+
+Sur le cluster live existant (où `initScript.sh` ne repasse pas car `Initialized=true`), créer une seule fois la policy et le rôle Kubernetes pour que `vault/vault-oidc` passe immédiatement au vert :
+```bash
+kubectl -n vault exec -it vault-0 -- sh -c '
+  vault login
+  vault policy write plcvault-oidc /config/scripts/vault-oidc-policy.json
+  vault write auth/kubernetes/role/rlvault-oidc \
+    bound_service_account_names=vault-oidc-bootstrap \
+    bound_service_account_namespaces=vault \
+    policies=plcvault-oidc \
+    audience=vault \
+    ttl=15m
+'
+```
+*(Fallback break-glass manuel : `/config/scripts/configureOidc.sh` reste conservé dans `ConfigMap/vault-scripts` en cas d’urgence.)*
 
 ---
 
@@ -143,6 +149,7 @@ Une fois `default/authentik` et `https://authentik.dartus.fr/application/o/vault
 flux get sources all -A
 flux get ks -A
 flux get hr -A
+kubectl -n vault get job vault-oidc-bootstrap
 kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
 kubectl get clusterissuer,certificate -A
 ```

@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./vault-secret.sops.yaml
   - ./vault-config.yaml
+  - ./vault-rbac.yaml
   - ./vault-tls.yaml
   - ./cilium-network-policy.yaml
   - ./helmrelease.yaml

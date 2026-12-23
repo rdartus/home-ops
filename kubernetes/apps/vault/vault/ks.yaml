@@ -56,3 +56,31 @@ spec:
   targetNamespace: *namespace
   timeout: 5m
   wait: true
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app vault-oidc
+  namespace: &namespace vault
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  interval: 7m
+  path: ./kubernetes/apps/vault/vault/oidc
+  dependsOn:
+    - name: vault
+      namespace: *namespace
+    - name: authentik
+      namespace: default
+    - name: traefik-resources
+      namespace: network
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: *namespace
+  timeout: 15m
+  wait: true
