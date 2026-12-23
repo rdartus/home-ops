@@ -14,9 +14,6 @@ spec:
   dependsOn:
     - name: traefik
       namespace: network
-#OPTIONAL
-    - name: automate-wx
-      namespace: gpu
   prune: true
   sourceRef:
     kind: GitRepository

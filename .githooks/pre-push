@@ -4,7 +4,18 @@
 
 set -euo pipefail
 
-SCRIPT="$(git rev-parse --show-toplevel)/scripts/flux-preflight.sh"
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+AUDIT_SCRIPT="$ROOT_DIR/scripts/audit-flux-deps.py"
+SCRIPT="$ROOT_DIR/scripts/flux-preflight.sh"
+
+if [[ -f "$AUDIT_SCRIPT" ]]; then
+  echo "[pre-push] Auditing Flux dependency graph and cold-start invariants..."
+  if command -v uv >/dev/null 2>&1; then
+    uv run "$AUDIT_SCRIPT"
+  else
+    python3 "$AUDIT_SCRIPT"
+  fi
+fi
 
 if [[ ! -f "$SCRIPT" ]]; then
   echo "[pre-push] flux-preflight.sh not found, aborting push."

@@ -49,5 +49,8 @@ jobs:
       - name: Validate kustomization references and render
         run: bash scripts/validate-kustomization-paths.sh --all
 
+      - name: Audit Flux dependency graph and cold-start invariants
+        run: uv run scripts/audit-flux-deps.py
+
       - name: Flux preflight build dry-run
         run: bash scripts/flux-preflight.sh

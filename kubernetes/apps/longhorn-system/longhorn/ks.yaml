@@ -16,7 +16,6 @@ spec:
       namespace: vault
     - name: traefik-resources
       namespace: network
-    # OPTIONAL
     - name: cilium-resources
       namespace: kube-system
   prune: true

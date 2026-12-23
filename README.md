@@ -184,44 +184,44 @@ graph TD;
   database__cnpg_resources --> default__authentik
   database__cnpg_resources --> default__onlyoffice
   default__authentik --> database__pgadmin
+  default__authentik --> default__coder
   default__authentik --> default__dawarich
   default__authentik --> default__filebrowser
+  default__authentik --> default__immich
+  default__authentik --> default__mealie
+  default__authentik --> default__paperless
+  default__authentik --> default__sonarr
   default__authentik --> default__trek
   default__authentik --> home_automation__home_assistant
   default__authentik --> home_automation__zigbee2mqtt
-  default__books --> default__endlessh
-  default__endlessh --> default__paperless
-  default__filebrowser --> default__immich
-  default__flaresolverr --> default__sonarr
-  default__immich --> default__flaresolverr
-  default__immich --> default__kavita
-  default__immich --> default__mealie
-  default__jellyfin --> default__books
-  default__jellyfin --> default__livres
   default__onlyoffice --> default__filebrowser
-  default__prowlarr --> default__jellyfin
   default__rabbitmq --> default__rabbitmq_resources
-  default__radarr --> default__books
-  default__radarr --> default__coder
-  default__radarr --> default__livres
   default__sonarr --> default__autobrr
+  default__sonarr --> default__books
+  default__sonarr --> default__jellyfin
+  default__sonarr --> default__kavita
+  default__sonarr --> default__livres
   default__sonarr --> default__prowlarr
   default__sonarr --> default__radarr
   default__valkey --> default__dawarich
   default__valkey --> default__immich
+  default__valkey --> default__paperless
   flux_system__cluster_meta --> flux_system__cluster_apps
-  gpu__automate_wx --> default__hajimari
   home_automation__matter_server --> home_automation__home_assistant
   home_automation__mosquitto --> home_automation__home_assistant
   home_automation__mosquitto --> home_automation__zigbee2mqtt
   home_automation__otbr --> home_automation__home_assistant
+  kube_system__cilium --> default__flaresolverr
   kube_system__cilium --> kube_system__cilium_resources
   kube_system__cilium --> kube_system__csi_driver_smb
   kube_system__cilium --> vault__vault
+  kube_system__cilium_resources --> default__endlessh
   kube_system__cilium_resources --> network__traefik
   kube_system__csi_driver_smb --> kube_system__csi_driver_smb_ressources
   kube_system__csi_driver_smb_ressources --> database__pg_dump
   kube_system__csi_driver_smb_ressources --> default__filebrowser
+  kube_system__csi_driver_smb_ressources --> default__immich
+  kube_system__csi_driver_smb_ressources --> default__sonarr
   kube_system__kubernetes_replicator --> cert_manager__cert_manager_issuers
   longhorn_system__local_path_provisioner --> vault__vault
   longhorn_system__longhorn --> database__cnpg

@@ -16,14 +16,12 @@ spec:
       namespace: vault
     - name: traefik
       namespace: network
+    - name: authentik
+      namespace: default
+    - name: sonarr
+      namespace: default
     - name: longhorn-restore
       namespace: longhorn-system
-#OPTIONAL
-    - name: filebrowser
-      namespace: *namespace
-    - name: immich
-      namespace: *namespace
-
   prune: true
   sourceRef:
     kind: GitRepository

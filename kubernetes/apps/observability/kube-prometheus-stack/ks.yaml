@@ -17,8 +17,6 @@ spec:
       namespace: *namespace
     - name: vault-secrets-operator
       namespace: vault
-
-    # OPTIONAL
     - name: longhorn-resources
       namespace: longhorn-system
     - name: traefik-resources

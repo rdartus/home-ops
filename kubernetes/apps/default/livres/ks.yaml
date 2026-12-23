@@ -16,12 +16,12 @@ spec:
       namespace: vault
     - name: traefik
       namespace: network
-    - name: jellyfin
+    - name: authentik
+      namespace: default
+    - name: sonarr
       namespace: default
     - name: longhorn-restore
       namespace: longhorn-system
-    - name: radarr
-      namespace: default
   prune: true
   sourceRef:
     kind: GitRepository

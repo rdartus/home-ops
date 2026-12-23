@@ -22,12 +22,7 @@ spec:
     #   namespace: database
     - name: longhorn-restore
       namespace: longhorn-system
-#OPTIONAL
     - name: authentik
-      namespace: *namespace
-    # - name: zitadel
-    #   namespace: *namespace
-    - name: filebrowser
       namespace: *namespace
     - name: valkey
       namespace: *namespace

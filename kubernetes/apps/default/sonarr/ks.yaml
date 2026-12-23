@@ -26,9 +26,6 @@ spec:
       namespace: kube-system
     # - name: pg-restore
     #   namespace: database
-#OPTIONAL
-    - name: flaresolverr
-      namespace: default
   prune: true
   sourceRef:
     kind: GitRepository

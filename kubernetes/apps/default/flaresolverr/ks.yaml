@@ -13,11 +13,8 @@ spec:
   path: ./kubernetes/apps/default/flaresolverr/app
   prune: true
   dependsOn:
-#OPTIONAL
-    - name: filebrowser
-      namespace: default
-    - name: immich
-      namespace: *namespace
+    - name: cilium
+      namespace: kube-system
   sourceRef:
     kind: GitRepository
     name: flux-system

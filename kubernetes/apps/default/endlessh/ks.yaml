@@ -15,9 +15,6 @@ spec:
   dependsOn:
     - name: cilium-resources
       namespace: kube-system
-#OPTIONAL
-    - name: books
-      namespace: default
   sourceRef:
     kind: GitRepository
     name: flux-system

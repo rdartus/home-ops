@@ -3,7 +3,7 @@ ticket: 7
 title: 'Harden cluster rebuild bootstrap and Flux dependency graph'
 type: 'feature'
 created: '2026-12-22'
-status: in-progress
+status: done
 route: 'phased'
 review_loop_iteration: 0
 baseline_revision: '586383b5'
@@ -95,10 +95,10 @@ context: []
 - [x] Remove orphaned unused `network/uptime-kuma/app/ddns-updater-{auth,secret}.yaml` (`rluptime-kuma` / `kv-v2/uptime-kuma/config`), clean `uptime-kuma/app/kustomization.yaml`, and drop unused `vault-secrets-operator` dependency from `uptime-kuma/ks.yaml`.
 - [x] Document the end-to-end cold-rebuild & DR procedure (Talos → Cilium → Flux → Vault PGP decrypt/unseal/bootstrap → `longhorn-restore`/`pg-restore` toggles → post-Authentik OIDC & cleanup) in `docs/runbooks/rebuild-cluster.md` and link it from `docs/README.md`.
 
-### Axe 6 — Automated Guardrails & Graph Simplification
-- [ ] Add `scripts/audit-flux-deps.py` checking: cycles, missing/commented targets, CRD provider ordering (including same-Kustomization HelmRelease+CR traps and `serviceMonitor.enabled: true`), StorageClass & cross-app secret providers, `wait: false` on platform parents, and VaultAuth role coverage.
-- [ ] Wire `scripts/audit-flux-deps.py` into `.githooks/pre-push` and `.github/workflows/gitops-validate.yaml`.
-- [ ] Prune fragile `#OPTIONAL` daisy-chaining in `kubernetes/apps/default/` in favor of clean real dependencies and explicit wave grouping if needed.
+### Axe 6 — Automated Guardrails & Graph Simplification (done)
+- [x] Add `scripts/audit-flux-deps.py` checking all 10 cold-start invariants: missing/inactive targets, cycles, `wait: true` on platform parents, CRD-before-provider (including enabled `ServiceMonitor`/`PodMonitor`/`PrometheusRule`), StorageClass ordering (`local-path`, `longhorn`, SMB), CNPG cluster ordering, cross-Kustomization Secret ordering & duplicates, cross-Kustomization PVC ordering, Replicator/LoadBalancer ordering, and Vault `bootstrapVault.sh` role/path coverage.
+- [x] Wire `scripts/audit-flux-deps.py` into `.githooks/pre-push` and `.github/workflows/gitops-validate.yaml`.
+- [x] Prune fragile `#OPTIONAL` daisy-chaining across `kubernetes/apps/default/` (and stale `# OPTIONAL` comments in `cnpg`, `longhorn`, `kube-prometheus-stack`), preserving all real shared-PVC/shared-Secret dependencies (`sonarr` → `books`/`jellyfin`/`kavita`/`livres`/`radarr`/`prowlarr`, `onlyoffice` → `filebrowser`, `authentik`, `valkey`, `cnpg-resources`, `longhorn-restore`). Max DAG depth reduced from **22 → 13**.
 
 ## Verification
 
