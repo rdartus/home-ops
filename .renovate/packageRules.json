@@ -20,6 +20,11 @@
       "allowedVersions": ">=8.0 <8.1"
     },
     {
+      "description": "desec-webhook : bloquer 0.1.3 (chart OCI corrompu gzip: invalid header)",
+      "matchPackageNames": ["ghcr.io/aellwein/cert-manager-webhook-desec/cert-manager-webhook-desec"],
+      "allowedVersions": "!/^v?0\\.1\\.3$/"
+    },
+    {
       "description": "Vault : le chart et les images épinglées dans les values évoluent ensemble, en une seule PR",
       "matchFileNames": ["kubernetes/apps/vault/vault/**"],
       "matchPackageNames": ["/(^|/)vault$/", "/(^|/)hashicorp/vault(-k8s|-csi-provider)?$/"],
