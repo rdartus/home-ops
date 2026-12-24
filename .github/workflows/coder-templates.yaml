@@ -1,0 +1,91 @@
+name: Push Coder Templates
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "kubernetes/apps/coder/coder/templates/**"
+  workflow_dispatch:
+    inputs:
+      template:
+        description: "Nom du template à pousser (laisser vide pour pousser tous les templates)"
+        required: false
+        type: string
+
+env:
+  TEMPLATES_DIR: kubernetes/apps/coder/coder/templates
+
+jobs:
+  push-templates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Coder CLI
+        uses: coder/setup-action@v1
+        with:
+          access_url: ${{ secrets.CODER_URL }}
+          coder_session_token: ${{ secrets.CODER_SESSION_TOKEN }}
+
+      - name: Detect and push templates
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TEMPLATE: ${{ inputs.template }}
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          VERSION_NAME="${SHORT_SHA}-${GITHUB_RUN_NUMBER}"
+          MESSAGE="${COMMIT_MSG%%$'\n'*}"
+          MESSAGE="${MESSAGE:-Manual workflow dispatch (${SHORT_SHA})}"
+
+          declare -a TEMPLATES=()
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TEMPLATE" ]; then
+            TEMPLATES=("$INPUT_TEMPLATE")
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -z "$BEFORE_SHA" ] || [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            while IFS= read -r dir; do
+              TEMPLATES+=("$(basename "$dir")")
+            done < <(find "$TEMPLATES_DIR" -mindepth 1 -maxdepth 1 -type d | sort)
+          else
+            while IFS= read -r tpl; do
+              [ -n "$tpl" ] && TEMPLATES+=("$tpl")
+            done < <(
+              git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA" -- "$TEMPLATES_DIR" \
+                | sed "s|^${TEMPLATES_DIR}/||" \
+                | cut -d'/' -f1 \
+                | sort -u
+            )
+          fi
+
+          if [ "${#TEMPLATES[@]}" -eq 0 ]; then
+            echo "Aucun template à pousser."
+            exit 0
+          fi
+
+          for tpl in "${TEMPLATES[@]}"; do
+            tpl_dir="${TEMPLATES_DIR}/${tpl}"
+            if [ ! -f "${tpl_dir}/main.tf" ]; then
+              echo "Ignoré (absent ou sans main.tf) : ${tpl_dir}"
+              continue
+            fi
+
+            extra_args=()
+            if [ -f "${tpl_dir}/variables.yaml" ]; then
+              extra_args+=(--variables-file "${tpl_dir}/variables.yaml")
+            fi
+
+            echo "Push du template '${tpl}' (version ${VERSION_NAME})..."
+            coder templates push "$tpl" \
+              --directory "$tpl_dir" \
+              --name "$VERSION_NAME" \
+              --message "$MESSAGE" \
+              "${extra_args[@]}" \
+              --yes
+          done

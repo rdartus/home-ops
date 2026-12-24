@@ -1,0 +1,637 @@
+terraform {
+  required_providers {
+    coder = {
+      source = "coder/coder"
+    }
+    kubernetes = {
+      source = "hashicorp/kubernetes"
+    }
+  }
+}
+
+provider "coder" {
+}
+
+variable "use_kubeconfig" {
+  type        = bool
+  description = <<-EOF
+  Use host kubeconfig? (true/false)
+
+  Set this to false if the Coder host is itself running as a Pod on the same
+  Kubernetes cluster as you are deploying workspaces to.
+
+  Set this to true if the Coder host is running outside the Kubernetes cluster
+  for workspaces.  A valid "~/.kube/config" must be present on the Coder host.
+  EOF
+  default     = false
+}
+
+variable "namespace" {
+  type        = string
+  description = "The Kubernetes namespace to create workspaces in (must exist prior to creating workspaces). If the Coder host is itself running as a Pod on the same Kubernetes cluster as you are deploying workspaces to, set this to the same namespace."
+}
+
+variable "vscode_extensions" {
+  type        = list(string)
+  description = "VS Code extensions to preinstall in code-server."
+  default = [
+    "golang.go",
+    "Vue.volar",
+    "antfu.vite",
+    "google.google-antigravity",
+    "sst-dev.opencode",
+    "ms-python.python",       # Support de Python
+    "charliermarsh.ruff",     # Recommandé avec uv (Linter/Formatter)
+    "geoffreyrv.bmad-agents", # Agents IA du framework BMAD
+  ]
+}
+
+data "coder_external_auth" "github" {
+  id = "github"
+}
+
+data "coder_parameter" "cpu" {
+  name         = "cpu"
+  display_name = "CPU"
+  description  = "The number of CPU cores"
+  default      = "2"
+  icon         = "/icon/memory.svg"
+  mutable      = true
+  option {
+    name  = "2 Cores"
+    value = "2"
+  }
+  option {
+    name  = "4 Cores"
+    value = "4"
+  }
+  option {
+    name  = "6 Cores"
+    value = "6"
+  }
+  option {
+    name  = "8 Cores"
+    value = "8"
+  }
+}
+
+data "coder_parameter" "memory" {
+  name         = "memory"
+  display_name = "Memory"
+  description  = "The amount of memory in GB"
+  default      = "2"
+  icon         = "/icon/memory.svg"
+  mutable      = true
+  option {
+    name  = "2 GB"
+    value = "2"
+  }
+  option {
+    name  = "4 GB"
+    value = "4"
+  }
+  option {
+    name  = "6 GB"
+    value = "6"
+  }
+  option {
+    name  = "8 GB"
+    value = "8"
+  }
+}
+
+data "coder_parameter" "home_disk_size" {
+  name         = "home_disk_size"
+  display_name = "Home disk size"
+  description  = "The size of the home disk in GB"
+  default      = "10"
+  type         = "number"
+  icon         = "/emojis/1f4be.png"
+  mutable      = false
+  validation {
+    min = 1
+    max = 99999
+  }
+}
+
+provider "kubernetes" {
+  # Authenticate via ~/.kube/config or a Coder-specific ServiceAccount, depending on admin preferences
+  config_path = var.use_kubeconfig == true ? "~/.kube/config" : null
+}
+
+data "coder_workspace" "me" {}
+data "coder_workspace_owner" "me" {}
+
+resource "coder_agent" "main" {
+  os             = "linux"
+  arch           = "amd64"
+  startup_script = <<-EOT
+    set -euo pipefail
+
+    # Environment partagé pour les shells du workspace
+    mkdir -p "$HOME/.config/opencode" "$HOME/.config/containers" "/tmp/run-1000/podman"
+    chmod 700 "/tmp/run-1000"
+
+    cat > "$HOME/.workspace-env" <<'EOF'
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$PATH"
+export OPENCODE_CONFIG_DIR="$HOME/.config/opencode"
+export OPENCODE_DISABLE_AUTOUPDATE=true
+export XDG_RUNTIME_DIR="/tmp/run-1000"
+export BUILDAH_ISOLATION="chroot"
+export DOCKER_HOST="unix:///tmp/run-1000/podman/podman.sock"
+EOF
+
+    # Source ce fichier dans les shells interactifs
+    for rc in "$HOME/.profile" "$HOME/.bashrc" "$HOME/.zshrc"; do
+      touch "$rc"
+      grep -q 'source "$HOME/.workspace-env"' "$rc" 2>/dev/null || \
+        echo 'source "$HOME/.workspace-env"' >> "$rc"
+    done
+
+    # Charge l’environnement dans ce script
+    . "$HOME/.workspace-env"
+
+    # PostgreSQL
+    if ! command -v psql >/dev/null 2>&1; then
+      sudo apt-get update -y
+      sudo apt-get install -y postgresql postgresql-contrib kubectl
+    fi
+
+    # Start PostgreSQL and ensure DB/user password
+    if command -v pg_ctlcluster >/dev/null 2>&1; then
+      sudo pg_ctlcluster 16 main start || true
+    fi
+
+    if pg_isready -h 127.0.0.1 -p 5432 >/dev/null 2>&1; then
+      sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'postgres';" || true
+      sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='testchristmas'" | grep -q 1 \
+        || sudo -u postgres createdb testchristmas
+    fi
+
+    # --- Installation de Python ---
+    if ! command -v python3 >/dev/null 2>&1; then
+      sudo apt-get update -y
+      sudo apt-get install -y python3 python3-pip python3-venv python3-dev
+    fi
+    if ! command -v python >/dev/null 2>&1; then
+      sudo ln -s "$(which python3)" /usr/local/bin/python || true
+    fi
+
+    # --- Installation de uv ---
+    if ! command -v uv >/dev/null 2>&1; then
+      curl -LsSf https://astral.sh/uv/install.sh | sh
+    fi
+
+    # Antigravity
+    if ! command -v agy >/dev/null 2>&1; then
+      curl -fsSL https://antigravity.google/cli/install.sh | bash
+    fi
+
+    # Bun
+    if ! command -v bun >/dev/null 2>&1; then
+      curl -fsSL https://bun.sh/install | bash
+    fi
+
+    export PATH="$BUN_INSTALL/bin:$PATH"
+
+    # OpenCode
+    if ! command -v opencode >/dev/null 2>&1; then
+      bun install -g --trust @opencode/cli
+    fi
+
+    # Fluxcd
+    if ! command -v flux >/dev/null 2>&1; then
+      curl -s https://fluxcd.io/install.sh | sudo bash
+    fi
+
+    # Rust
+    if ! command -v rustup >/dev/null 2>&1; then
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --profile minimal --default-toolchain stable \
+          --component rustfmt,clippy,rust-analyzer
+    fi
+
+    # --- Podman rootless (remplace Docker) ---
+    if ! command -v podman >/dev/null 2>&1; then
+      sudo apt-get update -y
+      sudo apt-get install -y podman uidmap slirp4netns crun
+      sudo apt-get install -y passt podman-compose || true
+    fi
+
+    # S'assurer que l'utilisateur coder dispose d'une plage subuid/subgid
+    if ! grep -q "^$(whoami):" /etc/subuid 2>/dev/null; then
+      echo "$(whoami):100000:65536" | sudo tee -a /etc/subuid >/dev/null
+    fi
+    if ! grep -q "^$(whoami):" /etc/subgid 2>/dev/null; then
+      echo "$(whoami):100000:65536" | sudo tee -a /etc/subgid >/dev/null
+    fi
+
+    # Stockage overlay natif sur empty_dir (hors PVC Longhorn)
+    cat > "$HOME/.config/containers/storage.conf" <<'EOF'
+[storage]
+driver = "overlay"
+runroot = "/tmp/podman-run"
+graphroot = "/home/coder/.local/share/containers/storage"
+EOF
+
+    # Config adaptée à l'exécution rootless dans un Pod Kubernetes (sans systemd ni procMount Unmasked)
+    cat > "$HOME/.config/containers/containers.conf" <<'EOF'
+[containers]
+pidns = "host"
+cgroups = "disabled"
+default_sysctls = []
+
+[engine]
+cgroup_manager = "cgroupfs"
+events_logger = "file"
+runtime = "crun"
+EOF
+
+    # Permet d'utiliser des noms courts (ex: "alpine", "postgres:16") comme avec Docker
+    cat > "$HOME/.config/containers/registries.conf" <<'EOF'
+unqualified-search-registries = ["docker.io"]
+EOF
+
+    # Compatibilité CLI "docker" -> "podman"
+    if [ ! -e /usr/local/bin/docker ]; then
+      sudo ln -s "$(command -v podman)" /usr/local/bin/docker || true
+    fi
+
+    # Démarre l'API socket compatible Docker en arrière-plan (pour Compose, Testcontainers, etc.)
+    if ! pgrep -f "podman system service" >/dev/null 2>&1; then
+      nohup podman system service --time=0 "unix:///tmp/run-1000/podman/podman.sock" >/tmp/podman-service.log 2>&1 &
+    fi
+
+    # --- Installation de bmad-method via bun ---
+    if ! command -v bmad-method >/dev/null 2>&1; then
+      bun add -g bmad-method
+    fi
+
+    # Optionnel : config minimale OpenCode
+    cat > "$OPENCODE_CONFIG_DIR/opencode.jsonc" <<'EOF'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false
+}
+EOF
+
+    # Vérifications
+    bun --version
+    uv --version >/dev/null 2>&1 || true
+    python3 --version >/dev/null 2>&1 || true
+    podman --version >/dev/null 2>&1 || true
+    opencode --help >/dev/null 2>&1 || true
+    bmad-method --help >/dev/null 2>&1 || true
+
+    # code-server
+    curl -fsSL https://code-server.dev/install.sh | sh -s -- --method=standalone --prefix=/tmp/code-server
+    export SERVICE_URL="https://open-vsx.org/vscode/gallery"
+    export ITEM_URL="https://open-vsx.org/vscode/item"
+    extensions=(
+%{for ext in var.vscode_extensions~}
+      "${ext}"
+%{endfor~}
+    )
+
+    for ext in "$${extensions[@]}"; do
+      /tmp/code-server/bin/code-server --install-extension "$ext"
+    done
+    /tmp/code-server/bin/code-server --auth none --port 13337 >/tmp/code-server.log 2>&1 &
+  EOT
+
+  metadata {
+    display_name = "CPU Usage"
+    key          = "0_cpu_usage"
+    script       = "coder stat cpu"
+    interval     = 10
+    timeout      = 1
+  }
+
+  metadata {
+    display_name = "RAM Usage"
+    key          = "1_ram_usage"
+    script       = "coder stat mem"
+    interval     = 10
+    timeout      = 1
+  }
+
+  metadata {
+    display_name = "Home Disk"
+    key          = "3_home_disk"
+    script       = "coder stat disk --path $${HOME}"
+    interval     = 60
+    timeout      = 1
+  }
+
+  metadata {
+    display_name = "CPU Usage (Host)"
+    key          = "4_cpu_usage_host"
+    script       = "coder stat cpu --host"
+    interval     = 10
+    timeout      = 1
+  }
+
+  metadata {
+    display_name = "Memory Usage (Host)"
+    key          = "5_mem_usage_host"
+    script       = "coder stat mem --host"
+    interval     = 10
+    timeout      = 1
+  }
+
+  metadata {
+    display_name = "Load Average (Host)"
+    key          = "6_load_host"
+    script   = <<EOT
+      echo "`cat /proc/loadavg | awk '{ print $1 }'` `nproc`" | awk '{ printf "%0.2f", $1/$2 }'
+    EOT
+    interval = 60
+    timeout  = 1
+  }
+}
+
+# code-server
+resource "coder_app" "code-server" {
+  agent_id     = coder_agent.main.id
+  slug         = "code-server"
+  display_name = "code-server"
+  icon         = "/icon/code.svg"
+  url          = "http://localhost:13337?folder=/home/coder"
+  subdomain    = true
+  share        = "owner"
+
+  healthcheck {
+    url       = "http://localhost:13337/healthz"
+    interval  = 3
+    threshold = 10
+  }
+}
+
+resource "coder_app" "front" {
+  agent_id     = coder_agent.main.id
+  slug         = "front"
+  display_name = "Front"
+  url          = "http://localhost:3000"
+  icon         = "/icon/javascript.svg"
+  share        = "authenticated"
+}
+
+resource "coder_app" "back" {
+  agent_id     = coder_agent.main.id
+  slug         = "back"
+  display_name = "Back"
+  url          = "http://localhost:8080"
+  icon         = "/icon/go.svg"
+  share        = "authenticated"
+}
+
+resource "kubernetes_persistent_volume_claim_v1" "home" {
+  metadata {
+    name      = "coder-${data.coder_workspace.me.id}-home"
+    namespace = var.namespace
+    labels = {
+      "app.kubernetes.io/name"     = "coder-pvc"
+      "app.kubernetes.io/instance" = "coder-pvc-${data.coder_workspace.me.id}"
+      "app.kubernetes.io/part-of"  = "coder"
+      // Coder-specific labels.
+      "com.coder.resource"       = "true"
+      "com.coder.workspace.id"   = data.coder_workspace.me.id
+      "com.coder.workspace.name" = data.coder_workspace.me.name
+      "com.coder.user.id"        = data.coder_workspace_owner.me.id
+      "com.coder.user.username"  = data.coder_workspace_owner.me.name
+    }
+    annotations = {
+      "com.coder.user.email" = data.coder_workspace_owner.me.email
+    }
+  }
+  wait_until_bound = false
+  spec {
+    storage_class_name = "longhorn"
+    access_modes       = ["ReadWriteOnce"]
+    resources {
+      requests = {
+        storage = "${data.coder_parameter.home_disk_size.value}Gi"
+      }
+    }
+  }
+}
+
+resource "kubernetes_deployment_v1" "main" {
+  count = data.coder_workspace.me.start_count
+  depends_on = [
+    kubernetes_persistent_volume_claim_v1.home
+  ]
+  wait_for_rollout = false
+  metadata {
+    name      = "coder-${data.coder_workspace.me.id}"
+    namespace = var.namespace
+    labels = {
+      "app.kubernetes.io/name"     = "coder-workspace"
+      "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
+      "app.kubernetes.io/part-of"  = "coder"
+      "com.coder.resource"         = "true"
+      "com.coder.workspace.id"     = data.coder_workspace.me.id
+      "com.coder.workspace.name"   = data.coder_workspace.me.name
+      "com.coder.user.id"          = data.coder_workspace_owner.me.id
+      "com.coder.user.username"    = data.coder_workspace_owner.me.name
+    }
+    annotations = {
+      "com.coder.user.email" = data.coder_workspace_owner.me.email
+    }
+  }
+
+  spec {
+    replicas = 1
+    selector {
+      match_labels = {
+        "app.kubernetes.io/name"     = "coder-workspace"
+        "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
+        "app.kubernetes.io/part-of"  = "coder"
+        "com.coder.resource"         = "true"
+        "com.coder.workspace.id"     = data.coder_workspace.me.id
+        "com.coder.workspace.name"   = data.coder_workspace.me.name
+        "com.coder.user.id"          = data.coder_workspace_owner.me.id
+        "com.coder.user.username"    = data.coder_workspace_owner.me.name
+      }
+    }
+    strategy {
+      type = "Recreate"
+    }
+
+    template {
+      metadata {
+        labels = {
+          "app.kubernetes.io/name"     = "coder-workspace"
+          "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
+          "app.kubernetes.io/part-of"  = "coder"
+          "com.coder.resource"         = "true"
+          "com.coder.workspace.id"     = data.coder_workspace.me.id
+          "com.coder.workspace.name"   = data.coder_workspace.me.name
+          "com.coder.user.id"          = data.coder_workspace_owner.me.id
+          "com.coder.user.username"    = data.coder_workspace_owner.me.name
+        }
+      }
+      spec {
+        security_context {
+          run_as_user     = 1000
+          fs_group        = 1000
+          run_as_non_root = true
+        }
+
+        container {
+          name              = "dev"
+          image             = "codercom/enterprise-universal:ubuntu"
+          image_pull_policy = "Always"
+          command           = ["sh", "-c", coder_agent.main.init_script]
+
+          security_context {
+            run_as_user                = 1000
+            run_as_non_root            = true
+            allow_privilege_escalation = true
+            capabilities {
+              add = ["SETUID", "SETGID"]
+            }
+            seccomp_profile {
+              type = "Unconfined"
+            }
+          }
+
+          env {
+            name  = "CODER_AGENT_TOKEN"
+            value = coder_agent.main.token
+          }
+          env {
+            name  = "CARGO_HOME"
+            value = "/home/coder/.cargo"
+          }
+          env {
+            name  = "RUSTUP_HOME"
+            value = "/home/coder/.rustup"
+          }
+          env {
+            name  = "XDG_RUNTIME_DIR"
+            value = "/tmp/run-1000"
+          }
+          env {
+            name  = "BUILDAH_ISOLATION"
+            value = "chroot"
+          }
+          env {
+            name  = "DOCKER_HOST"
+            value = "unix:///tmp/run-1000/podman/podman.sock"
+          }
+
+          resources {
+            requests = {
+              "cpu"    = "250m"
+              "memory" = "512Mi"
+            }
+            limits = {
+              "cpu"    = "${data.coder_parameter.cpu.value}"
+              "memory" = "${data.coder_parameter.memory.value}Gi"
+            }
+          }
+
+          volume_mount {
+            mount_path = "/home/coder"
+            name       = "home"
+            read_only  = false
+          }
+
+          # Stockage des layers/images Podman sur le nœud (overlay natif, hors Longhorn)
+          volume_mount {
+            mount_path = "/home/coder/.local/share/containers/storage"
+            name       = "podman-storage"
+            read_only  = false
+          }
+
+          # Regenerable caches live on the node, not on the Longhorn PVC.
+          dynamic "volume_mount" {
+            for_each = toset([
+              ".cache/code-server",
+              ".cache/uv",
+              ".cache/pip",
+              ".cache/go-build",
+              ".cache/goimports",
+              ".npm",
+              ".bun/install/cache",
+            ])
+            content {
+              mount_path = "/home/coder/${volume_mount.value}"
+              name       = "workspace-temporary"
+              sub_path   = "caches/${volume_mount.value}"
+            }
+          }
+
+          # Includes server/CLI versions installed by desktop VS Code Remote SSH.
+          # Recreating the pod clears them; restarting only the container does not.
+          dynamic "volume_mount" {
+            for_each = toset([".vscode-server", ".vscode-insiders-server"])
+            content {
+              mount_path = "/home/coder/${volume_mount.value}"
+              name       = "workspace-temporary"
+              sub_path   = "servers/${volume_mount.value}"
+            }
+          }
+
+          # Mount persistent user data and extensions back inside each server root.
+          dynamic "volume_mount" {
+            for_each = toset([
+              ".vscode-server/data",
+              ".vscode-server/extensions",
+              ".vscode-insiders-server/data",
+              ".vscode-insiders-server/extensions",
+            ])
+            content {
+              mount_path = "/home/coder/${volume_mount.value}"
+              name       = "home"
+              sub_path   = volume_mount.value
+            }
+          }
+        }
+
+        # Disk-backed scratch space; deleted automatically when the pod is removed.
+        # Existing PVC files hidden by these mounts are not deleted or migrated.
+        volume {
+          name = "workspace-temporary"
+          empty_dir {}
+        }
+
+        # Ephemeral storage for Podman layers/images (required for native rootless overlay).
+        volume {
+          name = "podman-storage"
+          empty_dir {}
+        }
+
+        volume {
+          name = "home"
+          persistent_volume_claim {
+            claim_name = kubernetes_persistent_volume_claim_v1.home.metadata.0.name
+            read_only  = false
+          }
+        }
+
+        affinity {
+          // This affinity attempts to spread out all workspace pods evenly across
+          // nodes.
+          pod_anti_affinity {
+            preferred_during_scheduling_ignored_during_execution {
+              weight = 1
+              pod_affinity_term {
+                topology_key = "kubernetes.io/hostname"
+                label_selector {
+                  match_expressions {
+                    key      = "app.kubernetes.io/name"
+                    operator = "In"
+                    values   = ["coder-workspace"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
