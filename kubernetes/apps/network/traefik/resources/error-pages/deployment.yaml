@@ -24,21 +24,22 @@ spec:
         app.kubernetes.io/name: traefik-error-pages
         app.kubernetes.io/component: error-pages
     spec:
+      # Décommentez si le package GHCR ghcr.io/rdartus/servererror reste privé
+      # (et répliquez le secret ghcr-secret dans le namespace network).
+      # imagePullSecrets:
+      #   - name: ghcr-secret
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: error-pages
-          image: docker.io/library/python:3.15-alpine
+          image: ghcr.io/rdartus/servererror:sha-86c1aba@sha256:c9112b0824b3cacbf2db774fa2632457d5feb4d04bab3b90fa17f630378ea28a
           imagePullPolicy: IfNotPresent
           args:
-            - python3
-            - -B
-            - /app-code/server.py
             - --port
             - "8080"
             - --svg-dir
@@ -67,23 +68,16 @@ spec:
             periodSeconds: 10
           resources:
             requests:
-              cpu: 10m
-              memory: 32Mi
+              cpu: 5m
+              memory: 8Mi
             limits:
-              cpu: 100m
-              memory: 64Mi
+              cpu: 50m
+              memory: 32Mi
           volumeMounts:
-            - name: app-code
-              mountPath: /app-code
-              readOnly: true
             - name: svg-assets
               mountPath: /app/svg
               readOnly: true
       volumes:
-        - name: app-code
-          configMap:
-            name: traefik-error-pages-app
-            defaultMode: 0555
         - name: svg-assets
           configMap:
             name: traefik-error-pages-svg

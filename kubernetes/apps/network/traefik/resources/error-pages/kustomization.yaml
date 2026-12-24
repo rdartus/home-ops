@@ -8,12 +8,9 @@ resources:
   - ./service.yaml
   - ./middleware.yaml
   - ./catchall-ingressroute.yaml
-# Ne pas utiliser disableNameSuffixHash: true afin que toute mise à jour de server.py
-# ou d'un SVG déclenche automatiquement un rolling update du Deployment via Flux.
+# Ne pas utiliser disableNameSuffixHash: true afin que toute mise à jour d'un SVG
+# déclenche automatiquement un rolling update du Deployment via Flux.
 configMapGenerator:
-  - name: traefik-error-pages-app
-    files:
-      - server.py=./app/server.py
   - name: traefik-error-pages-svg
     files:
       - default.svg=./svg/default.svg
