@@ -1,0 +1,40 @@
+---
+# Middleware global (attaché sur websecure) : intercepte uniquement les erreurs 5xx
+# pour ne pas casser les réponses JSON/auth (401/403/404) des APIs (Vault, Authentik,
+# Immich, Headscale, Jellyfin, Home Assistant, etc.).
+# Les liens morts 404 inconnus de Traefik sont déjà gérés par catchall-ingressroute.yaml.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: error-pages
+  namespace: network
+spec:
+  errors:
+    status:
+      - "500"
+      - "502-504"
+    service:
+      name: traefik-error-pages
+      port: 80
+    query: "/error/{status}"
+---
+# Variante opt-in (à attacher par Ingress via l'annotation
+# traefik.ingress.kubernetes.io/router.middlewares: network-error-pages-all@kubernetescrd
+# ou à remplacer sur websecure si vous voulez aussi intercepter les 403/404/410 des backends).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: error-pages-all
+  namespace: network
+spec:
+  errors:
+    status:
+      - "403"
+      - "404"
+      - "410"
+      - "500"
+      - "502-504"
+    service:
+      name: traefik-error-pages
+      port: 80
+    query: "/error/{status}"

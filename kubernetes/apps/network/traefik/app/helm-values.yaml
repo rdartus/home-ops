@@ -1118,6 +1118,7 @@ ports:
         - network-crowdsec@kubernetescrd
         - network-security-headers@kubernetescrd
         - network-rate-limit@kubernetescrd
+        - network-error-pages@kubernetescrd
       # -- See [upstream documentation](https://doc.traefik.io/traefik/security/request-path/#path-sanitization)
       sanitizePath:  # @schema type:[boolean, null]
       # -- Defines how request headers with underscores in their names are handled (v3.7.6+).

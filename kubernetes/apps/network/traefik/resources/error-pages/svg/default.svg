@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Placeholder Triforce and fallen Hylian emblem">
+  <defs>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff6c2"/>
+      <stop offset="50%" stop-color="#e6c255"/>
+      <stop offset="100%" stop-color="#9c701b"/>
+    </linearGradient>
+    <linearGradient id="goldDim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c9ab4f"/>
+      <stop offset="100%" stop-color="#6e4f16"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8da3b0"/>
+      <stop offset="48%" stop-color="#e5f1f7"/>
+      <stop offset="52%" stop-color="#bfd0db"/>
+      <stop offset="100%" stop-color="#5d7280"/>
+    </linearGradient>
+    <linearGradient id="shieldBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e3c5c"/>
+      <stop offset="100%" stop-color="#0d1b2c"/>
+    </linearGradient>
+    <linearGradient id="hilt" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5f70c7"/>
+      <stop offset="100%" stop-color="#2c356b"/>
+    </linearGradient>
+    <radialGradient id="triforceGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffe785" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#d4a437" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#d4a437" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="groundMist" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#224a3a" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#07100d" stop-opacity="0"/>
+    </radialGradient>
+    <style>
+      .halo {
+        transform-origin: 400px 150px;
+        animation: pulseGlow 4.5s ease-in-out infinite;
+      }
+      .heart-last {
+        transform-origin: 484px 426px;
+        animation: heartBeat 2.2s ease-in-out infinite;
+      }
+      .spark {
+        animation: twinkle 3.6s ease-in-out infinite;
+      }
+      .spark-delay {
+        animation: twinkle 4.2s ease-in-out 1.4s infinite;
+      }
+      @keyframes pulseGlow {
+        0%, 100% { opacity: 0.72; transform: scale(1); }
+        50% { opacity: 1; transform: scale(1.06); }
+      }
+      @keyframes heartBeat {
+        0%, 100% { opacity: 0.45; transform: scale(1); }
+        18% { opacity: 0.95; transform: scale(1.08); }
+        32% { opacity: 0.65; transform: scale(1); }
+      }
+      @keyframes twinkle {
+        0%, 100% { opacity: 0.25; }
+        50% { opacity: 0.95; }
+      }
+    </style>
+  </defs>
+
+  <!-- Ground glow -->
+  <ellipse cx="400" cy="392" rx="250" ry="38" fill="url(#groundMist)"/>
+
+  <!-- Ambient golden sparkles -->
+  <g fill="#fff0a6">
+    <circle class="spark" cx="238" cy="148" r="2.2"/>
+    <circle class="spark-delay" cx="566" cy="134" r="2.4"/>
+    <circle class="spark" cx="190" cy="260" r="1.8"/>
+    <circle class="spark-delay" cx="614" cy="252" r="2"/>
+    <circle class="spark" cx="312" cy="86" r="1.6"/>
+    <circle class="spark-delay" cx="496" cy="92" r="1.7"/>
+  </g>
+
+  <!-- Triforce crest & halo -->
+  <ellipse class="halo" cx="400" cy="140" rx="145" ry="120" fill="url(#triforceGlow)"/>
+  <g transform="translate(400,136)">
+    <polygon points="0,-68 -36,-6 36,-6" fill="url(#gold)" stroke="#fff8cc" stroke-width="1.2" stroke-opacity="0.7"/>
+    <polygon points="-38,-1 -74,61 -2,61" fill="url(#goldDim)" stroke="#f0cf6b" stroke-width="1" stroke-opacity="0.6"/>
+    <polygon points="38,-1 2,61 74,61" fill="url(#goldDim)" stroke="#f0cf6b" stroke-width="1" stroke-opacity="0.6"/>
+  </g>
+
+  <!-- Cracked Hylian Shield resting on the ground -->
+  <g transform="translate(400,312) rotate(-14)">
+    <path d="M0,-96 L84,-70 L76,22 C66,74 36,104 0,122 C-36,104 -66,74 -76,22 L-84,-70 Z"
+          fill="url(#shieldBody)" stroke="#a3b5c4" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M0,-82 L70,-60 L63,18 C54,62 29,88 0,104 C-29,88 -54,62 -63,18 L-70,-60 Z"
+          fill="none" stroke="url(#goldDim)" stroke-width="2" opacity="0.65"/>
+    <!-- Small shield Triforce -->
+    <g fill="url(#goldDim)" opacity="0.9">
+      <polygon points="0,-54 -14,-30 14,-30"/>
+      <polygon points="-16,-27 -30,-3 -2,-3"/>
+      <polygon points="16,-27 2,-3 30,-3"/>
+    </g>
+    <!-- Stylized crimson wing motif -->
+    <path d="M0,10 C-20,6 -42,-4 -54,8 C-40,18 -24,22 -14,28 C-28,32 -36,42 -26,50 C-14,44 -6,34 0,28 C6,34 14,44 26,50 C36,42 28,32 14,28 C24,22 40,18 54,8 C42,-4 20,6 0,10 Z"
+          fill="#8c252c" opacity="0.88"/>
+    <!-- Crack across the shield -->
+    <path d="M22,-80 L10,-46 L26,-20 L6,12 L18,38 L-4,66 L8,92"
+          fill="none" stroke="#07100d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M26,-20 L48,-8 M6,12 L-22,26"
+          fill="none" stroke="#07100d" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>
+  </g>
+
+  <!-- Resting Master Sword blade planted diagonally -->
+  <g transform="translate(418,286) rotate(22)">
+    <!-- Blade -->
+    <polygon points="0,-2 -11,-2 -9,108 0,124 9,108 11,-2" fill="url(#blade)" opacity="0.92"/>
+    <line x1="0" y1="0" x2="0" y2="116" stroke="#ffffff" stroke-width="1" opacity="0.5"/>
+    <!-- Guard -->
+    <path d="M-54,-16 L-28,-10 L-14,-2 L14,-2 L28,-10 L54,-16 L46,4 L18,6 L0,14 L-18,6 L-46,4 Z"
+          fill="url(#hilt)" stroke="#98a8eb" stroke-width="1.4" stroke-linejoin="round"/>
+    <polygon points="0,-10 -8,0 0,10 8,0" fill="url(#gold)"/>
+    <!-- Grip & Pommel -->
+    <rect x="-7.5" y="-66" width="15" height="52" rx="4" fill="#234f44" stroke="#4fa68c" stroke-width="1.2"/>
+    <path d="M-7,-54 L7,-46 M-7,-40 L7,-32 M-7,-26 L7,-18" stroke="url(#goldDim)" stroke-width="2.2"/>
+    <polygon points="0,-78 -10,-66 10,-66" fill="url(#hilt)" stroke="#98a8eb" stroke-width="1.2"/>
+  </g>
+
+  <!-- Three depleted heart containers -->
+  <g transform="translate(0,4)">
+    <!-- Heart 1 (empty) -->
+    <path transform="translate(316,426)"
+          d="M0,18 C-18,5 -24,-8 -15,-16 C-8,-22 0,-15 0,-9 C0,-15 8,-22 15,-16 C24,-8 18,5 0,18 Z"
+          fill="rgba(7,16,13,0.75)" stroke="#7c8f86" stroke-width="2.2"/>
+    <!-- Heart 2 (empty) -->
+    <path transform="translate(400,426)"
+          d="M0,18 C-18,5 -24,-8 -15,-16 C-8,-22 0,-15 0,-9 C0,-15 8,-22 15,-16 C24,-8 18,5 0,18 Z"
+          fill="rgba(7,16,13,0.75)" stroke="#7c8f86" stroke-width="2.2"/>
+    <!-- Heart 3 (faintly pulsing cracked heart) -->
+    <path class="heart-last"
+          d="M484,444 C466,431 460,418 469,410 C476,404 484,411 484,417 C484,411 492,404 499,410 C508,418 502,431 484,444 Z"
+          fill="#6f1d28" stroke="#c84c5b" stroke-width="2.2"/>
+  </g>
+</svg>

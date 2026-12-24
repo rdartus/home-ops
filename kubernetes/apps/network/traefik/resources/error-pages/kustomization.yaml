@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: network
+resources:
+  - ./deployment.yaml
+  - ./service.yaml
+  - ./middleware.yaml
+  - ./catchall-ingressroute.yaml
+# Ne pas utiliser disableNameSuffixHash: true afin que toute mise à jour de server.py
+# ou d'un SVG déclenche automatiquement un rolling update du Deployment via Flux.
+configMapGenerator:
+  - name: traefik-error-pages-app
+    files:
+      - server.py=./app/server.py
+  - name: traefik-error-pages-svg
+    files:
+      - default.svg=./svg/default.svg
+      # Ajoutez vos SVG ici une fois générés (priorité : {code}.svg -> {famille}xx.svg -> default.svg) :
+      # - 404.svg=./svg/404.svg
+      # - 4xx.svg=./svg/4xx.svg
+      # - 502.svg=./svg/502.svg
+      # - 5xx.svg=./svg/5xx.svg

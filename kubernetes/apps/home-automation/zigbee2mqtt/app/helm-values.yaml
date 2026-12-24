@@ -46,6 +46,37 @@ controllers:
               secretKeyRef:
                 name: zigbee2mqtt-mqtt
                 key: password
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 8080
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 8080
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 8080
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 30
         securityContext:
           # accès au tty USB du dongle (hostPath ci-dessous). Alternative plus propre : generic-device-plugin.
           privileged: true

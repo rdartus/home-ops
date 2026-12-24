@@ -1,0 +1,89 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik-error-pages
+  namespace: network
+  labels:
+    app.kubernetes.io/name: traefik-error-pages
+    app.kubernetes.io/component: error-pages
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: traefik-error-pages
+      app.kubernetes.io/component: error-pages
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: traefik-error-pages
+        app.kubernetes.io/component: error-pages
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: error-pages
+          image: docker.io/library/python:3.15-alpine
+          imagePullPolicy: IfNotPresent
+          args:
+            - python3
+            - -B
+            - /app-code/server.py
+            - --port
+            - "8080"
+            - --svg-dir
+            - /app/svg
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: app-code
+              mountPath: /app-code
+              readOnly: true
+            - name: svg-assets
+              mountPath: /app/svg
+              readOnly: true
+      volumes:
+        - name: app-code
+          configMap:
+            name: traefik-error-pages-app
+            defaultMode: 0555
+        - name: svg-assets
+          configMap:
+            name: traefik-error-pages-svg

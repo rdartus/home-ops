@@ -18,3 +18,4 @@ resources:
   - ./traefik-externalservice.yaml
   - ./traefik-headscale-udp.yaml
   - ./traefik-plugin-crowdsec.yaml
+  - ./error-pages

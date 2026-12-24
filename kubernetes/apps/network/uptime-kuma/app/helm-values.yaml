@@ -309,6 +309,37 @@ controllers:
           #       secretKeyRef:
           #         name: "uptime-kuma-config"
           #         key: CONFIG
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 3001
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 3001
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 3001
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 30
 
 #         # -- Secrets and/or ConfigMaps that will be loaded as environment variables.
 #         # Syntax options:
