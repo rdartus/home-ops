@@ -368,24 +368,6 @@ resource "coder_app" "code-server" {
   }
 }
 
-resource "coder_app" "front" {
-  agent_id     = coder_agent.main.id
-  slug         = "front"
-  display_name = "Front"
-  url          = "http://localhost:3000"
-  icon         = "/icon/javascript.svg"
-  share        = "authenticated"
-}
-
-resource "coder_app" "back" {
-  agent_id     = coder_agent.main.id
-  slug         = "back"
-  display_name = "Back"
-  url          = "http://localhost:8080"
-  icon         = "/icon/go.svg"
-  share        = "authenticated"
-}
-
 resource "kubernetes_persistent_volume_claim_v1" "home" {
   metadata {
     name      = "coder-${data.coder_workspace.me.id}-home"
