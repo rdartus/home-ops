@@ -7,7 +7,6 @@ resources:
   - ./endlessh/ks.yaml
   - ./authentik/ks.yaml
   # - ./autobrr/ks.yaml
-  - ./coder/ks.yaml
   - ./hajimari/ks.yaml
   - ./valkey/ks.yaml
   - ./prowlarr/ks.yaml

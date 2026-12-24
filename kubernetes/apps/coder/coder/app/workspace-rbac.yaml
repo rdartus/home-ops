@@ -3,13 +3,13 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: coder-workspace-operator
-  namespace: default
+  namespace: coder
 ---
 apiVersion: v1
 kind: Secret
 metadata:
   name: coder-workspace-operator-token
-  namespace: default
+  namespace: coder
   annotations:
     kubernetes.io/service-account.name: coder-workspace-operator
 type: kubernetes.io/service-account-token
@@ -77,4 +77,4 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: coder-workspace-operator
-    namespace: default
+    namespace: coder

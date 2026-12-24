@@ -4,13 +4,13 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app coder
-  namespace: &namespace default
+  namespace: &namespace coder
 spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
   interval: 7m
-  path: ./kubernetes/apps/default/coder/app
+  path: ./kubernetes/apps/coder/coder/app
   dependsOn:
     - name: vault-secrets-operator
       namespace: vault

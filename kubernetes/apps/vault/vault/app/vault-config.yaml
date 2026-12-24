@@ -761,7 +761,7 @@ data:
 
         vault write auth/kubernetes/role/rlcoder \
         bound_service_account_names=default \
-        bound_service_account_namespaces=default \
+        bound_service_account_namespaces=coder \
         policies=plccoder \
         audience=vault \
         ttl=24h

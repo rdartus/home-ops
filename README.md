@@ -107,7 +107,7 @@ graph TD;
   flux_system__cluster_meta["cluster-meta"]
   database__cnpg["cnpg"]
   database__cnpg_resources["cnpg-resources"]
-  default__coder["coder"]
+  coder__coder["coder"]
   network__crowdsec["crowdsec"]
   kube_system__csi_driver_smb["csi-driver-smb"]
   kube_system__csi_driver_smb_ressources["csi-driver-smb-ressources"]
@@ -184,8 +184,8 @@ graph TD;
   database__cnpg_resources --> database__pg_restore_test
   database__cnpg_resources --> default__authentik
   database__cnpg_resources --> default__onlyoffice
+  default__authentik --> coder__coder
   default__authentik --> database__pgadmin
-  default__authentik --> default__coder
   default__authentik --> default__dawarich
   default__authentik --> default__filebrowser
   default__authentik --> default__immich
@@ -262,6 +262,7 @@ graph TD;
 
   classDef cls_flux_ctrl fill:#1a001a,stroke:#ff00ff,color:#ff00ff,stroke-width:3px,font-weight:bold;
   classDef cls_cert_manager fill:#0d0d0d,stroke:#00ff9f,color:#00ff9f,stroke-width:2px;
+  classDef cls_coder fill:#0d0d0d,stroke:#555555,color:#aaaaaa,stroke-width:2px;
   classDef cls_database fill:#0d0d0d,stroke:#ff6b35,color:#ff6b35,stroke-width:2px;
   classDef cls_default fill:#0d0d0d,stroke:#00d4ff,color:#00d4ff,stroke-width:2px;
   classDef cls_flux_system fill:#0d0d0d,stroke:#39ff14,color:#39ff14,stroke-width:2px;
@@ -275,8 +276,9 @@ graph TD;
 
   class flux_controller cls_flux_ctrl;
   class cert_manager__cert_manager,cert_manager__cert_manager_issuers,cert_manager__cert_manager_selfsigned,cert_manager__cert_manager_webhook cls_cert_manager;
+  class coder__coder cls_coder;
   class database__cnpg,database__cnpg_resources,database__pg_dump,database__pg_restore,database__pg_restore_test,database__pgadmin cls_database;
-  class default__authentik,default__autobrr,default__books,default__christmas,default__coder,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
+  class default__authentik,default__autobrr,default__books,default__christmas,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
   class gpu__automate_wx cls_gpu;
   class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;

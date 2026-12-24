@@ -1,0 +1,11 @@
+---
+# PSA "privileged" requis : seccompProfile.type=Unconfined pour Podman rootless dans les workspaces Coder.
+# Les conteneurs des workspaces restent non-privilégiés (privileged: false, runAsNonRoot: true).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: coder
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
