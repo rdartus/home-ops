@@ -17,6 +17,37 @@ controllers:
           PUID: "1001"
           PGID: "1001"
           NETWORK_SHARE_MODE: "true"
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /login
+                port: 8083
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 5
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /login
+                port: 8083
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /login
+                port: 8083
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 30
 
 service:
   main:

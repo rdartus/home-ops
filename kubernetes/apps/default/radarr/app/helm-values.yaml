@@ -355,22 +355,34 @@ controllers:
         probes:
           liveness:
             enabled: true
-            ## Set this to true if you wish to specify your own livenessProbe
             custom: true
-            ## The spec field contains the values for the default livenessProbe.
-            ## If you selected custom: true, this field holds the definition of the livenessProbe.
             spec:
-              exec:
-                command:
-                - /usr/bin/env
-                - bash
-                - -c
-                - apikey=$(printenv RADARR__AUTH__APIKEY); if [ -z "$apikey" ]; then apikey=$(IFS=\> && while read -d \< E C; do if [[ $E = "ApiKey" ]]; then echo $C; fi; done < /config/config.xml); fi; curl --fail "localhost:7878/api/v3/system/status?apiKey=$apikey"
-              failureThreshold: 5
-              initialDelaySeconds: 60
-              periodSeconds: 10
-              successThreshold: 1
-              timeoutSeconds: 10
+              httpGet:
+                path: /ping
+                port: 7878
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /ping
+                port: 7878
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /ping
+                port: 7878
+              periodSeconds: 5
+              timeoutSeconds: 5
+              failureThreshold: 30
 #         probes:
 #           # -- Liveness probe configuration
 #           # @default -- See below

@@ -281,6 +281,34 @@ controllers:
             memory: 16Mi
           limits:
             memory: 64Mi
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 2222
+              periodSeconds: 30
+              timeoutSeconds: 3
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 2222
+              periodSeconds: 30
+              timeoutSeconds: 3
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 2222
+              periodSeconds: 5
+              timeoutSeconds: 3
+              failureThreshold: 12
 
         # -- Override the command(s) for the container
         # command: []

@@ -127,6 +127,37 @@ controllers:
           PUID: 1000
           PGID: 1000
           TZ: Europe/Paris
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /api/health
+                port: 5000
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /api/health
+                port: 5000
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /api/health
+                port: 5000
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 30
 
     # -- Set annotations on the deployment/statefulset/daemonset/cronjob/job
 #     annotations: {}

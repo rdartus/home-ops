@@ -79,6 +79,52 @@ controllers:
                 name: paperless-app-secret
                 key: encryption_key
           PAPERLESS_PROXY_SSL_HEADER: '["HTTP_X_FORWARDED_PROTO", "https"]'
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 8000
+                httpHeaders:
+                  - name: Host
+                    value: scan.dartus.fr
+                  - name: X-Forwarded-Proto
+                    value: https
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 5
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 8000
+                httpHeaders:
+                  - name: Host
+                    value: scan.dartus.fr
+                  - name: X-Forwarded-Proto
+                    value: https
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /
+                port: 8000
+                httpHeaders:
+                  - name: Host
+                    value: scan.dartus.fr
+                  - name: X-Forwarded-Proto
+                    value: https
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 60
       gotenberg:
         image: 
           repository: docker.io/gotenberg/gotenberg
@@ -92,12 +138,74 @@ controllers:
           - "gotenberg"
           - "--chromium-disable-javascript=true"
           - "--chromium-allow-list=file:///tmp/.*"
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /health
+                port: 3000
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /health
+                port: 3000
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /health
+                port: 3000
+              periodSeconds: 5
+              timeoutSeconds: 3
+              failureThreshold: 30
       tika:
         image: 
           repository: docker.io/apache/tika
           tag: 3.4.0.0@sha256:9f3e5bb9da4229a971a4839416b3204499f20668ee834fa741a6a7504bbea7bf
           # -- image pull policy
           pullPolicy: IfNotPresent
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /version
+                port: 9998
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /version
+                port: 9998
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /version
+                port: 9998
+              periodSeconds: 5
+              timeoutSeconds: 3
+              failureThreshold: 30
 # -- If true forces the controllers to use the `default` ServiceAccount for the namespace if one is not explicitly defined.
 # This feature flag will be removed on future versions where this will be the default behavior.
 enforceServiceAccountCreation: false

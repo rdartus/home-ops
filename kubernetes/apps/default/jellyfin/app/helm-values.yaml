@@ -274,6 +274,37 @@ controllers:
           # -- Set the container timezone
           TZ: Europe/Paris
           JELLYFIN_PublishedServerUrl: https://stream.dartus.fr
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /health
+                port: 8096
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /health
+                port: 8096
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /health
+                port: 8096
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 30
         # securityContext:
         #   privileged: true
 

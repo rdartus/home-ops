@@ -302,6 +302,37 @@ controllers:
               secretKeyRef:
                 name: onlyoffice-secret
                 key: token
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /healthcheck
+                port: 80
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 5
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /healthcheck
+                port: 80
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 3
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /healthcheck
+                port: 80
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 60
 
 #         # -- Override the command(s) for the container
 #         command: []

@@ -172,7 +172,7 @@ livenessProbe:
   failureThreshold: 3
   customProbe: {}
 readinessProbe:
-  enabled: false
+  enabled: true
   initialDelaySeconds: 0
   periodSeconds: 10
   timeoutSeconds: 1
