@@ -19,9 +19,6 @@ configMapGenerator:
   - name: authentik-helm-values
     files:
       - values.yaml=./helm-values.yaml
-  - name: authentik-pirate-renderer
-    files:
-      - render_pirate_svg.py=./scripts/render_pirate_svg.py
   - name: authentik-pirate-blueprint
     files:
       - pirate-branding.yaml=./blueprints/pirate-branding.yaml

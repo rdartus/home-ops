@@ -335,7 +335,7 @@
     </div>
     <div class="static-hint" id="static-hint">
       Mode statique (presets générés dans <code>generated/</code>). Pour le rendu exact heure par heure, lancez :
-      <code>python3 kubernetes/apps/default/authentik/app/scripts/render_pirate_svg.py --serve --port 8080</code>
+      <code>cd ~/serverAssets &amp;&amp; cargo run -- --port 8080</code>
     </div>
 
     <div class="ctrl-row">
@@ -466,7 +466,7 @@
       const hint = document.getElementById('static-hint');
       if (isLive) {
         bar.className = 'mode-bar live';
-        text.textContent = 'Mode LIVE — rendu exact via render_pirate_svg.py --serve';
+        text.textContent = 'Mode LIVE — rendu exact via server-assets';
         hint.classList.remove('show');
         document.getElementById('icon-img').src = `${LIVE_BASE}/pirate-icon.svg`;
       } else {
