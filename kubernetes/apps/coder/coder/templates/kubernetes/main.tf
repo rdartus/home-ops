@@ -38,7 +38,7 @@ variable "vscode_extensions" {
     "golang.go",
     "Vue.volar",
     "antfu.vite",
-    "google.google-antigravity",
+    "Google.google-antigravity",
     "sst-dev.opencode",
     "ms-python.python",       # Support de Python
     "charliermarsh.ruff",     # Recommandé avec uv (Linter/Formatter)
