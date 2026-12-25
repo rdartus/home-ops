@@ -399,6 +399,30 @@ resource "kubernetes_persistent_volume_claim_v1" "home" {
   }
 }
 
+locals {
+  workspace_cache_paths = [
+    ".cache/code-server",
+    ".cache/uv",
+    ".cache/pip",
+    ".cache/go-build",
+    ".cache/goimports",
+    ".npm",
+    ".bun/install/cache",
+  ]
+
+  vscode_server_roots = [
+    ".vscode-server",
+    ".vscode-insiders-server",
+  ]
+
+  vscode_persistent_paths = [
+    ".vscode-server/data",
+    ".vscode-server/extensions",
+    ".vscode-insiders-server/data",
+    ".vscode-insiders-server/extensions",
+  ]
+}
+
 resource "kubernetes_deployment_v1" "main" {
   count = data.coder_workspace.me.start_count
   depends_on = [
@@ -459,6 +483,103 @@ resource "kubernetes_deployment_v1" "main" {
           run_as_user     = 1000
           fs_group        = 1000
           run_as_non_root = true
+        }
+
+        init_container {
+          name              = "init-workspace-dirs"
+          image             = "codercom/enterprise-universal:ubuntu"
+          image_pull_policy = "IfNotPresent"
+          command = [
+            "sh",
+            "-c",
+            <<-EOT
+              set -eu
+
+              ensure_tree() (
+                base="$1"
+                rel="$2"
+                cur="$base"
+                chown 1000:1000 "$cur"
+                chmod u+rwx "$cur"
+                set -f
+                IFS='/'
+                for part in $rel; do
+                  [ -n "$part" ] || continue
+                  cur="$cur/$part"
+                  [ -d "$cur" ] || mkdir "$cur"
+                  chown 1000:1000 "$cur"
+                  chmod u+rwx "$cur"
+                done
+              )
+
+              # Prepare home PVC directories and repair any root-owned mount-point parents
+              ensure_tree "/mnt/home" ".local/bin"
+              ensure_tree "/mnt/home" ".local/share/containers/storage"
+              chown 1000:1000 /mnt/podman-storage
+              chmod u+rwx /mnt/podman-storage
+
+              # Prepare ephemeral cache sub_path targets and their mount points on home PVC
+              %{for p in local.workspace_cache_paths~}
+              ensure_tree "/mnt/home" "${p}"
+              ensure_tree "/mnt/workspace-temporary" "caches/${p}"
+              %{endfor}
+
+              # Prepare VS Code server roots on workspace-temporary and mount points on home PVC
+              %{for p in local.vscode_server_roots~}
+              ensure_tree "/mnt/home" "${p}"
+              ensure_tree "/mnt/workspace-temporary" "servers/${p}"
+              %{endfor}
+
+              # Prepare persistent VS Code data/extensions sub_paths on home PVC and nested mount points
+              %{for p in local.vscode_persistent_paths~}
+              ensure_tree "/mnt/home" "${p}"
+              ensure_tree "/mnt/workspace-temporary" "servers/${p}"
+              %{endfor}
+            EOT
+          ]
+
+          security_context {
+            run_as_user                = 0
+            run_as_group               = 0
+            run_as_non_root            = false
+            allow_privilege_escalation = false
+            capabilities {
+              drop = ["ALL"]
+              add  = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+            }
+            seccomp_profile {
+              type = "RuntimeDefault"
+            }
+          }
+
+          resources {
+            requests = {
+              "cpu"    = "50m"
+              "memory" = "32Mi"
+            }
+            limits = {
+              "cpu"    = "200m"
+              "memory" = "128Mi"
+            }
+          }
+
+          volume_mount {
+            mount_path = "/mnt/home"
+            name       = "home"
+            read_only  = false
+          }
+
+          volume_mount {
+            mount_path = "/mnt/workspace-temporary"
+            name       = "workspace-temporary"
+            read_only  = false
+          }
+
+          volume_mount {
+            mount_path = "/mnt/podman-storage"
+            name       = "podman-storage"
+            read_only  = false
+          }
         }
 
         container {
@@ -530,15 +651,7 @@ resource "kubernetes_deployment_v1" "main" {
 
           # Regenerable caches live on the node, not on the Longhorn PVC.
           dynamic "volume_mount" {
-            for_each = toset([
-              ".cache/code-server",
-              ".cache/uv",
-              ".cache/pip",
-              ".cache/go-build",
-              ".cache/goimports",
-              ".npm",
-              ".bun/install/cache",
-            ])
+            for_each = toset(local.workspace_cache_paths)
             content {
               mount_path = "/home/coder/${volume_mount.value}"
               name       = "workspace-temporary"
@@ -549,7 +662,7 @@ resource "kubernetes_deployment_v1" "main" {
           # Includes server/CLI versions installed by desktop VS Code Remote SSH.
           # Recreating the pod clears them; restarting only the container does not.
           dynamic "volume_mount" {
-            for_each = toset([".vscode-server", ".vscode-insiders-server"])
+            for_each = toset(local.vscode_server_roots)
             content {
               mount_path = "/home/coder/${volume_mount.value}"
               name       = "workspace-temporary"
@@ -559,12 +672,7 @@ resource "kubernetes_deployment_v1" "main" {
 
           # Mount persistent user data and extensions back inside each server root.
           dynamic "volume_mount" {
-            for_each = toset([
-              ".vscode-server/data",
-              ".vscode-server/extensions",
-              ".vscode-insiders-server/data",
-              ".vscode-insiders-server/extensions",
-            ])
+            for_each = toset(local.vscode_persistent_paths)
             content {
               mount_path = "/home/coder/${volume_mount.value}"
               name       = "home"
