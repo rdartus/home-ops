@@ -32,9 +32,11 @@ spec:
           type: RuntimeDefault
       containers:
         - name: svg-server
-          image: ghcr.io/rdartus/serverassets:sha-ef19349@sha256:a36e89d3b1daff97a26bda182a39fd55c58dce79293b2748f5a7e22b5b65ab46
+          image: ghcr.io/rdartus/serverassets:sha-e287a30@sha256:3439aee1eb37075774f4291eebf5a4ce6ffabd234fc8697c9b54a6b5bff1b576
           imagePullPolicy: IfNotPresent
           args:
+            - --service
+            - assets
             - --port
             - "8080"
           env:
