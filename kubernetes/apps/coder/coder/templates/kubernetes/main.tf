@@ -807,7 +807,9 @@ resource "kubernetes_deployment_v1" "main" {
         # Ephemeral storage for Docker layers/images (native overlay2 off Longhorn).
         volume {
           name = "docker-storage"
-          empty_dir {}
+          empty_dir {
+            size_limit = "30Gi"
+          }
         }
 
         volume {
@@ -819,6 +821,18 @@ resource "kubernetes_deployment_v1" "main" {
         }
 
         affinity {
+          # Empêche le scheduling du sidecar privileged docker:dind sur le control-plane (etcd/PKI).
+          node_affinity {
+            required_during_scheduling_ignored_during_execution {
+              node_selector_term {
+                match_expressions {
+                  key      = "node-role.kubernetes.io/control-plane"
+                  operator = "DoesNotExist"
+                }
+              }
+            }
+          }
+
           // This affinity attempts to spread out all workspace pods evenly across
           // nodes.
           pod_anti_affinity {
