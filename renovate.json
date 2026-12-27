@@ -3,6 +3,7 @@
   "extends": [
     "config:recommended",
     "docker:enableMajor",
+    "helpers:pinGitHubActionDigests",
     "local>rdartus/home-ops//.renovate/packageRules.json"
   ],
   "dependencyDashboard": {
@@ -29,6 +30,7 @@
     "kubernetes",
     "helm-values",
     "dockerfile",
+    "github-actions",
     "custom.regex"
   ],
   "flux": {

@@ -14,6 +14,18 @@
       "automergeType": "pr"
     },
     {
+      "description": "GitHub Actions : délai de 3 jours pour limiter les risques supply-chain",
+      "matchManagers": ["github-actions"],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "GitHub Actions : auto-merge des patchs, digests et pins de digest après 3 jours",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["patch", "digest", "pinDigest"],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
       "description": "Kubotheque : bloquer MySQL sur la branche 8.0.x",
       "matchPackageNames": ["/(^|/)mysql$/"],
       "matchFileNames": ["**/kubotheque/**/helm-values.yaml"],
