@@ -215,16 +215,31 @@ EOF
     # --- Podman rootless (remplace Docker) ---
     if ! command -v podman >/dev/null 2>&1; then
       sudo apt-get update -y
-      sudo apt-get install -y podman uidmap slirp4netns crun
+      sudo apt-get install -y podman uidmap slirp4netns crun libcap2-bin
       sudo apt-get install -y passt podman-compose || true
     fi
-
-    # S'assurer que l'utilisateur coder dispose d'une plage subuid/subgid
-    if ! grep -q "^$(whoami):" /etc/subuid 2>/dev/null; then
-      echo "$(whoami):100000:65536" | sudo tee -a /etc/subuid >/dev/null
+    if ! command -v setcap >/dev/null 2>&1 && [ ! -x /usr/sbin/setcap ]; then
+      sudo apt-get update -y
+      sudo apt-get install -y libcap2-bin
     fi
-    if ! grep -q "^$(whoami):" /etc/subgid 2>/dev/null; then
-      echo "$(whoami):100000:65536" | sudo tee -a /etc/subgid >/dev/null
+
+    # Remplace le bit SUID root par des file capabilities afin que newuidmap/newgidmap
+    # conservent euid=1000 (== propriétaire du userns) et fonctionnent sans CAP_SYS_ADMIN.
+    sudo chmod 0755 /usr/bin/newuidmap /usr/bin/newgidmap
+    sudo setcap cap_setuid+ep /usr/bin/newuidmap
+    sudo setcap cap_setgid+ep /usr/bin/newgidmap
+
+    # S'assurer que l'utilisateur coder dispose d'une plage subuid/subgid dédiée
+    # (évite le chevauchement avec codespace:100000:65536).
+    if grep -q "^$(whoami):" /etc/subuid 2>/dev/null; then
+      sudo sed -i "s/^$(whoami):.*/$(whoami):200000:65536/" /etc/subuid
+    else
+      echo "$(whoami):200000:65536" | sudo tee -a /etc/subuid >/dev/null
+    fi
+    if grep -q "^$(whoami):" /etc/subgid 2>/dev/null; then
+      sudo sed -i "s/^$(whoami):.*/$(whoami):200000:65536/" /etc/subgid
+    else
+      echo "$(whoami):200000:65536" | sudo tee -a /etc/subgid >/dev/null
     fi
 
     # Stockage overlay natif sur empty_dir (hors PVC Longhorn)
@@ -246,6 +261,9 @@ default_sysctls = []
 cgroup_manager = "cgroupfs"
 events_logger = "file"
 runtime = "crun"
+
+[network]
+default_rootless_network_cmd = "slirp4netns"
 EOF
 
     # Permet d'utiliser des noms courts (ex: "alpine", "postgres:16") comme avec Docker
@@ -259,8 +277,35 @@ EOF
     fi
 
     # Démarre l'API socket compatible Docker en arrière-plan (pour Compose, Testcontainers, etc.)
-    if ! pgrep -f "podman system service" >/dev/null 2>&1; then
-      nohup podman system service --time=0 "unix:///tmp/run-1000/podman/podman.sock" >/tmp/podman-service.log 2>&1 &
+    PODMAN_DIR="$${XDG_RUNTIME_DIR:-/tmp/run-1000}/podman"
+    PODMAN_SOCK="$${PODMAN_DIR}/podman.sock"
+    PODMAN_LOG="$${XDG_RUNTIME_DIR:-/tmp/run-1000}/podman-service.log"
+    mkdir -p "$${PODMAN_DIR}"
+
+    if ! curl -fsS --unix-socket "$${PODMAN_SOCK}" http://d/_ping >/dev/null 2>&1; then
+      pkill -u "$(id -u)" -f "^/usr/bin/podman system service" 2>/dev/null || true
+      rm -f "$${PODMAN_SOCK}"
+      setsid /usr/bin/podman system service --time=0 "unix://$${PODMAN_SOCK}" \
+        >"$${PODMAN_LOG}" 2>&1 </dev/null &
+      PODMAN_PID=$!
+
+      for _ in $(seq 1 30); do
+        if curl -fsS --unix-socket "$${PODMAN_SOCK}" http://d/_ping >/dev/null 2>&1; then
+          break
+        fi
+        if ! kill -0 "$${PODMAN_PID}" 2>/dev/null; then
+          echo "podman system service exited prematurely; log:" >&2
+          cat "$${PODMAN_LOG}" >&2 || true
+          exit 1
+        fi
+        sleep 0.5
+      done
+
+      if ! curl -fsS --unix-socket "$${PODMAN_SOCK}" http://d/_ping >/dev/null 2>&1; then
+        echo "podman socket $${PODMAN_SOCK} not ready; log:" >&2
+        cat "$${PODMAN_LOG}" >&2 || true
+        exit 1
+      fi
     fi
 
     # --- Installation de bmad-method via bun ---
@@ -662,6 +707,8 @@ resource "kubernetes_deployment_v1" "main" {
           image_pull_policy = "Always"
           command           = ["sh", "-c", coder_agent.main.init_script]
 
+          # Note: proc_mount = "Unmasked" n'est pas exposé par le schéma kubernetes_deployment_v1
+          # du provider hashicorp/kubernetes ; containers.conf conserve donc pidns = "host".
           security_context {
             run_as_user                = 1000
             run_as_non_root            = true
@@ -718,12 +765,14 @@ resource "kubernetes_deployment_v1" "main" {
 
           resources {
             requests = {
-              "cpu"    = "250m"
-              "memory" = "512Mi"
+              "cpu"          = "250m"
+              "memory"       = "512Mi"
+              "devic.es/tun" = "1"
             }
             limits = {
-              "cpu"    = "${data.coder_parameter.cpu.value}"
-              "memory" = "${data.coder_parameter.memory.value}Gi"
+              "cpu"          = "${data.coder_parameter.cpu.value}"
+              "memory"       = "${data.coder_parameter.memory.value}Gi"
+              "devic.es/tun" = "1"
             }
           }
 
