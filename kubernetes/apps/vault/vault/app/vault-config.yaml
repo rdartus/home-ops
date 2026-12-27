@@ -615,7 +615,7 @@ data:
         vault kv put kv-v2/paperless oidcClient="@/config/cred/paperlessOIDCClient" oidcSecret="@/config/cred/paperlessOIDCSecret" gmailOidcClient="@/config/cred/paperlessGmailOIDCClient" gmailOidcSecret="@/config/cred/paperlessGmailOIDCSecret" encryption_key="@/config/cred/paperlessEncryptionKey"
         vault kv put kv-v2/autobrr oidcSecret="@/config/cred/autobrrOIDCSecret" oidcClient="@/config/cred/autobrrOIDCClient"
         vault kv put kv-v2/ghostfolio oidcSecret="@/config/cred/ghostfolioOIDCSecret" oidcClient="@/config/cred/ghostfolioOIDCClient" salt="@/config/cred/ghostfolioSalt" secretKey="@/config/cred/ghostfolioSecretKey"
-        vault kv put kv-v2/coder oidcSecret="@/config/cred/coderOIDCSecret" oidcClient="@/config/cred/coderOIDCClient" githubOidcClient="@/config/cred/githubOIDCClient" githubOidcSecret="@/config/cred/githubOIDCSecret" gitlabOidcClient="@/config/cred/gitlabOidcClient" gitlabOidcSecret="@/config/cred/gitlabOidcSecret"
+        vault kv put kv-v2/coder oidcSecret="@/config/cred/coderOIDCSecret" oidcClient="@/config/cred/coderOIDCClient" githubOidcClient="@/config/cred/githubOIDCClient" githubOidcSecret="@/config/cred/githubOIDCSecret" gitlabOidcClient="@/config/cred/gitlabOidcClient" gitlabOidcSecret="@/config/cred/gitlabOidcSecret" tailscale="@/config/cred/coder-tailscale"
         vault kv put kv-v2/zerossl keyID="@/config/cred/zeroSSLID" HMAC="@/config/cred/zeroSSLHMAC" desecToken="@/config/cred/desecToken"
         vault kv put kv-v2/mealie oidcSecret="@/config/cred/mealieOIDCSecret" oidcClient="@/config/cred/mealieOIDCClient"
         vault kv put kv-v2/pgadmin oidcSecret="@/config/cred/pgadminOIDCSecret" oidcClient="@/config/cred/pgadminOIDCClient" servers.json="@/config/cred/pgadminServerConf"

@@ -499,6 +499,7 @@ configMaps:
           - default
           - argocd
           - jeanpi
+          - network
           
         title: "test title"
         name: "Chacal"

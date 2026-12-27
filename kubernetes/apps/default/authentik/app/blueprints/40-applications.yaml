@@ -529,7 +529,7 @@ entries:
       policy_engine_mode: any
       open_in_new_tab: false
       meta_hide: false
-      meta_launch_url: "https://headscale.dartus.fr/admin/"
+      meta_launch_url: "https://tailscale.dartus.fr/admin/"
   - model: authentik_policies.policybinding
     state: present
     identifiers:

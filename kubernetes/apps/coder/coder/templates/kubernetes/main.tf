@@ -284,6 +284,39 @@ EOF
     opencode --help >/dev/null 2>&1 || true
     bmad-method --help >/dev/null 2>&1 || true
 
+    # --- Tailscale SSH (userspace, non-root UID 1000) ---
+    if ! command -v tailscale >/dev/null 2>&1 || ! command -v tailscaled >/dev/null 2>&1; then
+      TS_TARBALL="$(curl -fsSL https://pkgs.tailscale.com/stable/ | grep -oE 'tailscale_[0-9]+\.[0-9]+\.[0-9]+_amd64\.tgz' | head -n1)"
+      TS_TMP="$(mktemp -d)"
+      curl -fsSL "https://pkgs.tailscale.com/stable/$${TS_TARBALL}" -o "$${TS_TMP}/tailscale.tgz"
+      tar -xzf "$${TS_TMP}/tailscale.tgz" -C "$${TS_TMP}" --strip-components=1
+      install -m 0755 "$${TS_TMP}/tailscale" "$${TS_TMP}/tailscaled" "$HOME/.local/bin/"
+      rm -rf "$${TS_TMP}"
+    fi
+
+    if [ -n "$${HEADSCALE_PREAUTH_KEY:-}" ]; then
+      TS_KEY="$(printf '%s' "$${HEADSCALE_PREAUTH_KEY}" | tr -d '\r\n')"
+      if ! pgrep -f "tailscaled --tun=userspace-networking" >/dev/null 2>&1; then
+        nohup tailscaled \
+          --tun=userspace-networking \
+          --state=mem: \
+          --socket=/tmp/run-1000/tailscaled.sock \
+          >/tmp/run-1000/tailscaled.log 2>&1 &
+      fi
+
+      for _ in $(seq 1 30); do
+        [ -S /tmp/run-1000/tailscaled.sock ] && break
+        sleep 0.5
+      done
+
+      tailscale --socket=/tmp/run-1000/tailscaled.sock up \
+        --login-server=https://tailscale.dartus.fr \
+        --auth-key="$${TS_KEY}" \
+        --hostname="coder-${data.coder_workspace.me.name}" \
+        --ssh \
+        --accept-dns=false
+    fi
+
     # code-server
     curl -fsSL https://code-server.dev/install.sh | sh -s -- --method=standalone --prefix=/tmp/code-server
     export SERVICE_URL="https://open-vsx.org/vscode/gallery"
@@ -623,6 +656,23 @@ resource "kubernetes_deployment_v1" "main" {
           env {
             name  = "DOCKER_HOST"
             value = "unix:///tmp/run-1000/podman/podman.sock"
+          }
+          env {
+            name = "HEADSCALE_PREAUTH_KEY"
+            value_from {
+              secret_key_ref {
+                name = "coder-headscale-auth"
+                key  = "preauth_key"
+              }
+            }
+          }
+
+          lifecycle {
+            pre_stop {
+              exec {
+                command = ["sh", "-c", "PATH=/home/coder/.local/bin:$PATH tailscale --socket=/tmp/run-1000/tailscaled.sock logout || true"]
+              }
+            }
           }
 
           resources {

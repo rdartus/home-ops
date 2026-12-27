@@ -625,6 +625,9 @@ configMaps:
               ],
               "tag:subnet-router": [
                 "richard.dartus@gmail.com"
+              ],
+              "tag:coder-workspace": [
+                "richard.dartus@gmail.com"
               ]
             },
 
@@ -649,6 +652,20 @@ configMaps:
                 "action": "accept",
                 "src": ["autogroup:member"],
                 "dst": ["192.168.1.0/24:*"]
+              },
+              {
+                "action": "accept",
+                "src": ["richard.dartus@gmail.com"],
+                "dst": ["tag:coder-workspace:22"]
+              }
+            ],
+
+            "ssh": [
+              {
+                "action": "accept",
+                "src": ["richard.dartus@gmail.com"],
+                "dst": ["tag:coder-workspace"],
+                "users": ["coder"]
               }
             ]
         }

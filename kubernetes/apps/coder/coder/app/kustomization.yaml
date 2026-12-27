@@ -6,6 +6,7 @@ resources:
   - ./helmrelease.yaml
   - ./coder-auth.yaml
   - ./coder-app-secret.yaml
+  - ./coder-headscale-secret.yaml
   - ./coder-db-secret.yaml
   - ./workspace-rbac.yaml
 configMapGenerator:

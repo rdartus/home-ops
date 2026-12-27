@@ -94,6 +94,11 @@ ingress:
       cert-manager.io/cluster-issuer: zerossl-prod
       acme.cert-manager.io/http01-edit-in-place: "false"
       traefik.ingress.kubernetes.io/router.middlewares: network-admin-ipallowlist@kubernetescrd
+      hajimari.io/enable: "true"
+      hajimari.io/appName: "Tailscale"
+      hajimari.io/group: "Management"
+      hajimari.io/icon: "vpn"
+      hajimari.io/url: "https://tailscale.dartus.fr/admin/"
     className: traefik-ingresses
     hosts:
       - host: &host tailscale.dartus.fr
