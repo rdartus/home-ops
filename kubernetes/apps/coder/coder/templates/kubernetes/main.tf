@@ -661,8 +661,8 @@ resource "kubernetes_deployment_v1" "main" {
             name = "HEADSCALE_PREAUTH_KEY"
             value_from {
               secret_key_ref {
-                name = "coder-headscale-auth"
-                key  = "preauth_key"
+                name = "coder-app-secret"
+                key  = "tailscale"
               }
             }
           }
