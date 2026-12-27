@@ -41,7 +41,7 @@ jobs:
           set -euo pipefail
 
           SHORT_SHA=$(git rev-parse --short HEAD)
-          VERSION_NAME="${SHORT_SHA}-${GITHUB_RUN_NUMBER}"
+          VERSION_NAME="${SHORT_SHA}-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           MESSAGE="${COMMIT_MSG%%$'\n'*}"
           MESSAGE="${MESSAGE:-Manual workflow dispatch (${SHORT_SHA})}"
 

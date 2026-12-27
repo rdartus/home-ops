@@ -8,6 +8,7 @@ resources:
   - ./coder-app-secret.yaml
   - ./coder-db-secret.yaml
   - ./workspace-rbac.yaml
+  - ./coder-rbac.yaml
 configMapGenerator:
   - name: coder-helm-values
     files:
