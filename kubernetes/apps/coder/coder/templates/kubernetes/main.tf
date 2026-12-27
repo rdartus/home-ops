@@ -129,7 +129,7 @@ resource "coder_agent" "main" {
     set -euo pipefail
 
     # Environment partagé pour les shells du workspace
-    mkdir -p "$HOME/.config/opencode" "$HOME/.config/containers" "/tmp/run-1000/podman"
+    mkdir -p "$HOME/.config/opencode" "/tmp/run-1000"
     chmod 700 "/tmp/run-1000"
 
     cat > "$HOME/.workspace-env" <<'EOF'
@@ -138,8 +138,7 @@ export PATH="$HOME/.local/bin:$HOME/.bun/bin:$HOME/.cargo/bin:$PATH"
 export OPENCODE_CONFIG_DIR="$HOME/.config/opencode"
 export OPENCODE_DISABLE_AUTOUPDATE=true
 export XDG_RUNTIME_DIR="/tmp/run-1000"
-export BUILDAH_ISOLATION="chroot"
-export DOCKER_HOST="unix:///tmp/run-1000/podman/podman.sock"
+export DOCKER_HOST="unix:///var/run/docker/docker.sock"
 EOF
 
     # Source ce fichier dans les shells interactifs
@@ -212,100 +211,36 @@ EOF
           --component rustfmt,clippy,rust-analyzer
     fi
 
-    # --- Podman rootless (remplace Docker) ---
-    if ! command -v podman >/dev/null 2>&1; then
+    # --- Docker CLI + Compose + Buildx (connecté au sidecar docker:dind) ---
+    if [ -L /usr/local/bin/docker ] && [ "$(readlink -f /usr/local/bin/docker)" = "/usr/bin/podman" ]; then
+      sudo rm -f /usr/local/bin/docker
+    fi
+
+    if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
       sudo apt-get update -y
-      sudo apt-get install -y podman uidmap slirp4netns crun libcap2-bin
-      sudo apt-get install -y passt podman-compose || true
-    fi
-    if ! command -v setcap >/dev/null 2>&1 && [ ! -x /usr/sbin/setcap ]; then
-      sudo apt-get update -y
-      sudo apt-get install -y libcap2-bin
-    fi
-
-    # Remplace le bit SUID root par des file capabilities afin que newuidmap/newgidmap
-    # conservent euid=1000 (== propriétaire du userns) et fonctionnent sans CAP_SYS_ADMIN.
-    sudo chmod 0755 /usr/bin/newuidmap /usr/bin/newgidmap
-    sudo setcap cap_setuid+ep /usr/bin/newuidmap
-    sudo setcap cap_setgid+ep /usr/bin/newgidmap
-
-    # S'assurer que l'utilisateur coder dispose d'une plage subuid/subgid dédiée
-    # (évite le chevauchement avec codespace:100000:65536).
-    if grep -q "^$(whoami):" /etc/subuid 2>/dev/null; then
-      sudo sed -i "s/^$(whoami):.*/$(whoami):200000:65536/" /etc/subuid
-    else
-      echo "$(whoami):200000:65536" | sudo tee -a /etc/subuid >/dev/null
-    fi
-    if grep -q "^$(whoami):" /etc/subgid 2>/dev/null; then
-      sudo sed -i "s/^$(whoami):.*/$(whoami):200000:65536/" /etc/subgid
-    else
-      echo "$(whoami):200000:65536" | sudo tee -a /etc/subgid >/dev/null
-    fi
-
-    # Stockage overlay natif sur empty_dir (hors PVC Longhorn)
-    cat > "$HOME/.config/containers/storage.conf" <<'EOF'
-[storage]
-driver = "overlay"
-runroot = "/tmp/podman-run"
-graphroot = "/home/coder/.local/share/containers/storage"
-EOF
-
-    # Config adaptée à l'exécution rootless dans un Pod Kubernetes (procMount: Unmasked, sans systemd)
-    cat > "$HOME/.config/containers/containers.conf" <<'EOF'
-[containers]
-cgroups = "disabled"
-default_sysctls = []
-
-[engine]
-cgroup_manager = "cgroupfs"
-events_logger = "file"
-runtime = "crun"
-
-[network]
-default_rootless_network_cmd = "slirp4netns"
-EOF
-
-    # Permet d'utiliser des noms courts (ex: "alpine", "postgres:16") comme avec Docker
-    cat > "$HOME/.config/containers/registries.conf" <<'EOF'
-unqualified-search-registries = ["docker.io"]
-EOF
-
-    # Compatibilité CLI "docker" -> "podman"
-    if [ ! -e /usr/local/bin/docker ]; then
-      sudo ln -s "$(command -v podman)" /usr/local/bin/docker || true
-    fi
-
-    # Démarre l'API socket compatible Docker en arrière-plan (pour Compose, Testcontainers, etc.)
-    PODMAN_DIR="$${XDG_RUNTIME_DIR:-/tmp/run-1000}/podman"
-    PODMAN_SOCK="$${PODMAN_DIR}/podman.sock"
-    PODMAN_LOG="$${XDG_RUNTIME_DIR:-/tmp/run-1000}/podman-service.log"
-    mkdir -p "$${PODMAN_DIR}"
-
-    if ! curl -fsS --unix-socket "$${PODMAN_SOCK}" http://d/_ping >/dev/null 2>&1; then
-      pkill -u "$(id -u)" -f "^/usr/bin/podman system service" 2>/dev/null || true
-      rm -f "$${PODMAN_SOCK}"
-      setsid /usr/bin/podman system service --time=0 "unix://$${PODMAN_SOCK}" \
-        >"$${PODMAN_LOG}" 2>&1 </dev/null &
-      PODMAN_PID=$!
-
-      for _ in $(seq 1 30); do
-        if curl -fsS --unix-socket "$${PODMAN_SOCK}" http://d/_ping >/dev/null 2>&1; then
-          break
-        fi
-        if ! kill -0 "$${PODMAN_PID}" 2>/dev/null; then
-          echo "podman system service exited prematurely; log:" >&2
-          cat "$${PODMAN_LOG}" >&2 || true
-          exit 1
-        fi
-        sleep 0.5
-      done
-
-      if ! curl -fsS --unix-socket "$${PODMAN_SOCK}" http://d/_ping >/dev/null 2>&1; then
-        echo "podman socket $${PODMAN_SOCK} not ready; log:" >&2
-        cat "$${PODMAN_LOG}" >&2 || true
-        exit 1
+      sudo apt-get install -y ca-certificates curl gnupg
+      sudo install -m 0755 -d /etc/apt/keyrings
+      if [ ! -f /etc/apt/keyrings/docker.asc ]; then
+        curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo tee /etc/apt/keyrings/docker.asc >/dev/null
+        sudo chmod a+r /etc/apt/keyrings/docker.asc
       fi
+      UBUNTU_CODENAME="$(. /etc/os-release && printf '%s' "$${VERSION_CODENAME:-noble}")"
+      echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $${UBUNTU_CODENAME} stable" \
+        | sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+      sudo apt-get update -y
+      sudo apt-get install -y docker-ce-cli docker-buildx-plugin docker-compose-plugin
     fi
+
+    # Lien /var/run/docker.sock -> socket partagé du sidecar dind (pour les outils qui ignorent DOCKER_HOST)
+    sudo ln -sf /var/run/docker/docker.sock /var/run/docker.sock
+
+    # Attendre que le sidecar docker:dind soit prêt (max 30s)
+    for _ in $(seq 1 60); do
+      if docker info >/dev/null 2>&1; then
+        break
+      fi
+      sleep 0.5
+    done
 
     # --- Installation de bmad-method via bun ---
     if ! command -v bmad-method >/dev/null 2>&1; then
@@ -324,7 +259,8 @@ EOF
     bun --version
     uv --version >/dev/null 2>&1 || true
     python3 --version >/dev/null 2>&1 || true
-    podman --version >/dev/null 2>&1 || true
+    docker --version >/dev/null 2>&1 || true
+    docker compose version >/dev/null 2>&1 || true
     opencode --help >/dev/null 2>&1 || true
     bmad-method --help >/dev/null 2>&1 || true
 
@@ -541,24 +477,34 @@ locals {
   ]
 }
 
-resource "kubernetes_manifest" "main" {
+resource "kubernetes_deployment_v1" "main" {
   count = data.coder_workspace.me.start_count
   depends_on = [
     kubernetes_persistent_volume_claim_v1.home
   ]
-
-  field_manager {
-    name            = "coder-terraform"
-    force_conflicts = true
+  wait_for_rollout = false
+  metadata {
+    name      = "coder-${data.coder_workspace.me.id}"
+    namespace = var.namespace
+    labels = {
+      "app.kubernetes.io/name"     = "coder-workspace"
+      "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
+      "app.kubernetes.io/part-of"  = "coder"
+      "com.coder.resource"         = "true"
+      "com.coder.workspace.id"     = data.coder_workspace.me.id
+      "com.coder.workspace.name"   = data.coder_workspace.me.name
+      "com.coder.user.id"          = data.coder_workspace_owner.me.id
+      "com.coder.user.username"    = data.coder_workspace_owner.me.name
+    }
+    annotations = {
+      "com.coder.user.email" = data.coder_workspace_owner.me.email
+    }
   }
 
-  manifest = {
-    apiVersion = "apps/v1"
-    kind       = "Deployment"
-    metadata = {
-      name      = "coder-${data.coder_workspace.me.id}"
-      namespace = var.namespace
-      labels = {
+  spec {
+    replicas = 1
+    selector {
+      match_labels = {
         "app.kubernetes.io/name"     = "coder-workspace"
         "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
         "app.kubernetes.io/part-of"  = "coder"
@@ -568,15 +514,14 @@ resource "kubernetes_manifest" "main" {
         "com.coder.user.id"          = data.coder_workspace_owner.me.id
         "com.coder.user.username"    = data.coder_workspace_owner.me.name
       }
-      annotations = {
-        "com.coder.user.email" = data.coder_workspace_owner.me.email
-      }
+    }
+    strategy {
+      type = "Recreate"
     }
 
-    spec = {
-      replicas = 1
-      selector = {
-        matchLabels = {
+    template {
+      metadata {
+        labels = {
           "app.kubernetes.io/name"     = "coder-workspace"
           "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
           "app.kubernetes.io/part-of"  = "coder"
@@ -587,285 +532,308 @@ resource "kubernetes_manifest" "main" {
           "com.coder.user.username"    = data.coder_workspace_owner.me.name
         }
       }
-      strategy = {
-        type = "Recreate"
-      }
+      spec {
+        security_context {
+          run_as_user     = 1000
+          fs_group        = 1000
+          run_as_non_root = true
+        }
 
-      template = {
-        metadata = {
-          labels = {
-            "app.kubernetes.io/name"     = "coder-workspace"
-            "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
-            "app.kubernetes.io/part-of"  = "coder"
-            "com.coder.resource"         = "true"
-            "com.coder.workspace.id"     = data.coder_workspace.me.id
-            "com.coder.workspace.name"   = data.coder_workspace.me.name
-            "com.coder.user.id"          = data.coder_workspace_owner.me.id
-            "com.coder.user.username"    = data.coder_workspace_owner.me.name
+        init_container {
+          name              = "init-workspace-dirs"
+          image             = "codercom/enterprise-universal:ubuntu"
+          image_pull_policy = "IfNotPresent"
+          command = [
+            "sh",
+            "-c",
+            <<-EOT
+              set -eu
+
+              ensure_tree() (
+                base="$1"
+                rel="$2"
+                cur="$base"
+                chown 1000:1000 "$cur"
+                chmod u+rwx "$cur"
+                set -f
+                IFS='/'
+                for part in $rel; do
+                  [ -n "$part" ] || continue
+                  cur="$cur/$part"
+                  [ -d "$cur" ] || mkdir "$cur"
+                  chown 1000:1000 "$cur"
+                  chmod u+rwx "$cur"
+                done
+              )
+
+              # Prepare home PVC directories and repair any root-owned mount-point parents
+              ensure_tree "/mnt/home" ".local/bin"
+
+              # Prepare ephemeral cache sub_path targets and their mount points on home PVC
+              %{for p in local.workspace_cache_paths~}
+              ensure_tree "/mnt/home" "${p}"
+              ensure_tree "/mnt/workspace-temporary" "caches/${p}"
+              %{endfor}
+
+              # Prepare VS Code server roots on workspace-temporary and mount points on home PVC
+              %{for p in local.vscode_server_roots~}
+              ensure_tree "/mnt/home" "${p}"
+              ensure_tree "/mnt/workspace-temporary" "servers/${p}"
+              %{endfor}
+
+              # Prepare persistent VS Code data/extensions sub_paths on home PVC and nested mount points
+              %{for p in local.vscode_persistent_paths~}
+              ensure_tree "/mnt/home" "${p}"
+              ensure_tree "/mnt/workspace-temporary" "servers/${p}"
+              %{endfor}
+            EOT
+          ]
+
+          security_context {
+            run_as_user                = 0
+            run_as_group               = 0
+            run_as_non_root            = false
+            allow_privilege_escalation = false
+            capabilities {
+              drop = ["ALL"]
+              add  = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+            }
+            seccomp_profile {
+              type = "RuntimeDefault"
+            }
+          }
+
+          resources {
+            requests = {
+              "cpu"    = "50m"
+              "memory" = "32Mi"
+            }
+            limits = {
+              "cpu"    = "200m"
+              "memory" = "128Mi"
+            }
+          }
+
+          volume_mount {
+            mount_path = "/mnt/home"
+            name       = "home"
+            read_only  = false
+          }
+
+          volume_mount {
+            mount_path = "/mnt/workspace-temporary"
+            name       = "workspace-temporary"
+            read_only  = false
           }
         }
-        spec = {
-          securityContext = {
-            runAsUser    = 1000
-            fsGroup      = 1000
-            runAsNonRoot = true
+
+        container {
+          name              = "dev"
+          image             = "codercom/enterprise-universal:ubuntu"
+          image_pull_policy = "Always"
+          command           = ["sh", "-c", coder_agent.main.init_script]
+
+          security_context {
+            run_as_user                = 1000
+            run_as_non_root            = true
+            allow_privilege_escalation = true
+            seccomp_profile {
+              type = "RuntimeDefault"
+            }
           }
 
-          initContainers = [
-            {
-              name            = "init-workspace-dirs"
-              image           = "codercom/enterprise-universal:ubuntu"
-              imagePullPolicy = "IfNotPresent"
-              command = [
-                "sh",
-                "-c",
-                <<-EOT
-                  set -eu
-
-                  ensure_tree() (
-                    base="$1"
-                    rel="$2"
-                    cur="$base"
-                    chown 1000:1000 "$cur"
-                    chmod u+rwx "$cur"
-                    set -f
-                    IFS='/'
-                    for part in $rel; do
-                      [ -n "$part" ] || continue
-                      cur="$cur/$part"
-                      [ -d "$cur" ] || mkdir "$cur"
-                      chown 1000:1000 "$cur"
-                      chmod u+rwx "$cur"
-                    done
-                  )
-
-                  # Prepare home PVC directories and repair any root-owned mount-point parents
-                  ensure_tree "/mnt/home" ".local/bin"
-                  ensure_tree "/mnt/home" ".local/share/containers/storage"
-                  chown 1000:1000 /mnt/podman-storage
-                  chmod u+rwx /mnt/podman-storage
-
-                  # Prepare ephemeral cache sub_path targets and their mount points on home PVC
-                  %{for p in local.workspace_cache_paths~}
-                  ensure_tree "/mnt/home" "${p}"
-                  ensure_tree "/mnt/workspace-temporary" "caches/${p}"
-                  %{endfor}
-
-                  # Prepare VS Code server roots on workspace-temporary and mount points on home PVC
-                  %{for p in local.vscode_server_roots~}
-                  ensure_tree "/mnt/home" "${p}"
-                  ensure_tree "/mnt/workspace-temporary" "servers/${p}"
-                  %{endfor}
-
-                  # Prepare persistent VS Code data/extensions sub_paths on home PVC and nested mount points
-                  %{for p in local.vscode_persistent_paths~}
-                  ensure_tree "/mnt/home" "${p}"
-                  ensure_tree "/mnt/workspace-temporary" "servers/${p}"
-                  %{endfor}
-                EOT
-              ]
-
-              securityContext = {
-                runAsUser                = 0
-                runAsGroup               = 0
-                runAsNonRoot             = false
-                allowPrivilegeEscalation = false
-                capabilities = {
-                  drop = ["ALL"]
-                  add  = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
-                }
-                seccompProfile = {
-                  type = "RuntimeDefault"
-                }
+          env {
+            name  = "CODER_AGENT_TOKEN"
+            value = coder_agent.main.token
+          }
+          env {
+            name  = "CARGO_HOME"
+            value = "/home/coder/.cargo"
+          }
+          env {
+            name  = "RUSTUP_HOME"
+            value = "/home/coder/.rustup"
+          }
+          env {
+            name  = "XDG_RUNTIME_DIR"
+            value = "/tmp/run-1000"
+          }
+          env {
+            name  = "DOCKER_HOST"
+            value = "unix:///var/run/docker/docker.sock"
+          }
+          env {
+            name = "HEADSCALE_PREAUTH_KEY"
+            value_from {
+              secret_key_ref {
+                name = "coder-app-secret"
+                key  = "tailscale"
               }
+            }
+          }
 
-              resources = {
-                requests = {
-                  cpu    = "50m"
-                  memory = "32Mi"
-                }
-                limits = {
-                  cpu    = "200m"
-                  memory = "128Mi"
-                }
+          lifecycle {
+            pre_stop {
+              exec {
+                command = ["sh", "-c", "TS_SOCK=\"$${XDG_RUNTIME_DIR:-/tmp/run-1000}/tailscaled.sock\"; PATH=\"/home/coder/.local/bin:$PATH\" tailscale --socket=\"$TS_SOCK\" logout || true"]
               }
+            }
+          }
 
-              volumeMounts = [
-                {
-                  mountPath = "/mnt/home"
-                  name      = "home"
-                  readOnly  = false
-                },
-                {
-                  mountPath = "/mnt/workspace-temporary"
-                  name      = "workspace-temporary"
-                  readOnly  = false
-                },
-                {
-                  mountPath = "/mnt/podman-storage"
-                  name      = "podman-storage"
-                  readOnly  = false
-                },
-              ]
-            },
+          resources {
+            requests = {
+              "cpu"    = "250m"
+              "memory" = "512Mi"
+            }
+            limits = {
+              "cpu"    = "${data.coder_parameter.cpu.value}"
+              "memory" = "${data.coder_parameter.memory.value}Gi"
+            }
+          }
+
+          volume_mount {
+            mount_path = "/home/coder"
+            name       = "home"
+            read_only  = false
+          }
+
+          volume_mount {
+            mount_path = "/var/run/docker"
+            name       = "docker-sock"
+            read_only  = false
+          }
+
+          # Regenerable caches live on the node, not on the Longhorn PVC.
+          dynamic "volume_mount" {
+            for_each = toset(local.workspace_cache_paths)
+            content {
+              mount_path = "/home/coder/${volume_mount.value}"
+              name       = "workspace-temporary"
+              sub_path   = "caches/${volume_mount.value}"
+            }
+          }
+
+          # Includes server/CLI versions installed by desktop VS Code Remote SSH.
+          # Recreating the pod clears them; restarting only the container does not.
+          dynamic "volume_mount" {
+            for_each = toset(local.vscode_server_roots)
+            content {
+              mount_path = "/home/coder/${volume_mount.value}"
+              name       = "workspace-temporary"
+              sub_path   = "servers/${volume_mount.value}"
+            }
+          }
+
+          # Mount persistent user data and extensions back inside each server root.
+          dynamic "volume_mount" {
+            for_each = toset(local.vscode_persistent_paths)
+            content {
+              mount_path = "/home/coder/${volume_mount.value}"
+              name       = "home"
+              sub_path   = volume_mount.value
+            }
+          }
+        }
+
+        container {
+          name              = "dind"
+          image             = "docker:29-dind"
+          image_pull_policy = "IfNotPresent"
+          # Démarrage explicite de dockerd uniquement sur socket Unix (pas de port TCP 2375 exposé)
+          # avec groupe 1000 pour accès direct par l'utilisateur coder (UID/GID 1000).
+          args = [
+            "dockerd",
+            "--host=unix:///var/run/docker/docker.sock",
+            "--group=1000",
           ]
 
-          containers = [
-            {
-              name            = "dev"
-              image           = "codercom/enterprise-universal:ubuntu"
-              imagePullPolicy = "Always"
-              command         = ["sh", "-c", coder_agent.main.init_script]
+          security_context {
+            privileged                 = true
+            run_as_user                = 0
+            run_as_group               = 0
+            run_as_non_root            = false
+            allow_privilege_escalation = true
+          }
 
-              securityContext = {
-                runAsUser                = 1000
-                runAsNonRoot             = true
-                allowPrivilegeEscalation = true
-                procMount                = "Unmasked"
-                capabilities = {
-                  add = ["SETUID", "SETGID"]
-                }
-                seccompProfile = {
-                  type = "Unconfined"
-                }
-              }
+          env {
+            name  = "DOCKER_TLS_CERTDIR"
+            value = ""
+          }
 
-              env = [
-                {
-                  name  = "CODER_AGENT_TOKEN"
-                  value = coder_agent.main.token
-                },
-                {
-                  name  = "CARGO_HOME"
-                  value = "/home/coder/.cargo"
-                },
-                {
-                  name  = "RUSTUP_HOME"
-                  value = "/home/coder/.rustup"
-                },
-                {
-                  name  = "XDG_RUNTIME_DIR"
-                  value = "/tmp/run-1000"
-                },
-                {
-                  name  = "BUILDAH_ISOLATION"
-                  value = "chroot"
-                },
-                {
-                  name  = "DOCKER_HOST"
-                  value = "unix:///tmp/run-1000/podman/podman.sock"
-                },
-                {
-                  name = "HEADSCALE_PREAUTH_KEY"
-                  valueFrom = {
-                    secretKeyRef = {
-                      name = "coder-app-secret"
-                      key  = "tailscale"
-                    }
+          resources {
+            requests = {
+              "cpu"    = "100m"
+              "memory" = "128Mi"
+            }
+            limits = {
+              "cpu"    = "${data.coder_parameter.cpu.value}"
+              "memory" = "${data.coder_parameter.memory.value}Gi"
+            }
+          }
+
+          volume_mount {
+            mount_path = "/var/run/docker"
+            name       = "docker-sock"
+            read_only  = false
+          }
+
+          volume_mount {
+            mount_path = "/var/lib/docker"
+            name       = "docker-storage"
+            read_only  = false
+          }
+
+          # Montage du PVC home au même chemin pour que les bind mounts (-v $PWD:/app) fonctionnent
+          volume_mount {
+            mount_path = "/home/coder"
+            name       = "home"
+            read_only  = false
+          }
+        }
+
+        # Disk-backed scratch space; deleted automatically when the pod is removed.
+        # Existing PVC files hidden by these mounts are not deleted or migrated.
+        volume {
+          name = "workspace-temporary"
+          empty_dir {}
+        }
+
+        # Ephemeral socket directory shared between dev and dind.
+        volume {
+          name = "docker-sock"
+          empty_dir {}
+        }
+
+        # Ephemeral storage for Docker layers/images (native overlay2 off Longhorn).
+        volume {
+          name = "docker-storage"
+          empty_dir {}
+        }
+
+        volume {
+          name = "home"
+          persistent_volume_claim {
+            claim_name = kubernetes_persistent_volume_claim_v1.home.metadata.0.name
+            read_only  = false
+          }
+        }
+
+        affinity {
+          // This affinity attempts to spread out all workspace pods evenly across
+          // nodes.
+          pod_anti_affinity {
+            preferred_during_scheduling_ignored_during_execution {
+              weight = 1
+              pod_affinity_term {
+                topology_key = "kubernetes.io/hostname"
+                label_selector {
+                  match_expressions {
+                    key      = "app.kubernetes.io/name"
+                    operator = "In"
+                    values   = ["coder-workspace"]
                   }
-                },
-              ]
-
-              lifecycle = {
-                preStop = {
-                  exec = {
-                    command = ["sh", "-c", "TS_SOCK=\"$${XDG_RUNTIME_DIR:-/tmp/run-1000}/tailscaled.sock\"; PATH=\"/home/coder/.local/bin:$PATH\" tailscale --socket=\"$TS_SOCK\" logout || true"]
-                  }
                 }
               }
-
-              resources = {
-                requests = {
-                  cpu            = "250m"
-                  memory         = "512Mi"
-                  "devic.es/tun" = "1"
-                }
-                limits = {
-                  cpu            = "${data.coder_parameter.cpu.value}"
-                  memory         = "${data.coder_parameter.memory.value}Gi"
-                  "devic.es/tun" = "1"
-                }
-              }
-
-              volumeMounts = concat(
-                [
-                  {
-                    mountPath = "/home/coder"
-                    name      = "home"
-                    readOnly  = false
-                  },
-                  # Stockage des layers/images Podman sur le nœud (overlay natif, hors Longhorn)
-                  {
-                    mountPath = "/home/coder/.local/share/containers/storage"
-                    name      = "podman-storage"
-                    readOnly  = false
-                  },
-                ],
-                # Regenerable caches live on the node, not on the Longhorn PVC.
-                [for p in local.workspace_cache_paths : {
-                  mountPath = "/home/coder/${p}"
-                  name      = "workspace-temporary"
-                  subPath   = "caches/${p}"
-                }],
-                # Includes server/CLI versions installed by desktop VS Code Remote SSH.
-                # Recreating the pod clears them; restarting only the container does not.
-                [for p in local.vscode_server_roots : {
-                  mountPath = "/home/coder/${p}"
-                  name      = "workspace-temporary"
-                  subPath   = "servers/${p}"
-                }],
-                # Mount persistent user data and extensions back inside each server root.
-                [for p in local.vscode_persistent_paths : {
-                  mountPath = "/home/coder/${p}"
-                  name      = "home"
-                  subPath   = p
-                }],
-              )
-            },
-          ]
-
-          volumes = [
-            # Disk-backed scratch space; deleted automatically when the pod is removed.
-            # Existing PVC files hidden by these mounts are not deleted or migrated.
-            {
-              name     = "workspace-temporary"
-              emptyDir = {}
-            },
-            # Ephemeral storage for Podman layers/images (required for native rootless overlay).
-            {
-              name     = "podman-storage"
-              emptyDir = {}
-            },
-            {
-              name = "home"
-              persistentVolumeClaim = {
-                claimName = kubernetes_persistent_volume_claim_v1.home.metadata.0.name
-                readOnly  = false
-              }
-            },
-          ]
-
-          affinity = {
-            // This affinity attempts to spread out all workspace pods evenly across
-            // nodes.
-            podAntiAffinity = {
-              preferredDuringSchedulingIgnoredDuringExecution = [
-                {
-                  weight = 1
-                  podAffinityTerm = {
-                    topologyKey = "kubernetes.io/hostname"
-                    labelSelector = {
-                      matchExpressions = [
-                        {
-                          key      = "app.kubernetes.io/name"
-                          operator = "In"
-                          values   = ["coder-workspace"]
-                        },
-                      ]
-                    }
-                  }
-                },
-              ]
             }
           }
         }

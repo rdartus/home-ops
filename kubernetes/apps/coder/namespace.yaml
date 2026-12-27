@@ -1,6 +1,6 @@
 ---
-# PSA "privileged" requis : seccompProfile.type=Unconfined pour Podman rootless dans les workspaces Coder.
-# Les conteneurs des workspaces restent non-privilégiés (privileged: false, runAsNonRoot: true).
+# PSA "privileged" requis : sidecar docker:dind dans les workspaces Coder.
+# Le conteneur principal (dev) reste non-privilégié (privileged: false, runAsNonRoot: true, seccompProfile: RuntimeDefault).
 apiVersion: v1
 kind: Namespace
 metadata:

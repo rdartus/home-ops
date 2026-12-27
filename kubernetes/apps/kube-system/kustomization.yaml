@@ -5,5 +5,4 @@ kind: Kustomization
 resources:
   - ./cilium/ks.yaml
   - ./csi-driver-smb/ks.yaml
-  - ./generic-device-plugin/ks.yaml
   - ./kubernetes-replicator/ks.yaml
