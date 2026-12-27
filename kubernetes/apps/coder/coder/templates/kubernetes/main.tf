@@ -285,31 +285,72 @@ EOF
     bmad-method --help >/dev/null 2>&1 || true
 
     # --- Tailscale SSH (userspace, non-root UID 1000) ---
-    if ! command -v tailscale >/dev/null 2>&1 || ! command -v tailscaled >/dev/null 2>&1; then
-      TS_TARBALL="$(curl -fsSL https://pkgs.tailscale.com/stable/ | grep -oE 'tailscale_[0-9]+\.[0-9]+\.[0-9]+_amd64\.tgz' | head -n1)"
-      TS_TMP="$(mktemp -d)"
-      curl -fsSL "https://pkgs.tailscale.com/stable/$${TS_TARBALL}" -o "$${TS_TMP}/tailscale.tgz"
-      tar -xzf "$${TS_TMP}/tailscale.tgz" -C "$${TS_TMP}" --strip-components=1
-      install -m 0755 "$${TS_TMP}/tailscale" "$${TS_TMP}/tailscaled" "$HOME/.local/bin/"
-      rm -rf "$${TS_TMP}"
+    TS_DIR="$${XDG_RUNTIME_DIR:-/tmp/run-1000}"
+    TS_STATE_DIR="$${TS_DIR}/tailscale-state"
+    TS_SOCK="$${TS_DIR}/tailscaled.sock"
+    TS_LOG="$${TS_DIR}/tailscaled.log"
+    mkdir -p "$HOME/.local/bin" "$${TS_STATE_DIR}"
+    export PATH="$HOME/.local/bin:$PATH"
+
+    touch "$HOME/.bashrc"
+    grep -Fq "alias ts='tailscale --socket=/tmp/run-1000/tailscaled.sock'" "$HOME/.bashrc" 2>/dev/null || \
+      echo "alias ts='tailscale --socket=/tmp/run-1000/tailscaled.sock'" >> "$HOME/.bashrc"
+
+    if [ ! -x "$HOME/.local/bin/tailscale" ] || [ ! -x "$HOME/.local/bin/tailscaled" ]; then
+      if ! command -v tailscale >/dev/null 2>&1 || ! command -v tailscaled >/dev/null 2>&1; then
+        TS_TARBALL="$(curl -fsSL https://pkgs.tailscale.com/stable/ | grep -oE 'tailscale_[0-9]+\.[0-9]+\.[0-9]+_amd64\.tgz' | head -n1)"
+        TS_TMP="$(mktemp -d)"
+        curl -fsSL "https://pkgs.tailscale.com/stable/$${TS_TARBALL}" -o "$${TS_TMP}/tailscale.tgz"
+        tar -xzf "$${TS_TMP}/tailscale.tgz" -C "$${TS_TMP}" --strip-components=1
+        install -m 0755 "$${TS_TMP}/tailscale" "$${TS_TMP}/tailscaled" "$HOME/.local/bin/"
+        rm -rf "$${TS_TMP}"
+      fi
+    fi
+
+    if [ -x "$HOME/.local/bin/tailscaled" ]; then
+      TSD_BIN="$HOME/.local/bin/tailscaled"
+    else
+      TSD_BIN="$(command -v tailscaled)"
+    fi
+    if [ -x "$HOME/.local/bin/tailscale" ]; then
+      TS_BIN="$HOME/.local/bin/tailscale"
+    else
+      TS_BIN="$(command -v tailscale)"
     fi
 
     if [ -n "$${HEADSCALE_PREAUTH_KEY:-}" ]; then
       TS_KEY="$(printf '%s' "$${HEADSCALE_PREAUTH_KEY}" | tr -d '\r\n')"
-      if ! pgrep -f "tailscaled --tun=userspace-networking" >/dev/null 2>&1; then
-        nohup tailscaled \
+      TS_PID=""
+      if ! pgrep -x tailscaled >/dev/null 2>&1; then
+        rm -f "$${TS_SOCK}"
+        setsid "$${TSD_BIN}" \
           --tun=userspace-networking \
           --state=mem: \
-          --socket=/tmp/run-1000/tailscaled.sock \
-          >/tmp/run-1000/tailscaled.log 2>&1 &
+          --statedir="$${TS_STATE_DIR}" \
+          --socket="$${TS_SOCK}" \
+          >"$${TS_LOG}" 2>&1 </dev/null &
+        TS_PID=$!
       fi
 
       for _ in $(seq 1 30); do
-        [ -S /tmp/run-1000/tailscaled.sock ] && break
+        if [ -S "$${TS_SOCK}" ]; then
+          break
+        fi
+        if [ -n "$${TS_PID}" ] && ! kill -0 "$${TS_PID}" 2>/dev/null; then
+          echo "tailscaled exited prematurely; log:" >&2
+          cat "$${TS_LOG}" >&2 || true
+          exit 1
+        fi
         sleep 0.5
       done
 
-      tailscale --socket=/tmp/run-1000/tailscaled.sock up \
+      if [ ! -S "$${TS_SOCK}" ]; then
+        echo "tailscaled socket $${TS_SOCK} not ready; log:" >&2
+        cat "$${TS_LOG}" >&2 || true
+        exit 1
+      fi
+
+      "$${TS_BIN}" --socket="$${TS_SOCK}" up \
         --login-server=https://tailscale.dartus.fr \
         --auth-key="$${TS_KEY}" \
         --hostname="coder-${data.coder_workspace.me.name}" \
@@ -670,7 +711,7 @@ resource "kubernetes_deployment_v1" "main" {
           lifecycle {
             pre_stop {
               exec {
-                command = ["sh", "-c", "PATH=/home/coder/.local/bin:$PATH tailscale --socket=/tmp/run-1000/tailscaled.sock logout || true"]
+                command = ["sh", "-c", "TS_SOCK=\"$${XDG_RUNTIME_DIR:-/tmp/run-1000}/tailscaled.sock\"; PATH=\"/home/coder/.local/bin:$PATH\" tailscale --socket=\"$TS_SOCK\" logout || true"]
               }
             }
           }
