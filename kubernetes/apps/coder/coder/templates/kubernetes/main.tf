@@ -250,10 +250,9 @@ runroot = "/tmp/podman-run"
 graphroot = "/home/coder/.local/share/containers/storage"
 EOF
 
-    # Config adaptée à l'exécution rootless dans un Pod Kubernetes (sans systemd ni procMount Unmasked)
+    # Config adaptée à l'exécution rootless dans un Pod Kubernetes (procMount: Unmasked, sans systemd)
     cat > "$HOME/.config/containers/containers.conf" <<'EOF'
 [containers]
-pidns = "host"
 cgroups = "disabled"
 default_sysctls = []
 
@@ -542,34 +541,24 @@ locals {
   ]
 }
 
-resource "kubernetes_deployment_v1" "main" {
+resource "kubernetes_manifest" "main" {
   count = data.coder_workspace.me.start_count
   depends_on = [
     kubernetes_persistent_volume_claim_v1.home
   ]
-  wait_for_rollout = false
-  metadata {
-    name      = "coder-${data.coder_workspace.me.id}"
-    namespace = var.namespace
-    labels = {
-      "app.kubernetes.io/name"     = "coder-workspace"
-      "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
-      "app.kubernetes.io/part-of"  = "coder"
-      "com.coder.resource"         = "true"
-      "com.coder.workspace.id"     = data.coder_workspace.me.id
-      "com.coder.workspace.name"   = data.coder_workspace.me.name
-      "com.coder.user.id"          = data.coder_workspace_owner.me.id
-      "com.coder.user.username"    = data.coder_workspace_owner.me.name
-    }
-    annotations = {
-      "com.coder.user.email" = data.coder_workspace_owner.me.email
-    }
+
+  field_manager {
+    name            = "coder-terraform"
+    force_conflicts = true
   }
 
-  spec {
-    replicas = 1
-    selector {
-      match_labels = {
+  manifest = {
+    apiVersion = "apps/v1"
+    kind       = "Deployment"
+    metadata = {
+      name      = "coder-${data.coder_workspace.me.id}"
+      namespace = var.namespace
+      labels = {
         "app.kubernetes.io/name"     = "coder-workspace"
         "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
         "app.kubernetes.io/part-of"  = "coder"
@@ -579,14 +568,15 @@ resource "kubernetes_deployment_v1" "main" {
         "com.coder.user.id"          = data.coder_workspace_owner.me.id
         "com.coder.user.username"    = data.coder_workspace_owner.me.name
       }
-    }
-    strategy {
-      type = "Recreate"
+      annotations = {
+        "com.coder.user.email" = data.coder_workspace_owner.me.email
+      }
     }
 
-    template {
-      metadata {
-        labels = {
+    spec = {
+      replicas = 1
+      selector = {
+        matchLabels = {
           "app.kubernetes.io/name"     = "coder-workspace"
           "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
           "app.kubernetes.io/part-of"  = "coder"
@@ -597,267 +587,285 @@ resource "kubernetes_deployment_v1" "main" {
           "com.coder.user.username"    = data.coder_workspace_owner.me.name
         }
       }
-      spec {
-        security_context {
-          run_as_user     = 1000
-          fs_group        = 1000
-          run_as_non_root = true
+      strategy = {
+        type = "Recreate"
+      }
+
+      template = {
+        metadata = {
+          labels = {
+            "app.kubernetes.io/name"     = "coder-workspace"
+            "app.kubernetes.io/instance" = "coder-workspace-${data.coder_workspace.me.id}"
+            "app.kubernetes.io/part-of"  = "coder"
+            "com.coder.resource"         = "true"
+            "com.coder.workspace.id"     = data.coder_workspace.me.id
+            "com.coder.workspace.name"   = data.coder_workspace.me.name
+            "com.coder.user.id"          = data.coder_workspace_owner.me.id
+            "com.coder.user.username"    = data.coder_workspace_owner.me.name
+          }
         }
+        spec = {
+          securityContext = {
+            runAsUser    = 1000
+            fsGroup      = 1000
+            runAsNonRoot = true
+          }
 
-        init_container {
-          name              = "init-workspace-dirs"
-          image             = "codercom/enterprise-universal:ubuntu"
-          image_pull_policy = "IfNotPresent"
-          command = [
-            "sh",
-            "-c",
-            <<-EOT
-              set -eu
+          initContainers = [
+            {
+              name            = "init-workspace-dirs"
+              image           = "codercom/enterprise-universal:ubuntu"
+              imagePullPolicy = "IfNotPresent"
+              command = [
+                "sh",
+                "-c",
+                <<-EOT
+                  set -eu
 
-              ensure_tree() (
-                base="$1"
-                rel="$2"
-                cur="$base"
-                chown 1000:1000 "$cur"
-                chmod u+rwx "$cur"
-                set -f
-                IFS='/'
-                for part in $rel; do
-                  [ -n "$part" ] || continue
-                  cur="$cur/$part"
-                  [ -d "$cur" ] || mkdir "$cur"
-                  chown 1000:1000 "$cur"
-                  chmod u+rwx "$cur"
-                done
-              )
+                  ensure_tree() (
+                    base="$1"
+                    rel="$2"
+                    cur="$base"
+                    chown 1000:1000 "$cur"
+                    chmod u+rwx "$cur"
+                    set -f
+                    IFS='/'
+                    for part in $rel; do
+                      [ -n "$part" ] || continue
+                      cur="$cur/$part"
+                      [ -d "$cur" ] || mkdir "$cur"
+                      chown 1000:1000 "$cur"
+                      chmod u+rwx "$cur"
+                    done
+                  )
 
-              # Prepare home PVC directories and repair any root-owned mount-point parents
-              ensure_tree "/mnt/home" ".local/bin"
-              ensure_tree "/mnt/home" ".local/share/containers/storage"
-              chown 1000:1000 /mnt/podman-storage
-              chmod u+rwx /mnt/podman-storage
+                  # Prepare home PVC directories and repair any root-owned mount-point parents
+                  ensure_tree "/mnt/home" ".local/bin"
+                  ensure_tree "/mnt/home" ".local/share/containers/storage"
+                  chown 1000:1000 /mnt/podman-storage
+                  chmod u+rwx /mnt/podman-storage
 
-              # Prepare ephemeral cache sub_path targets and their mount points on home PVC
-              %{for p in local.workspace_cache_paths~}
-              ensure_tree "/mnt/home" "${p}"
-              ensure_tree "/mnt/workspace-temporary" "caches/${p}"
-              %{endfor}
+                  # Prepare ephemeral cache sub_path targets and their mount points on home PVC
+                  %{for p in local.workspace_cache_paths~}
+                  ensure_tree "/mnt/home" "${p}"
+                  ensure_tree "/mnt/workspace-temporary" "caches/${p}"
+                  %{endfor}
 
-              # Prepare VS Code server roots on workspace-temporary and mount points on home PVC
-              %{for p in local.vscode_server_roots~}
-              ensure_tree "/mnt/home" "${p}"
-              ensure_tree "/mnt/workspace-temporary" "servers/${p}"
-              %{endfor}
+                  # Prepare VS Code server roots on workspace-temporary and mount points on home PVC
+                  %{for p in local.vscode_server_roots~}
+                  ensure_tree "/mnt/home" "${p}"
+                  ensure_tree "/mnt/workspace-temporary" "servers/${p}"
+                  %{endfor}
 
-              # Prepare persistent VS Code data/extensions sub_paths on home PVC and nested mount points
-              %{for p in local.vscode_persistent_paths~}
-              ensure_tree "/mnt/home" "${p}"
-              ensure_tree "/mnt/workspace-temporary" "servers/${p}"
-              %{endfor}
-            EOT
+                  # Prepare persistent VS Code data/extensions sub_paths on home PVC and nested mount points
+                  %{for p in local.vscode_persistent_paths~}
+                  ensure_tree "/mnt/home" "${p}"
+                  ensure_tree "/mnt/workspace-temporary" "servers/${p}"
+                  %{endfor}
+                EOT
+              ]
+
+              securityContext = {
+                runAsUser                = 0
+                runAsGroup               = 0
+                runAsNonRoot             = false
+                allowPrivilegeEscalation = false
+                capabilities = {
+                  drop = ["ALL"]
+                  add  = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+                }
+                seccompProfile = {
+                  type = "RuntimeDefault"
+                }
+              }
+
+              resources = {
+                requests = {
+                  cpu    = "50m"
+                  memory = "32Mi"
+                }
+                limits = {
+                  cpu    = "200m"
+                  memory = "128Mi"
+                }
+              }
+
+              volumeMounts = [
+                {
+                  mountPath = "/mnt/home"
+                  name      = "home"
+                  readOnly  = false
+                },
+                {
+                  mountPath = "/mnt/workspace-temporary"
+                  name      = "workspace-temporary"
+                  readOnly  = false
+                },
+                {
+                  mountPath = "/mnt/podman-storage"
+                  name      = "podman-storage"
+                  readOnly  = false
+                },
+              ]
+            },
           ]
 
-          security_context {
-            run_as_user                = 0
-            run_as_group               = 0
-            run_as_non_root            = false
-            allow_privilege_escalation = false
-            capabilities {
-              drop = ["ALL"]
-              add  = ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
-            }
-            seccomp_profile {
-              type = "RuntimeDefault"
-            }
-          }
+          containers = [
+            {
+              name            = "dev"
+              image           = "codercom/enterprise-universal:ubuntu"
+              imagePullPolicy = "Always"
+              command         = ["sh", "-c", coder_agent.main.init_script]
 
-          resources {
-            requests = {
-              "cpu"    = "50m"
-              "memory" = "32Mi"
-            }
-            limits = {
-              "cpu"    = "200m"
-              "memory" = "128Mi"
-            }
-          }
-
-          volume_mount {
-            mount_path = "/mnt/home"
-            name       = "home"
-            read_only  = false
-          }
-
-          volume_mount {
-            mount_path = "/mnt/workspace-temporary"
-            name       = "workspace-temporary"
-            read_only  = false
-          }
-
-          volume_mount {
-            mount_path = "/mnt/podman-storage"
-            name       = "podman-storage"
-            read_only  = false
-          }
-        }
-
-        container {
-          name              = "dev"
-          image             = "codercom/enterprise-universal:ubuntu"
-          image_pull_policy = "Always"
-          command           = ["sh", "-c", coder_agent.main.init_script]
-
-          # Note: proc_mount = "Unmasked" n'est pas exposé par le schéma kubernetes_deployment_v1
-          # du provider hashicorp/kubernetes ; containers.conf conserve donc pidns = "host".
-          security_context {
-            run_as_user                = 1000
-            run_as_non_root            = true
-            allow_privilege_escalation = true
-            capabilities {
-              add = ["SETUID", "SETGID"]
-            }
-            seccomp_profile {
-              type = "Unconfined"
-            }
-          }
-
-          env {
-            name  = "CODER_AGENT_TOKEN"
-            value = coder_agent.main.token
-          }
-          env {
-            name  = "CARGO_HOME"
-            value = "/home/coder/.cargo"
-          }
-          env {
-            name  = "RUSTUP_HOME"
-            value = "/home/coder/.rustup"
-          }
-          env {
-            name  = "XDG_RUNTIME_DIR"
-            value = "/tmp/run-1000"
-          }
-          env {
-            name  = "BUILDAH_ISOLATION"
-            value = "chroot"
-          }
-          env {
-            name  = "DOCKER_HOST"
-            value = "unix:///tmp/run-1000/podman/podman.sock"
-          }
-          env {
-            name = "HEADSCALE_PREAUTH_KEY"
-            value_from {
-              secret_key_ref {
-                name = "coder-app-secret"
-                key  = "tailscale"
+              securityContext = {
+                runAsUser                = 1000
+                runAsNonRoot             = true
+                allowPrivilegeEscalation = true
+                procMount                = "Unmasked"
+                capabilities = {
+                  add = ["SETUID", "SETGID"]
+                }
+                seccompProfile = {
+                  type = "Unconfined"
+                }
               }
-            }
-          }
 
-          lifecycle {
-            pre_stop {
-              exec {
-                command = ["sh", "-c", "TS_SOCK=\"$${XDG_RUNTIME_DIR:-/tmp/run-1000}/tailscaled.sock\"; PATH=\"/home/coder/.local/bin:$PATH\" tailscale --socket=\"$TS_SOCK\" logout || true"]
-              }
-            }
-          }
+              env = [
+                {
+                  name  = "CODER_AGENT_TOKEN"
+                  value = coder_agent.main.token
+                },
+                {
+                  name  = "CARGO_HOME"
+                  value = "/home/coder/.cargo"
+                },
+                {
+                  name  = "RUSTUP_HOME"
+                  value = "/home/coder/.rustup"
+                },
+                {
+                  name  = "XDG_RUNTIME_DIR"
+                  value = "/tmp/run-1000"
+                },
+                {
+                  name  = "BUILDAH_ISOLATION"
+                  value = "chroot"
+                },
+                {
+                  name  = "DOCKER_HOST"
+                  value = "unix:///tmp/run-1000/podman/podman.sock"
+                },
+                {
+                  name = "HEADSCALE_PREAUTH_KEY"
+                  valueFrom = {
+                    secretKeyRef = {
+                      name = "coder-app-secret"
+                      key  = "tailscale"
+                    }
+                  }
+                },
+              ]
 
-          resources {
-            requests = {
-              "cpu"          = "250m"
-              "memory"       = "512Mi"
-              "devic.es/tun" = "1"
-            }
-            limits = {
-              "cpu"          = "${data.coder_parameter.cpu.value}"
-              "memory"       = "${data.coder_parameter.memory.value}Gi"
-              "devic.es/tun" = "1"
-            }
-          }
-
-          volume_mount {
-            mount_path = "/home/coder"
-            name       = "home"
-            read_only  = false
-          }
-
-          # Stockage des layers/images Podman sur le nœud (overlay natif, hors Longhorn)
-          volume_mount {
-            mount_path = "/home/coder/.local/share/containers/storage"
-            name       = "podman-storage"
-            read_only  = false
-          }
-
-          # Regenerable caches live on the node, not on the Longhorn PVC.
-          dynamic "volume_mount" {
-            for_each = toset(local.workspace_cache_paths)
-            content {
-              mount_path = "/home/coder/${volume_mount.value}"
-              name       = "workspace-temporary"
-              sub_path   = "caches/${volume_mount.value}"
-            }
-          }
-
-          # Includes server/CLI versions installed by desktop VS Code Remote SSH.
-          # Recreating the pod clears them; restarting only the container does not.
-          dynamic "volume_mount" {
-            for_each = toset(local.vscode_server_roots)
-            content {
-              mount_path = "/home/coder/${volume_mount.value}"
-              name       = "workspace-temporary"
-              sub_path   = "servers/${volume_mount.value}"
-            }
-          }
-
-          # Mount persistent user data and extensions back inside each server root.
-          dynamic "volume_mount" {
-            for_each = toset(local.vscode_persistent_paths)
-            content {
-              mount_path = "/home/coder/${volume_mount.value}"
-              name       = "home"
-              sub_path   = volume_mount.value
-            }
-          }
-        }
-
-        # Disk-backed scratch space; deleted automatically when the pod is removed.
-        # Existing PVC files hidden by these mounts are not deleted or migrated.
-        volume {
-          name = "workspace-temporary"
-          empty_dir {}
-        }
-
-        # Ephemeral storage for Podman layers/images (required for native rootless overlay).
-        volume {
-          name = "podman-storage"
-          empty_dir {}
-        }
-
-        volume {
-          name = "home"
-          persistent_volume_claim {
-            claim_name = kubernetes_persistent_volume_claim_v1.home.metadata.0.name
-            read_only  = false
-          }
-        }
-
-        affinity {
-          // This affinity attempts to spread out all workspace pods evenly across
-          // nodes.
-          pod_anti_affinity {
-            preferred_during_scheduling_ignored_during_execution {
-              weight = 1
-              pod_affinity_term {
-                topology_key = "kubernetes.io/hostname"
-                label_selector {
-                  match_expressions {
-                    key      = "app.kubernetes.io/name"
-                    operator = "In"
-                    values   = ["coder-workspace"]
+              lifecycle = {
+                preStop = {
+                  exec = {
+                    command = ["sh", "-c", "TS_SOCK=\"$${XDG_RUNTIME_DIR:-/tmp/run-1000}/tailscaled.sock\"; PATH=\"/home/coder/.local/bin:$PATH\" tailscale --socket=\"$TS_SOCK\" logout || true"]
                   }
                 }
               }
+
+              resources = {
+                requests = {
+                  cpu            = "250m"
+                  memory         = "512Mi"
+                  "devic.es/tun" = "1"
+                }
+                limits = {
+                  cpu            = "${data.coder_parameter.cpu.value}"
+                  memory         = "${data.coder_parameter.memory.value}Gi"
+                  "devic.es/tun" = "1"
+                }
+              }
+
+              volumeMounts = concat(
+                [
+                  {
+                    mountPath = "/home/coder"
+                    name      = "home"
+                    readOnly  = false
+                  },
+                  # Stockage des layers/images Podman sur le nœud (overlay natif, hors Longhorn)
+                  {
+                    mountPath = "/home/coder/.local/share/containers/storage"
+                    name      = "podman-storage"
+                    readOnly  = false
+                  },
+                ],
+                # Regenerable caches live on the node, not on the Longhorn PVC.
+                [for p in local.workspace_cache_paths : {
+                  mountPath = "/home/coder/${p}"
+                  name      = "workspace-temporary"
+                  subPath   = "caches/${p}"
+                }],
+                # Includes server/CLI versions installed by desktop VS Code Remote SSH.
+                # Recreating the pod clears them; restarting only the container does not.
+                [for p in local.vscode_server_roots : {
+                  mountPath = "/home/coder/${p}"
+                  name      = "workspace-temporary"
+                  subPath   = "servers/${p}"
+                }],
+                # Mount persistent user data and extensions back inside each server root.
+                [for p in local.vscode_persistent_paths : {
+                  mountPath = "/home/coder/${p}"
+                  name      = "home"
+                  subPath   = p
+                }],
+              )
+            },
+          ]
+
+          volumes = [
+            # Disk-backed scratch space; deleted automatically when the pod is removed.
+            # Existing PVC files hidden by these mounts are not deleted or migrated.
+            {
+              name     = "workspace-temporary"
+              emptyDir = {}
+            },
+            # Ephemeral storage for Podman layers/images (required for native rootless overlay).
+            {
+              name     = "podman-storage"
+              emptyDir = {}
+            },
+            {
+              name = "home"
+              persistentVolumeClaim = {
+                claimName = kubernetes_persistent_volume_claim_v1.home.metadata.0.name
+                readOnly  = false
+              }
+            },
+          ]
+
+          affinity = {
+            // This affinity attempts to spread out all workspace pods evenly across
+            // nodes.
+            podAntiAffinity = {
+              preferredDuringSchedulingIgnoredDuringExecution = [
+                {
+                  weight = 1
+                  podAffinityTerm = {
+                    topologyKey = "kubernetes.io/hostname"
+                    labelSelector = {
+                      matchExpressions = [
+                        {
+                          key      = "app.kubernetes.io/name"
+                          operator = "In"
+                          values   = ["coder-workspace"]
+                        },
+                      ]
+                    }
+                  }
+                },
+              ]
             }
           }
         }
