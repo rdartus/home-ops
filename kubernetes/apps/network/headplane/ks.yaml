@@ -20,6 +20,8 @@ spec:
       namespace: longhorn-system
     - name: longhorn-resources
       namespace: longhorn-system
+    - name: longhorn-restore
+      namespace: longhorn-system
   prune: true
   sourceRef:
     kind: GitRepository
