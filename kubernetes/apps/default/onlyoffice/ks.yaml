@@ -19,8 +19,8 @@ spec:
       namespace: database
     - name: traefik-resources
       namespace: network
-    - name: pg-restore
-      namespace: database
+    # - name: pg-restore
+    #   namespace: database
     # - name: rabbitmq
     #   namespace: default
     # - name: rabbitmq-resources

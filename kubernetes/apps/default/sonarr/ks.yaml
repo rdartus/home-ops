@@ -24,8 +24,8 @@ spec:
       namespace: longhorn-system
     - name: csi-driver-smb-ressources
       namespace: kube-system
-    - name: pg-restore
-      namespace: database
+    # - name: pg-restore
+    #   namespace: database
   prune: true
   sourceRef:
     kind: GitRepository
