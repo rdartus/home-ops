@@ -78,7 +78,7 @@ data "coder_parameter" "cpu" {
 data "coder_parameter" "memory" {
   name         = "memory"
   display_name = "Memory"
-  description  = "The amount of memory in GB"
+  description  = "The memory tier in GB (dev capped at 3.5 GiB, dind at 1.5 GiB)"
   default      = "2"
   icon         = "/icon/memory.svg"
   mutable      = true
@@ -87,16 +87,12 @@ data "coder_parameter" "memory" {
     value = "2"
   }
   option {
+    name  = "3 GB"
+    value = "3"
+  }
+  option {
     name  = "4 GB"
     value = "4"
-  }
-  option {
-    name  = "6 GB"
-    value = "6"
-  }
-  option {
-    name  = "8 GB"
-    value = "8"
   }
 }
 
@@ -139,6 +135,8 @@ export OPENCODE_CONFIG_DIR="$HOME/.config/opencode"
 export OPENCODE_DISABLE_AUTOUPDATE=true
 export XDG_RUNTIME_DIR="/tmp/run-1000"
 export DOCKER_HOST="unix:///var/run/docker/docker.sock"
+export CARGO_BUILD_JOBS="1"
+export RAYON_NUM_THREADS="2"
 EOF
 
     # Source ce fichier dans les shells interactifs
@@ -475,6 +473,16 @@ locals {
     ".vscode-insiders-server/data",
     ".vscode-insiders-server/extensions",
   ]
+
+  workspace_memory_gb = tonumber(data.coder_parameter.memory.value)
+  workspace_cpu_cores = tonumber(data.coder_parameter.cpu.value)
+
+  # Plafonne dev + dind (max 3.5 GiB + 1.5 GiB = 5 GiB) pour éviter un OOM global sur nucsamere (15 GiB).
+  dev_memory_limit_mi    = min(local.workspace_memory_gb * 1024, 3584)
+  dev_memory_request_mi  = min(1536, local.dev_memory_limit_mi)
+  dind_memory_limit_mi   = local.workspace_memory_gb >= 4 ? 1536 : 1024
+  dind_memory_request_mi = min(512, local.dind_memory_limit_mi)
+  dind_cpu_limit         = tostring(min(local.workspace_cpu_cores, 1))
 }
 
 resource "kubernetes_deployment_v1" "main" {
@@ -655,6 +663,14 @@ resource "kubernetes_deployment_v1" "main" {
             value = "/home/coder/.rustup"
           }
           env {
+            name  = "CARGO_BUILD_JOBS"
+            value = "1"
+          }
+          env {
+            name  = "RAYON_NUM_THREADS"
+            value = "2"
+          }
+          env {
             name  = "XDG_RUNTIME_DIR"
             value = "/tmp/run-1000"
           }
@@ -682,12 +698,12 @@ resource "kubernetes_deployment_v1" "main" {
 
           resources {
             requests = {
-              "cpu"    = "250m"
-              "memory" = "512Mi"
+              "cpu"    = "500m"
+              "memory" = "${local.dev_memory_request_mi}Mi"
             }
             limits = {
               "cpu"    = "${data.coder_parameter.cpu.value}"
-              "memory" = "${data.coder_parameter.memory.value}Gi"
+              "memory" = "${local.dev_memory_limit_mi}Mi"
             }
           }
 
@@ -762,12 +778,12 @@ resource "kubernetes_deployment_v1" "main" {
 
           resources {
             requests = {
-              "cpu"    = "100m"
-              "memory" = "128Mi"
+              "cpu"    = "200m"
+              "memory" = "${local.dind_memory_request_mi}Mi"
             }
             limits = {
-              "cpu"    = "${data.coder_parameter.cpu.value}"
-              "memory" = "${data.coder_parameter.memory.value}Gi"
+              "cpu"    = local.dind_cpu_limit
+              "memory" = "${local.dind_memory_limit_mi}Mi"
             }
           }
 
