@@ -10,6 +10,7 @@ controllers:
   main:
     type: cronjob
     cronjob:
+      suspend: true
       concurrencyPolicy: Forbid
       schedule: "0 3 * * *"
       startingDeadlineSeconds: 900

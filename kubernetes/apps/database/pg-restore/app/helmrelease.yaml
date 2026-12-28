@@ -6,7 +6,7 @@ metadata:
   name: pg-restore
 spec:
   interval: 30m
-  timeout: 15m
+  timeout: 60m
   chartRef:
     kind: OCIRepository
     name: app-template

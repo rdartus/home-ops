@@ -182,8 +182,8 @@ graph TD;
   database__cnpg_resources --> database__pg_dump
   database__cnpg_resources --> database__pg_restore
   database__cnpg_resources --> database__pg_restore_test
-  database__cnpg_resources --> default__authentik
-  database__cnpg_resources --> default__onlyoffice
+  database__pg_restore --> default__authentik
+  database__pg_restore --> default__onlyoffice
   default__authentik --> coder__coder
   default__authentik --> database__pgadmin
   default__authentik --> default__dawarich

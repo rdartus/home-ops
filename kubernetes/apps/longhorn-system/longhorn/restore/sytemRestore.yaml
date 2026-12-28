@@ -1,7 +1,8 @@
-# apiVersion: longhorn.io/v1beta2
-# kind: SystemRestore
-# metadata:
-#   name: restore-back
-#   namespace: longhorn-system
-# spec:
-#   systemBackup: back-3
+---
+apiVersion: longhorn.io/v1beta2
+kind: SystemRestore
+metadata:
+  name: restore-rebuild-20261228
+  namespace: longhorn-system
+spec:
+  systemBackup: rebuild-20261228
