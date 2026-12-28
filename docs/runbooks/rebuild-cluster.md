@@ -84,14 +84,17 @@ Sur un PVC `/vault/data` vierge, le hook `postStart` (`initScript.sh`) exécute 
 
 Une fois le cluster revenu (sans urgence, le Vault tourne déjà déverrouillé) :
 ```bash
+export GPG_TTY=$(tty)
 kubectl -n vault exec vault-0 -- cat /vault/data/unseal-pgp.json > /tmp/vault-unseal-pgp.json
-jq -r '.keys_base64[0]' /tmp/vault-unseal-pgp.json | base64 -d | gpg --decrypt
+jq -r '.keys_base64[0]' /tmp/vault-unseal-pgp.json | base64 -d > /tmp/vault-unseal.gpg
+gpg --decrypt /tmp/vault-unseal.gpg
 ```
+*(Si `pinentry` échoue encore sur un terminal sans agent graphique, ajouter `--pinentry-mode loopback` à `gpg --decrypt`.)*
 1. Enregistrer la clé d’unseal déchiffrée dans **Bitwarden**.
 2. Supprimer les artefacts temporaires :
    ```bash
    kubectl -n vault exec vault-0 -- rm -f /vault/data/unseal-pgp.json
-   rm -f /tmp/vault-unseal-pgp.json
+   rm -f /tmp/vault-unseal-pgp.json /tmp/vault-unseal.gpg
    ```
 
 > **Astuce — Migrer le Vault live existant vers 1 part Shamir + clé PGP (sans reconstruire) :**

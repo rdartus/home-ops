@@ -442,6 +442,18 @@ data:
     # permanent unseal key with PGP (8A3ABD0AFD6756A6D99B141A2FBAC0A6F37ADB59).
     set -u
 
+    # Mirror output to PID 1 stdout so FailedPostStartHook errors survive container restarts.
+    if [ "${INIT_SCRIPT_TEE:-0}" = "0" ] && [ -w /proc/1/fd/1 ]; then
+      INIT_SCRIPT_TEE=1
+      export INIT_SCRIPT_TEE
+      RC_FILE="/tmp/.init-script.rc"
+      rm -f "$RC_FILE"
+      ( /bin/sh "$0" "$@"; echo "$?" > "$RC_FILE" ) 2>&1 | tee -a /proc/1/fd/1
+      RC=$(cat "$RC_FILE" 2>/dev/null || echo 1)
+      rm -f "$RC_FILE"
+      exit "$RC"
+    fi
+
     COUNT=1
     LIMIT=60
     while [ "$COUNT" -le "$LIMIT" ]; do

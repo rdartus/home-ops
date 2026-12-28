@@ -8,7 +8,7 @@
 """
 audit-flux-deps.py — Static cold-start dependency auditor for Flux Kustomizations.
 
-Checks 10 invariants across all active Flux Kustomizations (referenced by
+Checks 12 invariants across all active Flux Kustomizations (referenced by
 kubernetes/apps/*/kustomization.yaml plus kubernetes/flux/cluster/ks.yaml):
   1. No missing or inactive dependsOn targets.
   2. Acyclic dependsOn graph (DAG).
@@ -19,7 +19,9 @@ kubernetes/apps/*/kustomization.yaml plus kubernetes/flux/cluster/ks.yaml):
   7. Cross-Kustomization Secret ordering and no duplicate Secret producers.
   8. Cross-Kustomization PVC ordering (existingClaim / claimName).
   9. Replicator & LoadBalancer Service ordering.
- 10. Vault bootstrapVault.sh covers every active VaultAuth role and VaultStaticSecret path.
+ 10. Vault bootstrapVault.sh & initScript.sh coverage and syntax invariants.
+ 11. kubernetes-replicator push source namespaces allow all replicate-to sources.
+ 12. Traefik Gateway API flags require GatewayClass CRD in the repository.
 
 Usage:
   uv run scripts/audit-flux-deps.py
@@ -463,21 +465,131 @@ def main() -> int:
                         f"{kid} ({sf.name}) mounts PVC '{eff_ns}/{claim}' created by {prods} without dependsOn",
                     )
 
-    # 10. Vault bootstrapVault.sh coverage
+    # 10. Vault bootstrapVault.sh & initScript.sh coverage & syntax
     vault_cfg_path = REPO_ROOT / "kubernetes/apps/vault/vault/app/vault-config.yaml"
     if vault_cfg_path.is_file():
         vault_cfg = yaml.safe_load(vault_cfg_path.read_text(encoding="utf-8")) or {}
-        boot_script = ((vault_cfg.get("data") or {}).get("bootstrapVault.sh") or "")
-        seeded_paths = set(re.findall(r"vault kv put kv-v2/([^\s\\]+)", boot_script))
-        defined_roles = set(re.findall(r"auth/kubernetes/role/([a-zA-Z0-9_-]+)", boot_script))
+        vault_data = vault_cfg.get("data") or {}
+        boot_script = vault_data.get("bootstrapVault.sh") or ""
+        init_script = vault_data.get("initScript.sh") or ""
+        boot_active_lines = [
+            ln for ln in boot_script.splitlines() if ln.strip() and not ln.lstrip().startswith("#")
+        ]
+        boot_active = "\n".join(boot_active_lines)
+        seeded_paths = set(re.findall(r"vault kv put kv-v2/([^\s\\]+)", boot_active))
+        defined_roles = set(re.findall(r"auth/kubernetes/role/([a-zA-Z0-9_-]+)", boot_active))
         for src, role in sorted(set(active_vault_roles)):
             if role not in defined_roles:
                 add("10-vault-bootstrap", f"{src} uses Vault role '{role}' missing from bootstrapVault.sh")
         for src, vp in sorted(set(active_vault_paths)):
             if vp not in seeded_paths:
                 add("10-vault-bootstrap", f"{src} uses Vault path 'kv-v2/{vp}' missing from bootstrapVault.sh")
+
+        # 10b. Reject stray spaces before '=' on vault kv put / vault write lines
+        for ln in boot_active_lines:
+            if re.search(r"\bvault\s+(?:kv\s+put|write)\b", ln) and re.search(r"\b[A-Za-z0-9_.-]+\s+=", ln):
+                add(
+                    "10-vault-bootstrap",
+                    f"bootstrapVault.sh has stray space before '=': {ln.strip()[:100]}",
+                )
+
+        # 10c. Check @/config/cred/<key> refs exist in vault-secret.sops.yaml (key names only)
+        vault_sops_path = REPO_ROOT / "kubernetes/apps/vault/vault/app/vault-secret.sops.yaml"
+        if vault_sops_path.is_file():
+            sops_raw = vault_sops_path.read_text(encoding="utf-8", errors="ignore")
+            sops_keys: set[str] = set()
+            in_string_data = False
+            for ln in sops_raw.splitlines():
+                if re.match(r"^stringData:\s*$", ln):
+                    in_string_data = True
+                    continue
+                if in_string_data:
+                    if ln and not ln[0].isspace():
+                        break
+                    m = re.match(r"^\s{2,}([A-Za-z0-9_.-]+):", ln)
+                    if m:
+                        sops_keys.add(m.group(1))
+            for ck in sorted(set(re.findall(r"@/config/cred/([A-Za-z0-9_.-]+)", boot_active))):
+                if ck not in sops_keys:
+                    add("10-vault-bootstrap", f"bootstrapVault.sh references '@/config/cred/{ck}' missing from vault-secret.sops.yaml")
+
+        # 10d. Check /config/scripts/<file> refs exist in vault-config.yaml data
+        init_active_lines = [
+            ln for ln in init_script.splitlines() if ln.strip() and not ln.lstrip().startswith("#")
+        ]
+        init_active = "\n".join(init_active_lines)
+        for sf in sorted(set(re.findall(r"/config/scripts/([A-Za-z0-9_.-]+)", boot_active + "\n" + init_active))):
+            if sf not in vault_data:
+                add("10-vault-bootstrap", f"vault-config.yaml scripts reference '/config/scripts/{sf}' missing from data")
+
+        # 10e. Check every vault operator rekey invocation in initScript.sh passes VAULT_TOKEN=
+        for ln in init_active_lines:
+            stripped = ln.strip()
+            if stripped.startswith("echo ") or stripped.startswith("printf "):
+                continue
+            if "vault operator rekey" in stripped and "VAULT_TOKEN=" not in stripped:
+                add("10-vault-bootstrap", f"initScript.sh calls 'vault operator rekey' without VAULT_TOKEN=: {stripped[:100]}")
     else:
         add("10-vault-bootstrap", "kubernetes/apps/vault/vault/app/vault-config.yaml not found")
+
+    # 11. kubernetes-replicator push allowed source namespaces
+    rep_sources: set[tuple[str, str]] = set()
+    for kid, entry in sorted(ks_map.items()):
+        if kid in ("flux-system/cluster-meta", "flux-system/cluster-apps"):
+            continue
+        pdir = REPO_ROOT / entry["path"].lstrip("./")
+        if not pdir.is_dir():
+            continue
+        eff_ns = entry["targetNs"] or entry["ns"]
+        for rf in collect_resource_files(pdir):
+            if rf.name.endswith(".sops.yaml"):
+                continue
+            try:
+                docs = list(yaml.safe_load_all(rf.read_text(encoding="utf-8", errors="ignore")))
+            except yaml.YAMLError:
+                continue
+            for doc in docs:
+                if not isinstance(doc, dict):
+                    continue
+                if "replicator.v1.mittwald.de/replicate-to" in yaml.safe_dump(doc):
+                    src_ns = (doc.get("metadata") or {}).get("namespace") or eff_ns
+                    rep_sources.add((src_ns, f"{kid}/{rf.name}"))
+    if rep_sources:
+        rep_vals_path = REPO_ROOT / "kubernetes/apps/kube-system/kubernetes-replicator/app/helm-values.yaml"
+        allowed_src: set[str] = set()
+        if rep_vals_path.is_file():
+            rep_vals = yaml.safe_load(rep_vals_path.read_text(encoding="utf-8", errors="ignore")) or {}
+            for arg in rep_vals.get("args") or []:
+                m = re.match(r"^-+push-allowed-source-namespaces=(.*)$", str(arg).strip())
+                if m:
+                    allowed_src.update(x.strip() for x in m.group(1).split(",") if x.strip())
+        for src_ns, origin in sorted(rep_sources):
+            if "*" not in allowed_src and src_ns not in allowed_src:
+                add(
+                    "11-replicator-push-source",
+                    f"{origin} uses replicate-to from namespace '{src_ns}' not allowed by -push-allowed-source-namespaces ({sorted(allowed_src)})",
+                )
+
+    # 12. Traefik Gateway API flags require GatewayClass CRD in repo
+    traefik_vals_path = REPO_ROOT / "kubernetes/apps/network/traefik/app/helm-values.yaml"
+    if traefik_vals_path.is_file():
+        tvals = yaml.safe_load(traefik_vals_path.read_text(encoding="utf-8", errors="ignore")) or {}
+        gw_class_on = bool((tvals.get("gatewayClass") or {}).get("enabled"))
+        gw_prov_on = bool(((tvals.get("providers") or {}).get("kubernetesGateway") or {}).get("enabled"))
+        if gw_class_on or gw_prov_on:
+            has_gw_crd = False
+            for yml in (REPO_ROOT / "kubernetes/apps").rglob("*.yaml"):
+                if "_archive" in yml.parts or yml.name.endswith(".sops.yaml"):
+                    continue
+                txt = yml.read_text(encoding="utf-8", errors="ignore")
+                if "gatewayclasses.gateway.networking.k8s.io" in txt or "gateway-api" in txt:
+                    has_gw_crd = True
+                    break
+            if not has_gw_crd:
+                add(
+                    "12-traefik-gateway-crd",
+                    f"traefik enables Gateway API (gatewayClass.enabled={gw_class_on}, providers.kubernetesGateway.enabled={gw_prov_on}) without GatewayClass CRD in repo",
+                )
 
     if violations:
         total = sum(len(v) for v in violations.values())
@@ -492,7 +604,7 @@ def main() -> int:
     print(
         f"[audit-flux-deps] OK ({len(ks_map)} active Kustomizations, max depth {max_depth}, "
         f"{len(active_vault_roles)} VaultAuth refs, {len(active_vault_paths)} VaultStaticSecret refs, "
-        "0 violations across all 10 checks)."
+        "0 violations across all 12 checks)."
     )
     return 0
 
