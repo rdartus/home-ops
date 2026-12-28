@@ -14,7 +14,7 @@ Une fois Talos et Flux (`sops-age`) amorcés, **toute la reconstruction est 100 
 
 ## Pré-requis poste opérateur
 
-- Outils CLI : `topf`, `talosctl`, `kubectl`, `flux`, `jq`, `gpg` (avec la clé privée correspondant à l’empreinte **`8A3A BD0A FD67 56A6 D99B 141A 2FBA C0A6 F37A DB59`** — `vault Klusterfox <jeanvoitouh@gmail.com>` — uniquement nécessaire pour archiver la clé d’unseal permanente après le rebuild ou déverrouiller après un futur reboot).
+- Outils CLI : `topf`, `talosctl`, `kubectl`, `flux`, `jq`, `gpg` (avec la clé privée correspondant à l’empreinte **`6105F1DB8B753734B80A53FB906DBC082359F22F`** — `vault Klusterfox <jeanvoitouh@gmail.com>` — uniquement nécessaire pour archiver la clé d’unseal permanente après le rebuild ou déverrouiller après un futur reboot).
 - Clé privée `age` SOPS (`~/.config/sops/age/keys.txt`).
 - Clé de déploiement SSH Git (`git-ssh-auth`) pour le dépôt `github.com/rdartus/home-ops`.
 
@@ -78,7 +78,7 @@ Sur un PVC `/vault/data` vierge, le hook `postStart` (`initScript.sh`) exécute 
      ```bash
      kubectl -n vault get secret vault-bootstrap-token -o jsonpath='{.data.token}' | base64 -d
      ```
-5. `vault operator rekey -init -key-shares=1 -key-threshold=1 -pgp-keys=/config/scripts/vault-pgp.b64` puis completion via la clé temporaire en RAM : **la clé temporaire est invalidée définitivement** et la clé d’unseal permanente chiffrée PGP (`8A3A BD0A FD67 56A6 D99B 141A 2FBA C0A6 F37A DB59`) est écrite dans `/vault/data/unseal-pgp.json` (et affichée dans les logs du pod).
+5. `vault operator rekey -init -key-shares=1 -key-threshold=1 -pgp-keys=/config/scripts/vault-pgp.b64` puis completion via la clé temporaire en RAM : **la clé temporaire est invalidée définitivement** et la clé d’unseal permanente chiffrée PGP (`6105F1DB8B753734B80A53FB906DBC082359F22F`) est écrite dans `/vault/data/unseal-pgp.json` (et affichée dans les logs du pod).
 
 ### Archivage post-rebuild de la clé d’unseal permanente (non bloquant)
 

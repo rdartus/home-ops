@@ -439,7 +439,7 @@ data:
     # in-memory init + unseal + seeding, persist the temporary plaintext root token
     # in Kubernetes Secret vault/vault-bootstrap-token (revoked & deleted by the
     # vault/vault-oidc Job once Authentik is ready), and immediately rekey the
-    # permanent unseal key with PGP (8A3ABD0AFD6756A6D99B141A2FBAC0A6F37ADB59).
+    # permanent unseal key with PGP (6105F1DB8B753734B80A53FB906DBC082359F22F).
     set -u
 
     # Mirror output to PID 1 stdout so FailedPostStartHook errors survive container restarts.
@@ -518,7 +518,7 @@ data:
         fi
         rm -f "$SECRET_PAYLOAD"
 
-        echo "Rekeying permanent unseal key with PGP public key (8A3ABD0AFD6756A6D99B141A2FBAC0A6F37ADB59)..."
+        echo "Rekeying permanent unseal key with PGP public key (6105F1DB8B753734B80A53FB906DBC082359F22F)..."
         REKEY_INIT=$(VAULT_TOKEN="$ROOT_TOKEN" vault operator rekey -init -key-shares=1 -key-threshold=1 -pgp-keys="${PGP_KEY}")
         REKEY_INIT_RC=$?
         if [ "$REKEY_INIT_RC" -ne 0 ]; then
@@ -545,7 +545,7 @@ data:
 
         {
           echo "=== VAULT AUTOMATIC BOOTSTRAP COMPLETE ==="
-          echo "Permanent unseal key (PGP-encrypted, fingerprint 8A3ABD0AFD6756A6D99B141A2FBAC0A6F37ADB59):"
+          echo "Permanent unseal key (PGP-encrypted, fingerprint 6105F1DB8B753734B80A53FB906DBC082359F22F):"
           cat "$UNSEAL_FILE"
           echo ""
           echo "=== END VAULT PGP-ENCRYPTED UNSEAL KEY ==="
