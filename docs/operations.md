@@ -67,86 +67,28 @@ Ne pas régénérer `talos/talsecret.sops.yaml` sur le cluster existant ; cette 
 
 ## Bases et restauration
 
-Les ressources CNPG, pg-dump, pg-dump-sync, pg-loader et pg-restore sont regroupées sous `kubernetes/apps/database/`. `scripts/immich-audit.sh` peut comparer les fichiers NAS avec la base Immich et utilise soit l'IP MetalLB PostgreSQL, soit un fallback `kubectl exec` vers le pod primaire.
+Les ressources CNPG, `pg-dump`, `pg-restore` et `pg-restore-test` sont regroupées sous `kubernetes/apps/database/`. `scripts/immich-audit.sh` peut comparer les fichiers NAS avec la base Immich et utilise soit l'IP MetalLB PostgreSQL, soit un fallback `kubectl exec` vers le pod primaire.
 
-### Sauvegardes PostgreSQL sur le NAS
+### Sauvegardes PostgreSQL via restic (NAS + kDrive)
 
-`pg-dump` produit les dumps horaires sur `pvc-db-tmp` à la minute 10, en publiant chaque fichier par renommage après la fin de `pg_dump`. `pg-dump-sync` les copie à la minute 20 vers le PVC SMB `pvc-db-backups`, monté depuis `//nascobar.dartus.fr/jeantasse/db-backups` avec le secret `smb-secret` fourni par Vault. Chaque fichier est copié sous un nom temporaire puis renommé atomiquement ; un échec laisse donc le dump local disponible et fait échouer le Job/CronJob pour permettre la reprise. Les fichiers NAS de plus de 30 jours sont supprimés après une copie réussie.
+Le CronJob `pg-dump` s'exécute chaque jour à `03:00` (`schedule: "0 3 * * *"`). Son `initContainer` `dump` génère les dumps `pg_dump -Fc -Z 0` des bases des 3 clusters CNPG (`cluster-cnpg-rw`, `cluster-immich-rw`, `cluster-postgis-rw`) dans `/db`, puis le conteneur `main` (`restic-rclone`) les pousse dans deux dépôts `restic` (NAS SMB et kDrive `rclone:kdrive:backups-cnpg`, host `cnpg`) avec rétention (`keep 7 daily, 4 weekly, 6 monthly`).
 
-### Publication Git LFS et reconstruction
-
-Le CronJob `pg-dump-sync-publisher` s'exécute chaque jour à 00:30, après le
-dump de 00:10. Il clone `main` du dépôt GitLab
-`git@gitlab.com:k3s-pi1/dump-k3s.git` avec la clé SSH matérialisée par
-`ssh-secret`, remplace les fichiers `dump_*` uniquement après leur copie
-complète, puis publie les objets avec Git LFS. Le Job échoue sur toute erreur
-Git, SSH ou LFS ; la copie NAS et les dumps locaux ne sont alors pas supprimés.
-Un changement est contrôlé explicitement avec `git status`, donc aucun commit
-vide n'est créé.
-
-Le premier passage du mois force la branche `previous` à pointer vers le
-dernier commit publié de `main`, avant de pousser le nouveau commit sur `main`.
-La branche `previous` n'est jamais modifiée si cette rotation échoue. Vérifier
-les deux branches et les objets LFS avant de considérer la sauvegarde valide :
-
-```bash
-git ls-remote git@gitlab.com:k3s-pi1/dump-k3s.git refs/heads/main refs/heads/previous
-git -C /chemin/vers/dump-k3s lfs fsck
-kubectl -n database get cronjob pg-dump-sync pg-dump-sync-publisher
-kubectl -n database get jobs --sort-by=.status.startTime
-```
-
-Lors d'une reconstruction, `pg-restore` utilise le même `ssh-secret` et
-`ghcr.io/rdartus/git-sync` épinglé, avec `--ref=main`, `--git-LFS=true` et
-`--one-time`. Le conteneur de restauration dépend de ce synchroniseur et ne
-lit `/data/dump-k3s` qu'après le téléchargement Git LFS. Vérifier les logs
-`git-sync` avant de lancer une restauration ; une clé, une branche ou un objet
-LFS manquant doit faire échouer le Job plutôt que restaurer un jeu incomplet.
+Le token OAuth Infomaniak kDrive est lu dynamiquement depuis Vault (`kv-v2/data/backup/kdrive`) et, en cas de rotation par `rclone`, réécrit dans Vault à la fin du Job. Avant un rebuild complet depuis zéro, penser à vérifier que `vault-secret.sops.yaml` (`stringData.infomaniak_token`) est à jour par rapport au secret live `backup-kdrive-secret` (voir [`docs/runbooks/rebuild-cluster.md`](runbooks/rebuild-cluster.md)).
 
 Vérifier régulièrement le résultat avec :
 
 ```bash
-kubectl -n database get cronjob pg-dump pg-dump-sync
+kubectl -n database get cronjob pg-dump pg-restore-test
 kubectl -n database get jobs --sort-by=.status.startTime
-kubectl -n database get pvc pvc-db-tmp pvc-db-backups
+kubectl -n database logs job/<nom-du-job> -c main
 ```
 
-### Tester une restauration PostgreSQL isolée
+### Restauration et test isolé (`pg-restore` / `pg-restore-test`)
 
-`pg-restore-test` est désactivé par défaut. Pour l'activer, décommenter
-temporairement `./pg-restore-test/ks.yaml` dans
-`kubernetes/apps/database/kustomization.yaml`, puis valider et pousser le
-changement. Le Job utilise le même dépôt Git LFS, `ssh-secret` et
-`pvc-db-tmp` que les sauvegardes, mais démarre PostgreSQL sur un `emptyDir` et
-ne contacte jamais `cluster-cnpg`.
+- `pg-restore` est désactivé par défaut (commenté dans `kubernetes/apps/database/kustomization.yaml`). Lors d'une reconstruction, son `initContainer` `fetch` exécute `restic restore latest --host cnpg --target /data` depuis kDrive (avec fallback sur `backup-kdrive-secret`), puis `main` restaure les 12 dumps via `pg_restore --clean --create --if-exists`. La procédure complète (suspension de `pg-dump`, timeouts à `60m`, dépendances des 10 consommateurs CNPG) est décrite dans [`docs/runbooks/rebuild-cluster.md`](runbooks/rebuild-cluster.md).
+- `pg-restore-test` est un CronJob hebdomadaire (`0 4 * * 0`) qui restaure et valide automatiquement un dump sur une instance PostgreSQL éphémère sans contacter les clusters de production.
 
-Le dump sélectionné est la valeur `DUMP_NAME` dans
-`kubernetes/apps/database/pg-restore-test/app/helm-values.yaml` (par défaut
-`dump_immich`). Modifier cette valeur avant la réconciliation pour tester un
-autre fichier `dump_*`. La restauration temporaire ignore les propriétaires et
-les ACL afin de rester indépendante des rôles du cluster de production.
-Vérifier le Job et ses journaux :
-
-```bash
-kubectl -n database get jobs
-kubectl -n database logs job/pg-restore-test -c gitsync
-kubectl -n database logs job/pg-restore-test -c restore
-```
-
-Un dump absent ou un échec de synchronisation doit laisser un Job en échec
-avec un message explicite. Après un test terminé, supprimer uniquement le Job
-pour permettre une nouvelle exécution :
-
-```bash
-kubectl -n database delete job pg-restore-test
-```
-
-Après les essais, commenter de nouveau la Kustomization et la réconcilier afin
-que ce test reste hors de l'activation normale de la base de données.
-
-Pour restaurer un dump NAS, copier le fichier choisi depuis le partage vers `pvc-db-tmp` (ou un PVC temporaire dans `database`) sans supprimer les autres dumps, puis suivre la procédure `pg-restore` existante. Vérifier le fichier avec `pg_restore --list`, lancer la restauration selon la base cible, puis contrôler les logs du Job et l'état de l'application. Les identifiants NAS restent fournis par Vault ; ils ne doivent pas être extraits du dépôt.
-
-Ce homelab ne définit pas de RPO/RTO formels et accepte de l'indisponibilité. La priorité déclarée est de préserver les données lors d'un teardown complet ; la rétention PostgreSQL est ici limitée à 30 jours sur le NAS. Toute procédure de restauration doit documenter la classe de données, la source choisie entre Longhorn et PostgreSQL, l'impact sur les applications et la vérification post-restore.
+Ce homelab ne définit pas de RPO/RTO formels et accepte de l'indisponibilité. La priorité déclarée est de préserver les données lors d'un teardown complet. Toute procédure de restauration doit documenter la classe de données, la source choisie entre Longhorn et PostgreSQL, l'impact sur les applications et la vérification post-restore.
 
 ## CI
 

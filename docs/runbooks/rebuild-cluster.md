@@ -47,13 +47,17 @@ Une fois Talos et Flux (`sops-age`) amorcés, **toute la reconstruction est 100 
 
 ## Phase 1 — Bootstrap Flux
 
-1. Créer le namespace `flux-system` et injecter le secret `sops-age` (et `git-ssh-auth` si non déchiffré par SOPS avant le premier sync) :
+1. Créer le namespace `flux-system`, injecter les secrets `sops-age` et `git-ssh-auth` (déchiffrés en pipe, sans fichier en clair sur disque) :
    ```bash
    kubectl create namespace flux-system
-   kubectl -n flux-system create secret generic sops-age \
-     --from-file=age.agekey="$HOME/.config/sops/age/keys.txt"
+   sops -d kubernetes/apps/flux-system/flux-operator/instance/sops-age.sops.yaml | kubectl apply -n flux-system -f -
+   sops -d kubernetes/apps/flux-system/flux-operator/instance/git-ssh-auth.sops.yaml | kubectl apply -n flux-system -f -
    ```
-2. Installer `flux-operator` puis `flux-instance` conformément à `kubernetes/apps/flux-system/flux-operator/`.
+2. Installer `flux-operator` (sans `ServiceMonitor` tant que `prometheus-operator-crds` n'est pas déployé) puis `flux-instance` :
+   ```bash
+   helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator --version 0.65.0 -n flux-system --set serviceMonitor.create=false --wait
+   helm install flux-instance oci://ghcr.io/controlplaneio-fluxcd/charts/flux-instance --version 0.65.0 -n flux-system -f kubernetes/apps/flux-system/flux-operator/instance/values.yaml --wait
+   ```
 3. Flux réconcilie automatiquement toutes les couches sans aucune intervention :
    - **L0 :** `prometheus-operator-crds`, `cert-manager`, `local-path-provisioner`, `kubernetes-replicator`
    - **L1 :** `cert-manager-selfsigned`, `cert-manager-webhook`, `cilium` (adopte le bootstrap Talos + active Hubble & métriques)
@@ -105,14 +109,18 @@ jq -r '.keys_base64[0]' /tmp/vault-unseal-pgp.json | base64 -d | gpg --decrypt
 
 Par défaut, les ressources de restauration sont commentées afin qu’un cluster normal ne réécrase jamais ses données live. Pour une reconstruction **avec restauration de données** :
 
+0. **Avant le reset — token OAuth kDrive :**
+   - Vérifier que `stringData.infomaniak_token` dans `kubernetes/apps/vault/vault/app/vault-secret.sops.yaml` correspond au `refresh_token` live de `Secret database/backup-kdrive-secret` (sans afficher le secret : comparer les `sha256sum`), sinon mettre à jour via `sops set` afin que le Vault neuf puisse se connecter à kDrive dès le premier démarrage.
 1. **Volumes Longhorn (`longhorn-restore`) :**
-   - Une fois `longhorn-resources` prêt, décommenter et ajuster `spec.systemBackup` dans [`kubernetes/apps/longhorn-system/longhorn/restore/sytemRestore.yaml`](../../kubernetes/apps/longhorn-system/longhorn/restore/sytemRestore.yaml).
-   - Pousser et attendre que `longhorn-restore` atteigne `Completed`.
+   - Créer un `SystemBackup` frais avant le reset (`volumeBackupPolicy: always`) et attendre `Ready`.
+   - Décommenter et ajuster `spec.systemBackup` dans [`kubernetes/apps/longhorn-system/longhorn/restore/sytemRestore.yaml`](../../kubernetes/apps/longhorn-system/longhorn/restore/sytemRestore.yaml).
+   - Pousser et attendre que `longhorn-restore` atteigne `Completed`. *(Note : `restore-concurrent-limit` et `concurrent-volume-backup-restore-per-node-limit` sont à `1`, donc la restauration des volumes se fait 1 par nœud ; compter plusieurs heures pour un gros volume Prometheus.)*
 2. **Bases PostgreSQL (`pg-restore`) :**
-   - Vérifier les sauvegardes (`restic`/kDrive ou dépôt Git LFS `dump-k3s`).
-   - Décommenter `- ./pg-restore/ks.yaml` dans [`kubernetes/apps/database/kustomization.yaml`](../../kubernetes/apps/database/kustomization.yaml).
-   - Si nécessaire, décommenter temporairement `- name: pg-restore` dans les `ks.yaml` des applications consommatrices (`authentik`, `immich`, `mealie`, `sonarr`, `radarr`, `prowlarr`, `onlyoffice`) avant leur premier démarrage.
-   - Suivre les logs du Job `pg-restore`, puis **re-commenter** `pg-restore` dans Git une fois la restauration terminée.
+   - Vérifier les sauvegardes `restic` (`rclone:kdrive:backups-cnpg` et NAS, host `cnpg`).
+   - Suspendre temporairement le CronJob `pg-dump` (`suspend: true` dans [`kubernetes/apps/database/pg-dump/app/helm-values.yaml`](../../kubernetes/apps/database/pg-dump/app/helm-values.yaml)) afin d'éviter qu'un dump de bases vides n'écrase le `latest` restic pendant la reconstruction.
+   - Décommenter `- ./pg-restore/ks.yaml` dans [`kubernetes/apps/database/kustomization.yaml`](../../kubernetes/apps/database/kustomization.yaml) et relever temporairement les timeouts de `pg-restore` (`ks.yaml` et `helmrelease.yaml`) à `60m`.
+   - Décommenter ou ajouter temporairement `- name: pg-restore` (`namespace: database`) dans les `ks.yaml` des 10 applications consommatrices (`authentik`, `immich`, `mealie`, `sonarr`, `radarr`, `prowlarr`, `onlyoffice`, `paperless-ngx`, `dawarich`, `coder`) avant leur premier démarrage.
+   - Suivre les logs du Job `pg-restore` (`-c fetch` puis `-c main`, vérifier l'absence de `ERROR` et `WARN: dump_`), puis **re-commenter / reverter** toutes les bascules DR (y compris `suspend: true` et les timeouts) dans Git une fois la restauration terminée.
 
 ---
 
