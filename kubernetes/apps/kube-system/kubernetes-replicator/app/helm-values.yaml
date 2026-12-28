@@ -7,9 +7,8 @@ nameOverride: ""
 fullnameOverride: ""
 grantClusterAdmin: false
 automountServiceAccountToken: true
-# args:
-# - -resync-period=30m
-# - -allow-all=false
+args:
+- -push-allowed-source-namespaces=cert-manager
 namespacesPrivileges:
   - get
   - watch
