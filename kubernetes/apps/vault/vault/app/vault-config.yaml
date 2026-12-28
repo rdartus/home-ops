@@ -507,7 +507,7 @@ data:
         rm -f "$SECRET_PAYLOAD"
 
         echo "Rekeying permanent unseal key with PGP public key (8A3ABD0AFD6756A6D99B141A2FBAC0A6F37ADB59)..."
-        REKEY_INIT=$(vault operator rekey -init -key-shares=1 -key-threshold=1 -pgp-keys="${PGP_KEY}")
+        REKEY_INIT=$(VAULT_TOKEN="$ROOT_TOKEN" vault operator rekey -init -key-shares=1 -key-threshold=1 -pgp-keys="${PGP_KEY}")
         REKEY_INIT_RC=$?
         if [ "$REKEY_INIT_RC" -ne 0 ]; then
           echo "ERROR: vault operator rekey -init failed (rc=$REKEY_INIT_RC)" >&2
@@ -522,7 +522,7 @@ data:
           exit 1
         fi
 
-        if ! printf '%s\n' "$TEMP_UNSEAL_KEY" | vault operator rekey -nonce="$REKEY_NONCE" -format=json - > "$UNSEAL_FILE"; then
+        if ! printf '%s\n' "$TEMP_UNSEAL_KEY" | VAULT_TOKEN="$ROOT_TOKEN" vault operator rekey -nonce="$REKEY_NONCE" -format=json - > "$UNSEAL_FILE"; then
           echo "ERROR: vault operator rekey failed." >&2
           rm -f "$UNSEAL_FILE"
           unset TEMP_UNSEAL_KEY ROOT_TOKEN REKEY_INIT REKEY_NONCE K8S_TOKEN ROOT_TOKEN_B64
