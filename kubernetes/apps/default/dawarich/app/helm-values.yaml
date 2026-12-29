@@ -11,7 +11,7 @@ controllers:
       main:
         image:
           repository: &image freikin/dawarich
-          tag: &tag 1.26.5@sha256:6432398a52e483930f6bdde02875ca8742e9be6973f9b65365f376fa2395c635
+          tag: &tag 1.26.6@sha256:6e2e6211595dc6c093c89395292fc850206ad88b569bbeb85806679ff3817c18
         # ENTRYPOINT de l'image = ["bundle","exec"] ; `command` le remplace, `args` remplace CMD.
         # web-entrypoint.sh : createdb + migrate + seed + sync des assets, puis `exec bundle exec "$@"`.
         command:
