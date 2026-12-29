@@ -43,6 +43,9 @@ controllers:
           TZ: Europe/Paris
           PLAYWRIGHT_HEADFUL: "1"
           BROWSER_GPU_MODE: hardware
+          # RADV (Vulkan) fonctionne sous le profil seccomp RuntimeDefault de Talos
+          # (contrairement à gl-egl/radeonsi dont libdrm_amdgpu appelle kcmp -> EPERM).
+          BROWSER_ANGLE_BACKEND: vulkan
           USE_DEV_SHM: "true"
           HUMANIZE: "true"
           CLAIM_FREE_GAMES: "true"
