@@ -29,7 +29,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/rdartus/store-relay
-          tag: "0.7.1@sha256:fe97739b10d2e96eed1cc6d1e1a409b18b259c62fad8c32b37c74c007d01ae3f"
+          tag: "0.7.2@sha256:adc4e77d0292d11e5f902d8eea3b958ed6e1b7153537aeefa15aba4117534eb6"
           pullPolicy: IfNotPresent
 
         envFrom:
@@ -46,8 +46,8 @@ controllers:
           USE_DEV_SHM: "true"
           HUMANIZE: "true"
           CLAIM_FREE_GAMES: "true"
-          # Flip to "false" after validating the first K8s iGPU run.
-          DRY_RUN: "true"
+          # Live claim enabled for v0.7.2 validation (#/free-checkout modal).
+          DRY_RUN: "false"
           RUN_SANNYSOFT_CHECK: "true"
           AGE_GATE_BIRTHDATE: "1990-01-01"
           PROFILE_DIR: /app/profile
