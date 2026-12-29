@@ -29,7 +29,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/rdartus/store-relay
-          tag: "0.7.2@sha256:adc4e77d0292d11e5f902d8eea3b958ed6e1b7153537aeefa15aba4117534eb6"
+          tag: "0.7.3@sha256:a99ec73b8141aba1db258fc350b8feb280196cfedf1d6c55238337c82ce09f47"
           pullPolicy: IfNotPresent
 
         envFrom:
@@ -46,7 +46,7 @@ controllers:
           USE_DEV_SHM: "true"
           HUMANIZE: "true"
           CLAIM_FREE_GAMES: "true"
-          # Live claim enabled for v0.7.2 validation (#/free-checkout modal).
+          # Live claim enabled for v0.7.3 validation (EU withdrawal consent modal).
           DRY_RUN: "false"
           RUN_SANNYSOFT_CHECK: "true"
           AGE_GATE_BIRTHDATE: "1990-01-01"
