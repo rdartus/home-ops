@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Coder CLI
-        uses: coder/setup-action@v1.1.0
+        uses: coder/setup-action@4a607a8113d4e676e2d7c34caa20a814bc88bfda # v1.1.0
         with:
           access_url: ${{ secrets.CODER_URL }}
           coder_session_token: ${{ secrets.CODER_SESSION_TOKEN }}
