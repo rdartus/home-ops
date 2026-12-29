@@ -10,8 +10,9 @@ defaultPodOptions:
 
 controllers:
   main:
-    enabled: true
     type: cronjob
+    serviceAccount:
+      identifier: store-relay
     cronjob:
       concurrencyPolicy: Replace
       timeZone: "Europe/Paris"
@@ -26,7 +27,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/rdartus/store-relay
-          tag: "0.7.0"
+          tag: "0.7.0@sha256:be06f3e4aeec9a3eb56f0cac0be0a1998910763b605849a836aa1ee7ed34f5ba"
           pullPolicy: IfNotPresent
 
         envFrom:
@@ -61,38 +62,32 @@ controllers:
           limits:
             memory: 4Gi
 
+serviceAccount:
+  store-relay: {}
+
 persistence:
   gpu:
-    enabled: true
     type: hostPath
     hostPath: /dev/dri/renderD128
     globalMounts:
       - path: /dev/dri/renderD128
   shm:
-    enabled: true
     type: emptyDir
     medium: Memory
     sizeLimit: 2Gi
     globalMounts:
       - path: /dev/shm
   profile:
-    enabled: true
     type: persistentVolumeClaim
-    storageClass: longhorn
-    accessMode: ReadWriteOnce
-    size: 2Gi
+    existingClaim: pvc-store-relay-profile
     globalMounts:
       - path: /app/profile
   artifacts:
-    enabled: true
     type: persistentVolumeClaim
-    storageClass: longhorn
-    accessMode: ReadWriteOnce
-    size: 2Gi
+    existingClaim: pvc-store-relay-artifacts
     globalMounts:
       - path: /app/artifacts
   config:
-    enabled: true
     type: secret
     name: store-relay-selectors
     globalMounts:
