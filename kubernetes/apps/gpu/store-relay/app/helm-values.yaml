@@ -63,16 +63,12 @@ controllers:
             memory: 1Gi
           limits:
             memory: 4Gi
+            devic.es/dri: 1
 
 serviceAccount:
   store-relay: {}
 
 persistence:
-  gpu:
-    type: hostPath
-    hostPath: /dev/dri/renderD128
-    globalMounts:
-      - path: /dev/dri/renderD128
   shm:
     type: emptyDir
     medium: Memory

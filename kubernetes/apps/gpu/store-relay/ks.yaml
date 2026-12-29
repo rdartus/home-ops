@@ -12,6 +12,8 @@ spec:
   interval: 7m
   path: ./kubernetes/apps/gpu/store-relay/app
   dependsOn:
+    - name: generic-device-plugin
+      namespace: kube-system
     - name: vault-secrets-operator
       namespace: vault
     - name: longhorn-restore

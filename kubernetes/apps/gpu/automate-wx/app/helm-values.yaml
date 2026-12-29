@@ -42,14 +42,10 @@ controllers:
           requests:
             cpu: 1000m
             memory: 1000Mi
+          limits:
+            devic.es/dri: 1
 
 persistence:
-  gpu:
-      enabled: true
-      type: hostPath
-      hostPath: /dev/dri/renderD128
-      globalMounts:
-        - path: /dev/dri/renderD128
   config:
     enabled: true
 

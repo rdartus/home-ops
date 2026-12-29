@@ -1,10 +1,8 @@
 ---
-# PSA "privileged" requis : hostPath /dev/dri/renderD128 pour automate-wx et store-relay (iGPU/VA-API).
+# /dev/dri/renderD128 exposé via generic-device-plugin (devic.es/dri) : PSA par défaut (baseline).
 apiVersion: v1
 kind: Namespace
 metadata:
   name: gpu
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
-  labels:
-    pod-security.kubernetes.io/enforce: privileged

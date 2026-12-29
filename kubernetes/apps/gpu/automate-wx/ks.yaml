@@ -12,6 +12,8 @@ spec:
   interval: 7m
   path: ./kubernetes/apps/gpu/automate-wx/app
   dependsOn:
+    - name: generic-device-plugin
+      namespace: kube-system
     - name: vault-secrets-operator
       namespace: vault
   prune: true

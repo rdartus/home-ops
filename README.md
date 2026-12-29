@@ -118,6 +118,7 @@ graph TD;
   default__flaresolverr["flaresolverr"]
   flux_system__flux_instance["flux-instance"]
   flux_system__flux_operator["flux-operator"]
+  kube_system__generic_device_plugin["generic-device-plugin"]
   observability__grafana["grafana"]
   default__hajimari["hajimari"]
   network__headplane["headplane"]
@@ -217,6 +218,7 @@ graph TD;
   kube_system__cilium --> default__flaresolverr
   kube_system__cilium --> kube_system__cilium_resources
   kube_system__cilium --> kube_system__csi_driver_smb
+  kube_system__cilium --> kube_system__generic_device_plugin
   kube_system__cilium --> vault__vault
   kube_system__cilium_resources --> default__endlessh
   kube_system__cilium_resources --> network__traefik
@@ -225,6 +227,8 @@ graph TD;
   kube_system__csi_driver_smb_ressources --> default__filebrowser
   kube_system__csi_driver_smb_ressources --> default__immich
   kube_system__csi_driver_smb_ressources --> default__sonarr
+  kube_system__generic_device_plugin --> gpu__automate_wx
+  kube_system__generic_device_plugin --> gpu__store_relay
   kube_system__kubernetes_replicator --> cert_manager__cert_manager_issuers
   longhorn_system__local_path_provisioner --> vault__vault
   longhorn_system__longhorn --> database__cnpg
@@ -284,7 +288,7 @@ graph TD;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
   class gpu__automate_wx,gpu__store_relay cls_gpu;
   class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;
-  class kube_system__cilium,kube_system__cilium_resources,kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
+  class kube_system__cilium,kube_system__cilium_resources,kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__generic_device_plugin,kube_system__kubernetes_replicator cls_kube_system;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
   class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
   class observability__grafana,observability__kromgo,observability__kube_prometheus_stack,observability__prometheus_operator_crds cls_observability;
