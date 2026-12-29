@@ -2,6 +2,8 @@
 ---
 defaultPodOptions:
   automountServiceAccountToken: false
+  nodeSelector:
+    kubernetes.io/hostname: nucsamere
   securityContext:
     supplementalGroups:
       - 44   # video
@@ -27,7 +29,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/rdartus/store-relay
-          tag: "0.7.0@sha256:be06f3e4aeec9a3eb56f0cac0be0a1998910763b605849a836aa1ee7ed34f5ba"
+          tag: "0.7.1@sha256:fe97739b10d2e96eed1cc6d1e1a409b18b259c62fad8c32b37c74c007d01ae3f"
           pullPolicy: IfNotPresent
 
         envFrom:
