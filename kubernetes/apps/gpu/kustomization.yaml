@@ -6,6 +6,7 @@ namespace: gpu
 resources:
   - ./namespace.yaml
   - ./automate-wx/ks.yaml
+  - ./store-relay/ks.yaml
 
 components:
   - ../../components/flux/sops

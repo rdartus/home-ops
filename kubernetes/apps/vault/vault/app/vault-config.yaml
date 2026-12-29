@@ -232,6 +232,10 @@ data:
     path "kv-v2/data/wx/*" {
       capabilities = ["read"]
     }
+  store-relay-policy.json: |
+    path "kv-v2/data/store-relay/*" {
+      capabilities = ["read"]
+    }
   ssh-policy.json: |
     path "kv-v2/data/ssh/*" {
       capabilities = ["read"]
@@ -623,6 +627,8 @@ data:
         vault kv put kv-v2/smtp/config gmail_username="@/config/cred/gmail-user" gmail_password="@/config/cred/gmail-password" username="@/config/cred/gmail-username"
         vault kv put kv-v2/wx/config username="@/config/cred/wx-user" password="@/config/cred/wx-password"
         vault kv put kv-v2/wx/list list.json="@/config/cred/wx-list"
+        vault kv get kv-v2/store-relay/config >/dev/null 2>&1 || vault kv put kv-v2/store-relay/config TARGET_STORE_URL="" TARGET_FREE_GAMES_PATH="" STORE_LOGIN="" STORE_PASSWORD=""
+        vault kv get kv-v2/store-relay/selectors >/dev/null 2>&1 || vault kv put kv-v2/store-relay/selectors store.json="{}"
         vault kv put kv-v2/tandoor key="@/config/cred/tandoorKey" oidcProvider="@/config/cred/tandoorSocialProvider"
         vault kv put kv-v2/paperless oidcClient="@/config/cred/paperlessOIDCClient" oidcSecret="@/config/cred/paperlessOIDCSecret" gmailOidcClient="@/config/cred/paperlessGmailOIDCClient" gmailOidcSecret="@/config/cred/paperlessGmailOIDCSecret" encryption_key="@/config/cred/paperlessEncryptionKey"
         vault kv put kv-v2/autobrr oidcSecret="@/config/cred/autobrrOIDCSecret" oidcClient="@/config/cred/autobrrOIDCClient"
@@ -676,6 +682,7 @@ data:
         vault policy write plcidm /config/scripts/idm-policy.json
         vault policy write plckubeprom /config/scripts/kubeprom-policy.json
         vault policy write plcwx /config/scripts/wx-policy.json
+        vault policy write plcstore-relay /config/scripts/store-relay-policy.json
         vault policy write plctandoor /config/scripts/tandoor-policy.json
         vault policy write plcmealie /config/scripts/mealie-policy.json
         vault policy write plczerossl /config/scripts/zerossl-policy.json
@@ -845,6 +852,13 @@ data:
         bound_service_account_names=automate-wx \
         bound_service_account_namespaces=gpu \
         policies=plcwx \
+        audience=vault \
+        ttl=24h
+
+        vault write auth/kubernetes/role/rlstore-relay \
+        bound_service_account_names=store-relay \
+        bound_service_account_namespaces=gpu \
+        policies=plcstore-relay \
         audience=vault \
         ttl=24h
 

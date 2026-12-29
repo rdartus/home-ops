@@ -151,6 +151,7 @@ graph TD;
   default__rabbitmq_resources["rabbitmq-resources"]
   default__radarr["radarr"]
   default__sonarr["sonarr"]
+  gpu__store_relay["store-relay"]
   network__tailscale["tailscale"]
   default__test_christmas["test-christmas"]
   network__traefik["traefik"]
@@ -234,6 +235,7 @@ graph TD;
   longhorn_system__longhorn_restore --> database__pg_restore_test
   longhorn_system__longhorn_restore --> default__authentik
   longhorn_system__longhorn_restore --> default__valkey
+  longhorn_system__longhorn_restore --> gpu__store_relay
   longhorn_system__longhorn_restore --> home_automation__matter_server
   longhorn_system__longhorn_restore --> home_automation__mosquitto
   longhorn_system__longhorn_restore --> home_automation__otbr
@@ -280,7 +282,7 @@ graph TD;
   class database__cnpg,database__cnpg_resources,database__pg_dump,database__pg_restore,database__pg_restore_test,database__pgadmin cls_database;
   class default__authentik,default__autobrr,default__books,default__christmas,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
-  class gpu__automate_wx cls_gpu;
+  class gpu__automate_wx,gpu__store_relay cls_gpu;
   class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;
   class kube_system__cilium,kube_system__cilium_resources,kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__kubernetes_replicator cls_kube_system;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;

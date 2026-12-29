@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
+---
+defaultPodOptions:
+  automountServiceAccountToken: false
+  securityContext:
+    supplementalGroups:
+      - 44   # video
+      - 109  # render
+      - 104
+
+controllers:
+  main:
+    enabled: true
+    type: cronjob
+    cronjob:
+      concurrencyPolicy: Replace
+      timeZone: "Europe/Paris"
+      schedule: "0 18 * * *"
+      startingDeadlineSeconds: 300
+      activeDeadlineSeconds: 1800
+      successfulJobsHistory: 2
+      failedJobsHistory: 2
+      backoffLimit: 1
+
+    containers:
+      main:
+        image:
+          repository: ghcr.io/rdartus/store-relay
+          tag: "0.7.0"
+          pullPolicy: IfNotPresent
+
+        envFrom:
+          # Vault kv-v2/store-relay/config keys:
+          #   required: TARGET_STORE_URL, TARGET_FREE_GAMES_PATH, STORE_LOGIN, STORE_PASSWORD
+          #   optional: STORE_TOTP_SECRET, SESSION_COOKIES_B64, NOTIFY_WEBHOOK_URL, DRY_RUN
+          - secretRef:
+              name: store-relay-secret
+
+        env:
+          TZ: Europe/Paris
+          PLAYWRIGHT_HEADFUL: "1"
+          BROWSER_GPU_MODE: hardware
+          USE_DEV_SHM: "true"
+          HUMANIZE: "true"
+          CLAIM_FREE_GAMES: "true"
+          # Flip to "false" after validating the first K8s iGPU run.
+          DRY_RUN: "true"
+          RUN_SANNYSOFT_CHECK: "true"
+          AGE_GATE_BIRTHDATE: "1990-01-01"
+          PROFILE_DIR: /app/profile
+          ARTIFACTS_DIR: /app/artifacts
+          ARTIFACTS_RETENTION_RUNS: "20"
+          SESSION_COOKIES_FILE: /app/profile/.cookies.json
+          LOG_LEVEL: info
+          STARTUP_JITTER_MAX: 5m
+
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            memory: 4Gi
+
+persistence:
+  gpu:
+    enabled: true
+    type: hostPath
+    hostPath: /dev/dri/renderD128
+    globalMounts:
+      - path: /dev/dri/renderD128
+  shm:
+    enabled: true
+    type: emptyDir
+    medium: Memory
+    sizeLimit: 2Gi
+    globalMounts:
+      - path: /dev/shm
+  profile:
+    enabled: true
+    type: persistentVolumeClaim
+    storageClass: longhorn
+    accessMode: ReadWriteOnce
+    size: 2Gi
+    globalMounts:
+      - path: /app/profile
+  artifacts:
+    enabled: true
+    type: persistentVolumeClaim
+    storageClass: longhorn
+    accessMode: ReadWriteOnce
+    size: 2Gi
+    globalMounts:
+      - path: /app/artifacts
+  config:
+    enabled: true
+    type: secret
+    name: store-relay-selectors
+    globalMounts:
+      - path: /config/store.json
+        subPath: store.json
+        readOnly: true

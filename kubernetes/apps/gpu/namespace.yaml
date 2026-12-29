@@ -1,5 +1,5 @@
 ---
-# PSA "privileged" requis : hostPath /dev/dri/renderD128 pour automate-wx (transcodage/GPU).
+# PSA "privileged" requis : hostPath /dev/dri/renderD128 pour automate-wx et store-relay (iGPU/VA-API).
 apiVersion: v1
 kind: Namespace
 metadata:
