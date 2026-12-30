@@ -18,7 +18,7 @@ controllers:
       timeZone: "Europe/Paris"
       schedule: "0 18 * * *"
       startingDeadlineSeconds: 300
-      activeDeadlineSeconds: 3600
+      activeDeadlineSeconds: 5400
       successfulJobsHistory: 2
       failedJobsHistory: 2
       backoffLimit: 1
@@ -27,7 +27,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/rdartus/store-relay
-          tag: "0.8.0@sha256:f7393ce3944ab51f4b6baade855935ac130054c7684c687fa6458e48d4a7d722"
+          tag: "0.9.1@sha256:0dd9370f8fcf1984a5c76b24b6f06d3274aa4edb66356668920a6c26ce9f2998"
           pullPolicy: IfNotPresent
 
         envFrom:
@@ -55,6 +55,9 @@ controllers:
           SESSION_COOKIES_FILE: /app/profile/.cookies.json
           LOG_LEVEL: info
           STARTUP_JITTER_MAX: "45m"
+          REMOTE_UI_ENABLED: "1"
+          REMOTE_UI_PUBLIC_URL: "https://relay.dartus.fr/vnc.html?autoconnect=true&resize=scale"
+          HUMAN_INTERVENTION_TIMEOUT: "15m"
 
         resources:
           requests:
