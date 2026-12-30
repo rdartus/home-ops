@@ -1,30 +1,34 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
 ---
-gpuPodOptions:
-  automountServiceAccountToken: true
-securityContext:
-  supplementalGroups:
-    - 44   # Groupe video standard
-    - 109  #
-    - 104
+defaultPodOptions:
+  automountServiceAccountToken: false
+  securityContext:
+    supplementalGroups:
+      - 44   # video
+      - 109  # render
+      - 104
 
 controllers:
   main:
     enabled: true
     type: cronjob
+    serviceAccount:
+      identifier: automate-wx
     cronjob:
       concurrencyPolicy: Replace
       timeZone: "Europe/Paris"
       schedule: "0 6 * * *"
-      startingDeadlineSeconds: 30
-      successfulJobsHistory: 1
-      failedJobsHistory: 1
-      backoffLimit: 6
+      startingDeadlineSeconds: 300
+      activeDeadlineSeconds: 3600
+      successfulJobsHistory: 2
+      failedJobsHistory: 2
+      backoffLimit: 1
 
     containers:
       main:
         image:
           repository: ghcr.io/rdartus/automate-wx
-          tag: "1.1.0@sha256:d896a34950a0812245632c9bc6da10e34fab9069948235e66ef41b5a375a6312"
+          tag: "1.3.0@sha256:91656518b5f7f0a3409d055ac980e65fdc1c39fb1b560dfe9c86bd6d8ad9a62e"
           pullPolicy: IfNotPresent
 
         env:
@@ -38,18 +42,70 @@ controllers:
               secretKeyRef:
                 name: wx-secret
                 key: password
+          # Optional: uncomment once `run_summary_webhook_url` exists in Vault kv-v2/wx/config
+          # RUN_SUMMARY_WEBHOOK_URL:
+          #   valueFrom:
+          #     secretKeyRef:
+          #       name: wx-secret
+          #       key: run_summary_webhook_url
+          TZ: Europe/Paris
+          PLAYWRIGHT_HEADFUL: "1"
+          BROWSER_GPU_MODE: hardware
+          BROWSER_ANGLE_BACKEND: auto
+          USE_DEV_SHM: "true"
+          HUMANIZE: "true"
+          DRY_RUN: "false"
+          RUN_SANNYSOFT_CHECK: "false"
+          TRACE_ENABLED: "false"
+          LOG_LEVEL: info
+          PROFILE_DIR: /app/user_data
+          ARTIFACTS_DIR: /app/artifacts
+          ARTIFACTS_RETENTION_RUNS: "20"
+          SESSION_COOKIES_FILE: /app/user_data/.cookies.json
+          SAVE_SESSION_COOKIES: "true"
+          EBOOK_ENABLED: "true"
+          EBOOK_DIR: /app/ebooks
+          EBOOK_ENGINE: auto
+          EBOOK_ADAPTER: auto
+          EBOOK_MANIFEST_FLUSH_EVERY: "10"
+          EBOOK_LANG: en
+
         resources:
           requests:
-            cpu: 1000m
-            memory: 1000Mi
+            cpu: 500m
+            memory: 1Gi
           limits:
+            memory: 4Gi
             devic.es/dri: 1
 
-persistence:
-  config:
-    enabled: true
+serviceAccount:
+  automate-wx: {}
 
+persistence:
+  shm:
+    type: emptyDir
+    medium: Memory
+    sizeLimit: 2Gi
+    globalMounts:
+      - path: /dev/shm
+  profile:
+    type: persistentVolumeClaim
+    existingClaim: pvc-automate-wx-profile
+    globalMounts:
+      - path: /app/user_data
+  artifacts:
+    type: persistentVolumeClaim
+    existingClaim: pvc-automate-wx-artifacts
+    globalMounts:
+      - path: /app/artifacts
+  ebooks:
+    type: persistentVolumeClaim
+    existingClaim: pvc-automate-wx-ebooks
+    globalMounts:
+      - path: /app/ebooks
+  config:
     type: secret
     name: list.json
-serviceaccounts:
-  create : true
+    globalMounts:
+      - path: /config
+        readOnly: true
