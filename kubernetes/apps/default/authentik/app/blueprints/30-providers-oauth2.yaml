@@ -425,8 +425,8 @@ entries:
       client_id: !File /secrets/oidc/jellyfin/client_id
       client_secret: !File /secrets/oidc/jellyfin/client_secret
       redirect_uris:
-        - url: "https://stream.dartus.fr/sso/OID/redirect/Authentik"
-          matching_mode: regex
+        - url: "https://stream.dartus.fr/sso/oidc/callback/authentik"
+          matching_mode: strict
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
       include_claims_in_id_token: true
       sub_mode: hashed_user_id
