@@ -267,7 +267,7 @@ controllers:
           repository: louislam/uptime-kuma
           # -- image tag
           # tag: 2@sha256:98d97ce1da2ba3ddbd9051df83fd67344cec6953c3fa972458da14354005dca0
-          tag: 2@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
+          tag: 2@sha256:fd09f16a2ba7e7f46e41938c3bdd3c9be29838b5123f9c5699658316d6a96e8a
           # -- image pull policy
           pullPolicy: IfNotPresent
 
