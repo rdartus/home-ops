@@ -18,7 +18,7 @@ controllers:
       timeZone: "Europe/Paris"
       schedule: "0 18 * * *"
       startingDeadlineSeconds: 300
-      activeDeadlineSeconds: 1800
+      activeDeadlineSeconds: 3600
       successfulJobsHistory: 2
       failedJobsHistory: 2
       backoffLimit: 1
@@ -46,14 +46,15 @@ controllers:
           CLAIM_FREE_GAMES: "true"
           # Live claim enabled for v0.7.3 validation (EU withdrawal consent modal).
           DRY_RUN: "false"
-          RUN_SANNYSOFT_CHECK: "true"
+          RUN_SANNYSOFT_CHECK: "false"
+          TRACE_ENABLED: "false"
           AGE_GATE_BIRTHDATE: "1990-01-01"
           PROFILE_DIR: /app/profile
           ARTIFACTS_DIR: /app/artifacts
           ARTIFACTS_RETENTION_RUNS: "20"
           SESSION_COOKIES_FILE: /app/profile/.cookies.json
           LOG_LEVEL: info
-          STARTUP_JITTER_MAX: 5m
+          STARTUP_JITTER_MAX: "45m"
 
         resources:
           requests:
