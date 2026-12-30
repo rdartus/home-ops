@@ -24,7 +24,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/rdartus/automate-wx
-          tag: 1.0.0@sha256:e99c53b5e18446b660786a24fa38e7d47c9a0345b1575378d52b7bbbe1257101
+          tag: "1.1.0@sha256:d896a34950a0812245632c9bc6da10e34fab9069948235e66ef41b5a375a6312"
           pullPolicy: IfNotPresent
 
         env:

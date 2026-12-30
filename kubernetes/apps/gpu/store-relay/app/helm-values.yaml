@@ -2,8 +2,6 @@
 ---
 defaultPodOptions:
   automountServiceAccountToken: false
-  nodeSelector:
-    kubernetes.io/hostname: nucsamere
   securityContext:
     supplementalGroups:
       - 44   # video
@@ -29,7 +27,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/rdartus/store-relay
-          tag: "0.7.3@sha256:a99ec73b8141aba1db258fc350b8feb280196cfedf1d6c55238337c82ce09f47"
+          tag: "0.8.0@sha256:f7393ce3944ab51f4b6baade855935ac130054c7684c687fa6458e48d4a7d722"
           pullPolicy: IfNotPresent
 
         envFrom:
@@ -43,9 +41,6 @@ controllers:
           TZ: Europe/Paris
           PLAYWRIGHT_HEADFUL: "1"
           BROWSER_GPU_MODE: hardware
-          # RADV (Vulkan) fonctionne sous le profil seccomp RuntimeDefault de Talos
-          # (contrairement à gl-egl/radeonsi dont libdrm_amdgpu appelle kcmp -> EPERM).
-          BROWSER_ANGLE_BACKEND: vulkan
           USE_DEV_SHM: "true"
           HUMANIZE: "true"
           CLAIM_FREE_GAMES: "true"
