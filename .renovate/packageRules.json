@@ -32,6 +32,12 @@
       "allowedVersions": ">=8.0 <8.1"
     },
     {
+      "description": "linuxserver/jellyfin : parser les tags <major>.<minor>[.<patch>]ubu<ubuntu>-ls<build> (LSIO ne publie plus de tag semver nu depuis Jellyfin 12)",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/(^|/)linuxserver/jellyfin$/"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>\\d+))?ubu\\d+-ls(?<build>\\d+)$"
+    },
+    {
       "description": "Vault : le chart et les images épinglées dans les values évoluent ensemble, en une seule PR",
       "matchFileNames": ["kubernetes/apps/vault/vault/**"],
       "matchPackageNames": ["/(^|/)vault$/", "/(^|/)hashicorp/vault(-k8s|-csi-provider)?$/"],

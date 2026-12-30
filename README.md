@@ -195,6 +195,7 @@ graph TD;
   default__authentik --> default__paperless
   default__authentik --> default__sonarr
   default__authentik --> default__trek
+  default__authentik --> gpu__store_relay
   default__authentik --> home_automation__home_assistant
   default__authentik --> home_automation__zigbee2mqtt
   default__authentik --> vault__vault_oidc
@@ -239,7 +240,6 @@ graph TD;
   longhorn_system__longhorn_restore --> database__pg_restore_test
   longhorn_system__longhorn_restore --> default__authentik
   longhorn_system__longhorn_restore --> default__valkey
-  longhorn_system__longhorn_restore --> gpu__store_relay
   longhorn_system__longhorn_restore --> home_automation__matter_server
   longhorn_system__longhorn_restore --> home_automation__mosquitto
   longhorn_system__longhorn_restore --> home_automation__otbr

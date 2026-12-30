@@ -18,6 +18,10 @@ spec:
       namespace: vault
     - name: longhorn-restore
       namespace: longhorn-system
+    - name: traefik-resources
+      namespace: network
+    - name: authentik
+      namespace: default
   prune: true
   sourceRef:
     kind: GitRepository

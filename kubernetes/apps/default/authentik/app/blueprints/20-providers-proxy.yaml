@@ -128,6 +128,27 @@ entries:
         - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
         - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: Proxy outpost"]]
       authentication_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+  - model: authentik_providers_proxy.proxyprovider
+    state: present
+    id: provider-proxy-store-relay
+    identifiers:
+      name: Provider for store-relay
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      external_host: "https://relay.dartus.fr"
+      mode: forward_single
+      internal_host_ssl_validation: true
+      intercept_header_auth: true
+      access_token_validity: hours=24
+      refresh_token_validity: days=30
+      property_mappings:
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: Application Entitlements"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'email'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: OpenID 'profile'"]]
+        - !Find [authentik_core.propertymapping, [name, "authentik default OAuth Mapping: Proxy outpost"]]
+      authentication_flow: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
   - model: authentik_outposts.outpost
     state: present
     identifiers:
@@ -142,6 +163,7 @@ entries:
         - !KeyOf provider-proxy-prowlarr
         - !KeyOf provider-proxy-radarr
         - !KeyOf provider-proxy-sonarr
+        - !KeyOf provider-proxy-store-relay
       config:
         log_level: debug
         docker_labels: null

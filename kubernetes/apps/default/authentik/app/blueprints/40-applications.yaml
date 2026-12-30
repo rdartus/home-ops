@@ -520,6 +520,28 @@ entries:
       failure_result: false
   - model: authentik_core.application
     state: present
+    id: app-store-relay
+    identifiers:
+      slug: store-relay
+    attrs:
+      name: store-relay
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for store-relay]]
+      policy_engine_mode: any
+      open_in_new_tab: false
+      meta_hide: false
+  - model: authentik_policies.policybinding
+    state: present
+    identifiers:
+      target: !KeyOf app-store-relay
+      order: 0
+      group: !Find [authentik_core.group, [name, authentik Admins]]
+    attrs:
+      enabled: true
+      negate: false
+      timeout: 30
+      failure_result: false
+  - model: authentik_core.application
+    state: present
     id: app-tailscale
     identifiers:
       slug: tailscale

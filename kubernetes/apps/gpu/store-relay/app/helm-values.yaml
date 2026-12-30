@@ -67,6 +67,34 @@ controllers:
 serviceAccount:
   store-relay: {}
 
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 6080
+
+ingress:
+  main:
+    className: traefik-ingresses
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: websecure
+      traefik.ingress.kubernetes.io/router.middlewares: network-authentik-forward-auth@kubernetescrd
+      cert-manager.io/cluster-issuer: zerossl-prod
+      acme.cert-manager.io/http01-edit-in-place: "false"
+    hosts:
+      - host: relay.dartus.fr
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http
+    tls:
+      - secretName: relay.dartus.fr-tls
+        hosts:
+          - relay.dartus.fr
+
 persistence:
   shm:
     type: emptyDir
