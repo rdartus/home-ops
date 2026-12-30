@@ -240,6 +240,7 @@ graph TD;
   longhorn_system__longhorn_restore --> database__pg_restore_test
   longhorn_system__longhorn_restore --> default__authentik
   longhorn_system__longhorn_restore --> default__valkey
+  longhorn_system__longhorn_restore --> gpu__automate_wx
   longhorn_system__longhorn_restore --> home_automation__matter_server
   longhorn_system__longhorn_restore --> home_automation__mosquitto
   longhorn_system__longhorn_restore --> home_automation__otbr
@@ -262,7 +263,6 @@ graph TD;
   observability__prometheus_operator_crds --> kube_system__cilium
   vault__vault --> vault__vault_secrets_operator
   vault__vault_secrets_operator --> default__rabbitmq
-  vault__vault_secrets_operator --> gpu__automate_wx
   vault__vault_secrets_operator --> kube_system__csi_driver_smb_ressources
   vault__vault_secrets_operator --> network__crowdsec
 

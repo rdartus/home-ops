@@ -16,6 +16,8 @@ spec:
       namespace: kube-system
     - name: vault-secrets-operator
       namespace: vault
+    - name: longhorn-restore
+      namespace: longhorn-system
   prune: true
   sourceRef:
     kind: GitRepository
