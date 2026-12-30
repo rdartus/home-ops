@@ -27,7 +27,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/rdartus/store-relay
-          tag: "0.8.0@sha256:f7393ce3944ab51f4b6baade855935ac130054c7684c687fa6458e48d4a7d722"
+          tag: "0.9.0@sha256:91f8a4ed6333b03202df695f9ec25fae735d0a8dbeba013897e003a12427030d"
           pullPolicy: IfNotPresent
 
         envFrom:
