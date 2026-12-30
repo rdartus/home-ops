@@ -542,9 +542,10 @@ resource "kubernetes_deployment_v1" "main" {
       }
       spec {
         security_context {
-          run_as_user     = 1000
-          fs_group        = 1000
-          run_as_non_root = true
+          run_as_user         = 1000
+          fs_group            = 1000
+          run_as_non_root     = true
+          supplemental_groups = [44, 109, 104]
         }
 
         init_container {
@@ -698,12 +699,14 @@ resource "kubernetes_deployment_v1" "main" {
 
           resources {
             requests = {
-              "cpu"    = "500m"
-              "memory" = "${local.dev_memory_request_mi}Mi"
+              "cpu"          = "500m"
+              "memory"       = "${local.dev_memory_request_mi}Mi"
+              "devic.es/dri" = "1"
             }
             limits = {
-              "cpu"    = "${data.coder_parameter.cpu.value}"
-              "memory" = "${local.dev_memory_limit_mi}Mi"
+              "cpu"          = "${data.coder_parameter.cpu.value}"
+              "memory"       = "${local.dev_memory_limit_mi}Mi"
+              "devic.es/dri" = "1"
             }
           }
 
@@ -778,12 +781,14 @@ resource "kubernetes_deployment_v1" "main" {
 
           resources {
             requests = {
-              "cpu"    = "200m"
-              "memory" = "${local.dind_memory_request_mi}Mi"
+              "cpu"          = "200m"
+              "memory"       = "${local.dind_memory_request_mi}Mi"
+              "devic.es/dri" = "1"
             }
             limits = {
-              "cpu"    = local.dind_cpu_limit
-              "memory" = "${local.dind_memory_limit_mi}Mi"
+              "cpu"          = local.dind_cpu_limit
+              "memory"       = "${local.dind_memory_limit_mi}Mi"
+              "devic.es/dri" = "1"
             }
           }
 

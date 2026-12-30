@@ -228,6 +228,7 @@ graph TD;
   kube_system__csi_driver_smb_ressources --> default__filebrowser
   kube_system__csi_driver_smb_ressources --> default__immich
   kube_system__csi_driver_smb_ressources --> default__sonarr
+  kube_system__generic_device_plugin --> coder__coder
   kube_system__generic_device_plugin --> gpu__automate_wx
   kube_system__generic_device_plugin --> gpu__store_relay
   kube_system__kubernetes_replicator --> cert_manager__cert_manager_issuers
