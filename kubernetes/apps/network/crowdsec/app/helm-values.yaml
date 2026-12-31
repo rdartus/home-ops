@@ -37,7 +37,14 @@ config:
       #   filter: "evt.Line.Labels.type == 'myProgram'"
       #   onsuccess: next_stage
       #   ....
-    s02-enrich: {}
+    s02-enrich:
+      ntfy-static-langs-whitelist.yaml: |
+        name: local/ntfy-static-langs-whitelist
+        description: "Whitelist ntfy static language JSON files to prevent http-crawl-non_statics false positives"
+        whitelist:
+          reason: "ntfy web UI fetches /static/langs/*.json in parallel"
+          expression:
+            - "evt.Meta.log_type == 'http_access-log' && evt.Meta.target_fqdn == 'notify.dartus.fr' && evt.Meta.http_path startsWith '/static/langs/'"
   # -- to better understand how to write a scenario, you can take a look at https://docs.crowdsec.net/docs/next/scenarios/intro
   # Those files are only mounted in the agent pods
   scenarios: {}
