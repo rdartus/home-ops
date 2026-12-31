@@ -232,8 +232,14 @@ data:
     path "kv-v2/data/wx/*" {
       capabilities = ["read"]
     }
+    path "kv-v2/data/ntfy/*" {
+      capabilities = ["read"]
+    }
   store-relay-policy.json: |
     path "kv-v2/data/store-relay/*" {
+      capabilities = ["read"]
+    }
+    path "kv-v2/data/ntfy/*" {
       capabilities = ["read"]
     }
   ssh-policy.json: |
@@ -625,6 +631,7 @@ data:
         vault kv put kv-v2/kubeprom/config username="@/config/cred/grafanaUser" password="@/config/cred/grafanaPassword"
         vault kv put kv-v2/kubeprom/grafana client_id="@/config/cred/grafanaOIDCClient" client_secret="@/config/cred/grafanaOIDCSecret"
         vault kv put kv-v2/smtp/config gmail_username="@/config/cred/gmail-user" gmail_password="@/config/cred/gmail-password" username="@/config/cred/gmail-username"
+        vault kv put kv-v2/ntfy/config token="@/config/cred/ntfy-token"
         vault kv put kv-v2/wx/config username="@/config/cred/wx-user" password="@/config/cred/wx-password"
         vault kv put kv-v2/wx/list list.json="@/config/cred/wx-list"
         vault kv put kv-v2/store-relay/config TARGET_STORE_URL="@/config/cred/store-relay-url" TARGET_FREE_GAMES_PATH="@/config/cred/store-relay-free-path" STORE_LOGIN="@/config/cred/store-relay-user" STORE_PASSWORD="@/config/cred/store-relay-password" STORE_TOTP_SECRET="@/config/cred/store-relay-totp" SESSION_COOKIES_B64="@/config/cred/store-relay-cookies"

@@ -44,9 +44,17 @@ controllers:
               secretKeyRef:
                 name: wx-secret
                 key: password
-          # Internal ntfy webhook endpoints (service in observability namespace)
-          NOTIFY_WEBHOOK_URL: "http://ntfy.observability.svc.cluster.local/automate-wx"
-          RUN_SUMMARY_WEBHOOK_URL: "http://ntfy.observability.svc.cluster.local/automate-wx"
+          # Internal ntfy webhooks (templated from Vault kv-v2/ntfy/config via VSO)
+          NOTIFY_WEBHOOK_URL:
+            valueFrom:
+              secretKeyRef:
+                name: wx-ntfy-secret
+                key: notify_webhook_url
+          RUN_SUMMARY_WEBHOOK_URL:
+            valueFrom:
+              secretKeyRef:
+                name: wx-ntfy-secret
+                key: run_summary_webhook_url
           REMOTE_UI_ENABLED: "1"
           REMOTE_UI_PORT: "6080"
           REMOTE_UI_PUBLIC_URL: "https://vnc.dartus.fr/vnc.html?autoconnect=true&resize=scale"

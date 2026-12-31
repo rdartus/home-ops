@@ -29,7 +29,6 @@ controllers:
           NTFY_ATTACHMENT_CACHE_DIR: /var/lib/ntfy/attachments
           NTFY_AUTH_FILE: /var/lib/ntfy/user.db
           NTFY_AUTH_DEFAULT_ACCESS: deny-all
-          NTFY_AUTH_ACCESS: "everyone:automate-wx:write-only,everyone:store-relay:write-only"
           NTFY_ENABLE_LOGIN: "true"
           NTFY_ENABLE_SIGNUP: "false"
           NTFY_UPSTREAM_BASE_URL: https://ntfy.sh

@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./wx-auth.yaml
   - ./wx-secret.yaml
+  - ./ntfy-secret.yaml
   - ./book-secret.yaml
   - ./pvc-automate-wx-profile.yaml
   - ./pvc-automate-wx-artifacts.yaml

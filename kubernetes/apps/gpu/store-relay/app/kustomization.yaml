@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./store-relay-auth.yaml
   - ./store-relay-secret.yaml
+  - ./ntfy-secret.yaml
   - ./store-relay-selectors-secret.yaml
   - ./pvc-store-relay-profile.yaml
   - ./pvc-store-relay-artifacts.yaml

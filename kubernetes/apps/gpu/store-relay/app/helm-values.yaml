@@ -57,7 +57,12 @@ controllers:
           SESSION_COOKIES_FILE: /app/profile/.cookies.json
           LOG_LEVEL: info
           STARTUP_JITTER_MAX: "45m"
-          NOTIFY_WEBHOOK_URL: "http://ntfy.observability.svc.cluster.local/store-relay"
+          # Internal ntfy webhook (templated from Vault kv-v2/ntfy/config via VSO)
+          NOTIFY_WEBHOOK_URL:
+            valueFrom:
+              secretKeyRef:
+                name: store-relay-ntfy-secret
+                key: NOTIFY_WEBHOOK_URL
           REMOTE_UI_ENABLED: "1"
           REMOTE_UI_PORT: "6080"
           REMOTE_UI_PUBLIC_URL: "https://vnc.dartus.fr/vnc.html?autoconnect=true&resize=scale"
