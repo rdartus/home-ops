@@ -1,0 +1,106 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
+---
+defaultPodOptions:
+  automountServiceAccountToken: false
+
+controllers:
+  main:
+    type: deployment
+    replicas: 1
+    strategy: Recreate
+
+    containers:
+      main:
+        image:
+          repository: binwiederhier/ntfy
+          tag: v2.41.0
+          pullPolicy: IfNotPresent
+
+        args:
+          - serve
+
+        env:
+          TZ: Europe/Paris
+          NTFY_BASE_URL: https://notify.dartus.fr
+          NTFY_LISTEN_HTTP: ":8080"
+          NTFY_BEHIND_PROXY: "true"
+          NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+          NTFY_CACHE_DURATION: 168h
+          NTFY_ATTACHMENT_CACHE_DIR: /var/lib/ntfy/attachments
+          NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+          NTFY_AUTH_DEFAULT_ACCESS: deny-all
+          NTFY_AUTH_ACCESS: "everyone:automate-wx:write-only,everyone:store-relay:write-only"
+          NTFY_ENABLE_LOGIN: "true"
+          NTFY_ENABLE_SIGNUP: "false"
+          NTFY_UPSTREAM_BASE_URL: https://ntfy.sh
+
+        probes:
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /v1/health
+                port: 8080
+              periodSeconds: 5
+              failureThreshold: 12
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /v1/health
+                port: 8080
+              periodSeconds: 10
+              timeoutSeconds: 3
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /v1/health
+                port: 8080
+              periodSeconds: 30
+              timeoutSeconds: 3
+
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 80
+        targetPort: 8080
+
+ingress:
+  main:
+    className: traefik-ingresses
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: websecure
+      cert-manager.io/cluster-issuer: zerossl-prod
+      acme.cert-manager.io/http01-edit-in-place: "false"
+    hosts:
+      - host: notify.dartus.fr
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http
+    tls:
+      - secretName: notify.dartus.fr-tls
+        hosts:
+          - notify.dartus.fr
+
+persistence:
+  data:
+    type: persistentVolumeClaim
+    existingClaim: pvc-ntfy-data
+    globalMounts:
+      - path: /var/lib/ntfy

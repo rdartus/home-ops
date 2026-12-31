@@ -1,0 +1,28 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vnc
+  namespace: gpu
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: network-authentik-forward-auth@kubernetescrd
+    cert-manager.io/cluster-issuer: zerossl-prod
+    acme.cert-manager.io/http01-edit-in-place: "false"
+spec:
+  ingressClassName: traefik-ingresses
+  rules:
+    - host: vnc.dartus.fr
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vnc
+                port:
+                  number: 6080
+  tls:
+    - secretName: vnc.dartus.fr-tls
+      hosts:
+        - vnc.dartus.fr

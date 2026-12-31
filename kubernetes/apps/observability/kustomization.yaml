@@ -9,5 +9,6 @@ resources:
   - ./kube-prometheus-stack/ks.yaml
   - ./grafana/ks.yaml
   - ./kromgo/ks.yaml
+  - ./ntfy/ks.yaml
 components:
   - ../../components/flux/sops

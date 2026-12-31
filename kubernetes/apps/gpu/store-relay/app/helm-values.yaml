@@ -2,6 +2,8 @@
 ---
 defaultPodOptions:
   automountServiceAccountToken: false
+  labels:
+    remote-ui.gpu/vnc: "true"
   securityContext:
     supplementalGroups:
       - 44   # video
@@ -18,7 +20,7 @@ controllers:
       timeZone: "Europe/Paris"
       schedule: "0 18 * * *"
       startingDeadlineSeconds: 300
-      activeDeadlineSeconds: 5400
+      activeDeadlineSeconds: 18000
       successfulJobsHistory: 2
       failedJobsHistory: 2
       backoffLimit: 1
@@ -55,9 +57,11 @@ controllers:
           SESSION_COOKIES_FILE: /app/profile/.cookies.json
           LOG_LEVEL: info
           STARTUP_JITTER_MAX: "45m"
+          NOTIFY_WEBHOOK_URL: "http://ntfy.observability.svc.cluster.local/store-relay"
           REMOTE_UI_ENABLED: "1"
-          REMOTE_UI_PUBLIC_URL: "https://relay.dartus.fr/vnc.html?autoconnect=true&resize=scale"
-          HUMAN_INTERVENTION_TIMEOUT: "15m"
+          REMOTE_UI_PORT: "6080"
+          REMOTE_UI_PUBLIC_URL: "https://vnc.dartus.fr/vnc.html?autoconnect=true&resize=scale"
+          HUMAN_INTERVENTION_TIMEOUT: "3h"
 
         resources:
           requests:
@@ -69,34 +73,6 @@ controllers:
 
 serviceAccount:
   store-relay: {}
-
-service:
-  main:
-    controller: main
-    ports:
-      http:
-        port: 6080
-
-ingress:
-  main:
-    className: traefik-ingresses
-    annotations:
-      traefik.ingress.kubernetes.io/router.entrypoints: websecure
-      traefik.ingress.kubernetes.io/router.middlewares: network-authentik-forward-auth@kubernetescrd
-      cert-manager.io/cluster-issuer: zerossl-prod
-      acme.cert-manager.io/http01-edit-in-place: "false"
-    hosts:
-      - host: relay.dartus.fr
-        paths:
-          - path: /
-            pathType: Prefix
-            service:
-              identifier: main
-              port: http
-    tls:
-      - secretName: relay.dartus.fr-tls
-        hosts:
-          - relay.dartus.fr
 
 persistence:
   shm:

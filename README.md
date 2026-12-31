@@ -119,6 +119,7 @@ graph TD;
   flux_system__flux_instance["flux-instance"]
   flux_system__flux_operator["flux-operator"]
   kube_system__generic_device_plugin["generic-device-plugin"]
+  gpu__gpu_vnc["gpu-vnc"]
   observability__grafana["grafana"]
   default__hajimari["hajimari"]
   network__headplane["headplane"]
@@ -138,6 +139,7 @@ graph TD;
   home_automation__matter_server["matter-server"]
   default__mealie["mealie"]
   home_automation__mosquitto["mosquitto"]
+  observability__ntfy["ntfy"]
   default__onlyoffice["onlyoffice"]
   home_automation__otbr["otbr"]
   default__paperless["paperless"]
@@ -195,7 +197,7 @@ graph TD;
   default__authentik --> default__paperless
   default__authentik --> default__sonarr
   default__authentik --> default__trek
-  default__authentik --> gpu__store_relay
+  default__authentik --> gpu__gpu_vnc
   default__authentik --> home_automation__home_assistant
   default__authentik --> home_automation__zigbee2mqtt
   default__authentik --> vault__vault_oidc
@@ -242,12 +244,14 @@ graph TD;
   longhorn_system__longhorn_restore --> default__authentik
   longhorn_system__longhorn_restore --> default__valkey
   longhorn_system__longhorn_restore --> gpu__automate_wx
+  longhorn_system__longhorn_restore --> gpu__store_relay
   longhorn_system__longhorn_restore --> home_automation__matter_server
   longhorn_system__longhorn_restore --> home_automation__mosquitto
   longhorn_system__longhorn_restore --> home_automation__otbr
   longhorn_system__longhorn_restore --> network__headscale
   longhorn_system__longhorn_restore --> network__upsnap
   longhorn_system__longhorn_restore --> network__uptime_kuma
+  longhorn_system__longhorn_restore --> observability__ntfy
   network__crowdsec --> network__traefik
   network__headscale --> network__headplane
   network__headscale --> network__tailscale
@@ -287,12 +291,12 @@ graph TD;
   class database__cnpg,database__cnpg_resources,database__pg_dump,database__pg_restore,database__pg_restore_test,database__pgadmin cls_database;
   class default__authentik,default__autobrr,default__books,default__christmas,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
-  class gpu__automate_wx,gpu__store_relay cls_gpu;
+  class gpu__automate_wx,gpu__gpu_vnc,gpu__store_relay cls_gpu;
   class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;
   class kube_system__cilium,kube_system__cilium_resources,kube_system__csi_driver_smb,kube_system__csi_driver_smb_ressources,kube_system__generic_device_plugin,kube_system__kubernetes_replicator cls_kube_system;
   class longhorn_system__local_path_provisioner,longhorn_system__longhorn,longhorn_system__longhorn_resources,longhorn_system__longhorn_restore cls_longhorn_system;
   class network__crowdsec,network__ddns_updater,network__headplane,network__headscale,network__piege_cert_sync,network__tailscale,network__traefik,network__traefik_resources,network__upsnap,network__uptime_kuma cls_network;
-  class observability__grafana,observability__kromgo,observability__kube_prometheus_stack,observability__prometheus_operator_crds cls_observability;
+  class observability__grafana,observability__kromgo,observability__kube_prometheus_stack,observability__ntfy,observability__prometheus_operator_crds cls_observability;
   class vault__vault,vault__vault_oidc,vault__vault_resources,vault__vault_secrets_operator cls_vault;
 ```
 

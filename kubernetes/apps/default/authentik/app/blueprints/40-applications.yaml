@@ -520,19 +520,19 @@ entries:
       failure_result: false
   - model: authentik_core.application
     state: present
-    id: app-store-relay
+    id: app-vnc
     identifiers:
-      slug: store-relay
+      slug: vnc
     attrs:
-      name: store-relay
-      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for store-relay]]
+      name: vnc
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, Provider for vnc]]
       policy_engine_mode: any
       open_in_new_tab: false
       meta_hide: false
   - model: authentik_policies.policybinding
     state: present
     identifiers:
-      target: !KeyOf app-store-relay
+      target: !KeyOf app-vnc
       order: 0
       group: !Find [authentik_core.group, [name, authentik Admins]]
     attrs:

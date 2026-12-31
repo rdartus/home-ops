@@ -2,6 +2,8 @@
 ---
 defaultPodOptions:
   automountServiceAccountToken: false
+  labels:
+    remote-ui.gpu/vnc: "true"
   securityContext:
     supplementalGroups:
       - 44   # video
@@ -19,7 +21,7 @@ controllers:
       timeZone: "Europe/Paris"
       schedule: "0 6 * * *"
       startingDeadlineSeconds: 300
-      activeDeadlineSeconds: 3600
+      activeDeadlineSeconds: 18000
       successfulJobsHistory: 2
       failedJobsHistory: 2
       backoffLimit: 1
@@ -42,12 +44,13 @@ controllers:
               secretKeyRef:
                 name: wx-secret
                 key: password
-          # Optional: uncomment once `run_summary_webhook_url` exists in Vault kv-v2/wx/config
-          # RUN_SUMMARY_WEBHOOK_URL:
-          #   valueFrom:
-          #     secretKeyRef:
-          #       name: wx-secret
-          #       key: run_summary_webhook_url
+          # Internal ntfy webhook endpoints (service in observability namespace)
+          NOTIFY_WEBHOOK_URL: "http://ntfy.observability.svc.cluster.local/automate-wx"
+          RUN_SUMMARY_WEBHOOK_URL: "http://ntfy.observability.svc.cluster.local/automate-wx"
+          REMOTE_UI_ENABLED: "1"
+          REMOTE_UI_PORT: "6080"
+          REMOTE_UI_PUBLIC_URL: "https://vnc.dartus.fr/vnc.html?autoconnect=true&resize=scale"
+          HUMAN_INTERVENTION_TIMEOUT: "3h"
           TZ: Europe/Paris
           PLAYWRIGHT_HEADFUL: "1"
           BROWSER_GPU_MODE: hardware
