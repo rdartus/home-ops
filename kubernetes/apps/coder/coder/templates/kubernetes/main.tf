@@ -137,6 +137,7 @@ export XDG_RUNTIME_DIR="/tmp/run-1000"
 export DOCKER_HOST="unix:///var/run/docker/docker.sock"
 export CARGO_BUILD_JOBS="1"
 export RAYON_NUM_THREADS="2"
+export CARGO_TARGET_DIR="$HOME/.cache/cargo-target"
 EOF
 
     # Source ce fichier dans les shells interactifs
@@ -148,6 +149,51 @@ EOF
 
     # Charge l’environnement dans ce script
     . "$HOME/.workspace-env"
+
+    # Nettoyage automatique au restart du workspace
+    prune_keep_newest() {
+      local dir="$1"
+      local keep="$2"
+      shift 2
+      [ -d "$dir" ] || return 0
+      local i=0 entry
+      while IFS= read -r entry; do
+        [ -n "$entry" ] || continue
+        i=$((i + 1))
+        if [ "$i" -gt "$keep" ]; then
+          rm -rf -- "$entry" || true
+        fi
+      done < <(find "$dir" -mindepth 1 -maxdepth 1 "$@" -printf '%T@\t%p\n' 2>/dev/null | sort -rn | cut -f2-)
+    }
+
+    for server_dir in \
+      "$HOME/.vscode-server" \
+      "$HOME/.vscode-insiders-server" \
+      "$HOME/.cursor-server" \
+      "$HOME/.windsurf-server" \
+      "$HOME/.vscodium-server" \
+      "$HOME/.antigravity-server"; do
+      [ -d "$server_dir" ] || continue
+      prune_keep_newest "$server_dir/cli/servers" 1 -type d ! -name '.locks'
+      prune_keep_newest "$server_dir/bin" 1 -type d
+      prune_keep_newest "$server_dir" 1 -type f -name 'code-*'
+      prune_keep_newest "$server_dir" 2 -type f -name '.cli.*.log'
+      rm -rf \
+        "$server_dir/data/CachedExtensionVSIXs/"* \
+        "$server_dir/data/CachedData/"* \
+        "$server_dir/data/Cache/"* \
+        2>/dev/null || true
+      prune_keep_newest "$server_dir/data/logs" 3 -type d
+    done
+
+    rm -rf \
+      "$HOME/.local/share/code-server/CachedExtensionVSIXs/"* \
+      "$HOME/.local/share/code-server/CachedData/"* \
+      "$HOME/.local/share/code-server/Cache/"* \
+      2>/dev/null || true
+    prune_keep_newest "$HOME/.local/share/code-server/logs" 3 -type d
+    rm -f "$HOME/.local/bin"/agy.*.old "$HOME/.gemini/bin"/agy.*.old 2>/dev/null || true
+    prune_keep_newest "$HOME/.copilot/logs" 5 -type f -name '*.log'
 
     # PostgreSQL
     if ! command -v psql >/dev/null 2>&1; then
@@ -195,6 +241,20 @@ EOF
     # OpenCode
     if ! command -v opencode >/dev/null 2>&1; then
       bun install -g --trust @opencode/cli
+    fi
+
+    OPENCODE_DIR="$HOME/.bun/install/global/node_modules/@opencode"
+    if [ -f "$OPENCODE_DIR/cli/bin/opencode.exe" ]; then
+      ACTIVE_OPENCODE_INO="$(stat -c '%i' "$OPENCODE_DIR/cli/bin/opencode.exe" 2>/dev/null || true)"
+      if [ -n "$ACTIVE_OPENCODE_INO" ]; then
+        for pkg in "$OPENCODE_DIR"/cli-*; do
+          [ -d "$pkg" ] || continue
+          PKG_INO="$(stat -c '%i' "$pkg/bin/opencode" 2>/dev/null || true)"
+          if [ "$PKG_INO" != "$ACTIVE_OPENCODE_INO" ]; then
+            rm -rf -- "$pkg" || true
+          fi
+        done
+      fi
     fi
 
     # Fluxcd
@@ -458,6 +518,11 @@ locals {
     ".cache/pip",
     ".cache/go-build",
     ".cache/goimports",
+    ".cache/cargo-target",
+    ".cache/typescript",
+    ".cache/antigravity",
+    ".cargo/registry",
+    ".cargo/git",
     ".npm",
     ".bun/install/cache",
   ]
@@ -581,12 +646,14 @@ resource "kubernetes_deployment_v1" "main" {
               # Prepare ephemeral cache sub_path targets and their mount points on home PVC
               %{for p in local.workspace_cache_paths~}
               ensure_tree "/mnt/home" "${p}"
+              find "/mnt/home/${p}" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
               ensure_tree "/mnt/workspace-temporary" "caches/${p}"
               %{endfor}
 
               # Prepare VS Code server roots on workspace-temporary and mount points on home PVC
               %{for p in local.vscode_server_roots~}
               ensure_tree "/mnt/home" "${p}"
+              find "/mnt/home/${p}" -mindepth 1 -maxdepth 1 ! -name "data" ! -name "extensions" -exec rm -rf -- {} +
               ensure_tree "/mnt/workspace-temporary" "servers/${p}"
               %{endfor}
 
@@ -670,6 +737,10 @@ resource "kubernetes_deployment_v1" "main" {
           env {
             name  = "RAYON_NUM_THREADS"
             value = "2"
+          }
+          env {
+            name  = "CARGO_TARGET_DIR"
+            value = "/home/coder/.cache/cargo-target"
           }
           env {
             name  = "XDG_RUNTIME_DIR"
@@ -813,7 +884,8 @@ resource "kubernetes_deployment_v1" "main" {
         }
 
         # Disk-backed scratch space; deleted automatically when the pod is removed.
-        # Existing PVC files hidden by these mounts are not deleted or migrated.
+        # init-workspace-dirs cleans legacy PVC files hidden under these mounts on pod startup
+        # (preserving data and extensions under VS Code server roots).
         volume {
           name = "workspace-temporary"
           empty_dir {}
