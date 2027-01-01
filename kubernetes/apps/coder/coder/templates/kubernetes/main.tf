@@ -237,7 +237,7 @@ EOF
 
     # Rclone
     if ! command -v rclone >/dev/null 2>&1; then
-      curl -fsSL https://rclone.org/install.sh | bash
+      curl -fsSL https://rclone.org/install.sh | sudo bash
     fi
 
     export PATH="$BUN_INSTALL/bin:$PATH"
