@@ -37,11 +37,10 @@ variable "vscode_extensions" {
   default = [
     "golang.go",
     "Vue.volar",
-    "antfu.vite",
     "Google.google-antigravity",
-    "sst-dev.opencode",
     "ms-python.python",       # Support de Python
     "charliermarsh.ruff",     # Recommandé avec uv (Linter/Formatter)
+    "rust-lang.rust-analyzer",     # Recommandé avec uv (Linter/Formatter)
     "geoffreyrv.bmad-agents", # Agents IA du framework BMAD
   ]
 }
@@ -234,6 +233,11 @@ EOF
     # Bun
     if ! command -v bun >/dev/null 2>&1; then
       curl -fsSL https://bun.sh/install | bash
+    fi
+
+    # Rclone
+    if ! command -v rclone >/dev/null 2>&1; then
+      curl -fsSL https://rclone.org/install.sh | bash
     fi
 
     export PATH="$BUN_INSTALL/bin:$PATH"
