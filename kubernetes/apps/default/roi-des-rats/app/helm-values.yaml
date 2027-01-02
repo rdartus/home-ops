@@ -1,0 +1,221 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/refs/heads/main/charts/library/common/values.schema.json
+---
+defaultPodOptions:
+  automountServiceAccountToken: false
+  terminationGracePeriodSeconds: 180
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+
+serviceAccount:
+  roi-des-rats: {}
+
+controllers:
+  roi-des-rats:
+    type: deployment
+    replicas: 1
+    strategy: Recreate
+    serviceAccount:
+      identifier: roi-des-rats
+
+    initContainers:
+      rclone-rcd:
+        restartPolicy: Always
+        image:
+          repository: rclone/rclone
+          tag: "1.76.1"
+        env:
+          HOME: /tmp
+          XDG_CONFIG_HOME: /tmp/rclone-config
+          XDG_CACHE_HOME: /tmp/rclone-cache
+        args:
+          - rcd
+          - --rc-addr=127.0.0.1:5572
+          - --rc-serve
+          - --config=/run/rclone/rclone.conf
+          - --cache-dir=/tmp/rclone-cache
+          - --retries=1
+          - --low-level-retries=3
+          - --rc-job-expire-duration=10m
+          - --buffer-size=8M
+          - --transfers=8
+          - --drive-use-trash=false
+        envFrom:
+          - secretRef:
+              name: roi-des-rats-rclone-rc
+        probes:
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 5572
+              failureThreshold: 30
+              periodSeconds: 2
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 5572
+              periodSeconds: 10
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            memory: 1536Mi
+
+    containers:
+      app:
+        image:
+          repository: ghcr.io/rdartus/roi-des-rats
+          tag: "0.1.0@sha256:d3e9987ddac6e345c5a2c4a302e2d623d60f24c0210fef08055305a580c3aca1"
+          pullPolicy: IfNotPresent
+        env:
+          RUST_LOG: info
+          PROXY_CONFIG_PATH: /etc/proxy/config/config.toml
+          RCLONE_RC_URL: http://127.0.0.1:5572
+          RCLONE_CONF_PATH: /run/rclone/rclone.conf
+          DB_PATH: /var/lib/proxy/db/catalog.db
+        envFrom:
+          - secretRef:
+              name: roi-des-rats-rclone-rc
+          # ADMIN_TOKEN is mounted ONLY in app, never in rclone-rcd
+          - secretRef:
+              name: roi-des-rats-admin
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /healthz
+                port: 9090
+              initialDelaySeconds: 10
+              periodSeconds: 15
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /readyz
+                port: 9090
+              initialDelaySeconds: 5
+              periodSeconds: 10
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        resources:
+          requests:
+            cpu: 200m
+            memory: 256Mi
+          limits:
+            memory: 2Gi
+
+service:
+  app:
+    controller: roi-des-rats
+    ports:
+      restic:
+        port: 8080
+      metrics:
+        port: 9090
+
+serviceMonitor:
+  app:
+    enabled: true
+    serviceName: '{{ include "bjw-s.common.lib.chart.names.fullname" $ }}'
+    labels:
+      release: kube-prometheus-stack
+    endpoints:
+      - port: metrics
+        scheme: http
+        path: /metrics
+        interval: 30s
+
+persistence:
+  db:
+    type: persistentVolumeClaim
+    existingClaim: pvc-roi-des-rats-db
+    advancedMounts:
+      roi-des-rats:
+        app:
+          - path: /var/lib/proxy/db
+  config:
+    type: configMap
+    name: roi-des-rats-config
+    advancedMounts:
+      roi-des-rats:
+        app:
+          - path: /etc/proxy/config
+            readOnly: true
+  vault-token:
+    type: custom
+    volumeSpec:
+      projected:
+        sources:
+          - serviceAccountToken:
+              audience: vault
+              expirationSeconds: 3600
+              path: token
+    advancedMounts:
+      roi-des-rats:
+        app:
+          - path: /var/run/secrets/vault
+            readOnly: true
+  rclone-conf:
+    type: emptyDir
+    medium: Memory
+    sizeLimit: 16Mi
+    advancedMounts:
+      roi-des-rats:
+        app:
+          - path: /run/rclone
+        rclone-rcd:
+          - path: /run/rclone
+  lru-cache:
+    type: emptyDir
+    sizeLimit: 4Gi
+    advancedMounts:
+      roi-des-rats:
+        app:
+          - path: /var/cache/proxy/lru
+  staging:
+    type: emptyDir
+    sizeLimit: 7Gi
+    advancedMounts:
+      roi-des-rats:
+        app:
+          - path: /var/cache/proxy/staging
+        rclone-rcd:
+          - path: /var/cache/proxy/staging
+            readOnly: true
+  tmp-app:
+    type: emptyDir
+    sizeLimit: 256Mi
+    advancedMounts:
+      roi-des-rats:
+        app:
+          - path: /tmp
+  tmp-rclone:
+    type: emptyDir
+    sizeLimit: 256Mi
+    advancedMounts:
+      roi-des-rats:
+        rclone-rcd:
+          - path: /tmp

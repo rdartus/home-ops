@@ -242,6 +242,16 @@ data:
     path "kv-v2/data/ntfy/*" {
       capabilities = ["read"]
     }
+  roi-des-rats-policy.json: |
+    path "kv-v2/metadata/roi-des-rats/rclone/*" {
+      capabilities = ["list", "read"]
+    }
+    path "kv-v2/data/roi-des-rats/rclone/*" {
+      capabilities = ["create", "read", "update", "patch"]
+    }
+    path "kv-v2/data/roi-des-rats/internal" {
+      capabilities = ["read"]
+    }
   ssh-policy.json: |
     path "kv-v2/data/ssh/*" {
       capabilities = ["read"]
@@ -666,6 +676,18 @@ data:
         vault kv put kv-v2/kavita/config client_id="@/config/cred/kavitaOIDCClient" client_secret="@/config/cred/kavitaOIDCSecret"
         vault kv put kv-v2/jellyfin/config client_id="@/config/cred/jellyfinOIDCClient" client_secret="@/config/cred/jellyfinOIDCSecret"
         vault kv put kv-v2/tor/config client_id="@/config/cred/torOIDCClient" client_secret="@/config/cred/torOIDCSecret"
+        vault kv put kv-v2/roi-des-rats/internal RCLONE_RC_USER="@/config/cred/roi-des-rats-rc-user" RCLONE_RC_PASS="@/config/cred/roi-des-rats-rc-pass" ADMIN_TOKEN="@/config/cred/roi-des-rats-admin-token" RESTIC_HTPASSWD="@/config/cred/roi-des-rats-htpasswd" DB_BACKUP_KEYS="@/config/cred/roi-des-rats-db-backup-keys"
+        vault kv put kv-v2/roi-des-rats/rclone/drive type="drive" scope="drive" client_id="@/config/cred/roi-des-rats-drive-client-id" client_secret="@/config/cred/roi-des-rats-drive-client-secret" token="@/config/cred/roi-des-rats-drive-token"
+        vault kv put kv-v2/roi-des-rats/rclone/pcloud type="pcloud" hostname="eapi.pcloud.com" token="@/config/cred/roi-des-rats-pcloud-token"
+        vault kv put kv-v2/roi-des-rats/rclone/box type="box" token="@/config/cred/roi-des-rats-box-token"
+        vault kv put kv-v2/roi-des-rats/rclone/dosya type="dosya" api_key="@/config/cred/roi-des-rats-dosya-api-key"
+        vault kv put kv-v2/roi-des-rats/rclone/drime type="drime" access_token="@/config/cred/roi-des-rats-drime-access-token"
+        vault kv put kv-v2/roi-des-rats/rclone/filelu type="filelu" key="@/config/cred/roi-des-rats-filelu-key"
+        vault kv put kv-v2/roi-des-rats/rclone/filen type="filen" auth_version="2" password="INTERNAL" email="@/config/cred/roi-des-rats-filen-email" api_key="@/config/cred/roi-des-rats-filen-api-key" master_keys="@/config/cred/roi-des-rats-filen-master-keys" private_key="@/config/cred/roi-des-rats-filen-private-key" public_key="@/config/cred/roi-des-rats-filen-public-key" base_folder_uuid="@/config/cred/roi-des-rats-filen-base-folder-uuid"
+        vault kv put kv-v2/roi-des-rats/rclone/jottacloud type="jottacloud" configVersion="1" client_id="jottacli" tokenURL="https://id.jottacloud.com/auth/realms/jottacloud/protocol/openid-connect/token" token="@/config/cred/roi-des-rats-jottacloud-token"
+        vault kv put kv-v2/roi-des-rats/rclone/koofr type="koofr" provider="koofr" user="@/config/cred/roi-des-rats-koofr-user" password="@/config/cred/roi-des-rats-koofr-password"
+        vault kv put kv-v2/roi-des-rats/rclone/mega1 type="mega" user="@/config/cred/roi-des-rats-mega1-user" pass="@/config/cred/roi-des-rats-mega1-pass" session_id="@/config/cred/roi-des-rats-mega1-session-id" master_key="@/config/cred/roi-des-rats-mega1-master-key"
+        vault kv put kv-v2/roi-des-rats/rclone/opendrive type="opendrive" username="@/config/cred/roi-des-rats-opendrive-username" password="@/config/cred/roi-des-rats-opendrive-password"
 
         vault policy write plccnpg /config/scripts/cnpg-policy.json
         vault policy write plcpgsql /config/scripts/pgsql-policy.json
@@ -690,6 +712,7 @@ data:
         vault policy write plckubeprom /config/scripts/kubeprom-policy.json
         vault policy write plcwx /config/scripts/wx-policy.json
         vault policy write plcstore-relay /config/scripts/store-relay-policy.json
+        vault policy write plcroi-des-rats /config/scripts/roi-des-rats-policy.json
         vault policy write plctandoor /config/scripts/tandoor-policy.json
         vault policy write plcmealie /config/scripts/mealie-policy.json
         vault policy write plczerossl /config/scripts/zerossl-policy.json
@@ -868,6 +891,13 @@ data:
         policies=plcstore-relay \
         audience=vault \
         ttl=24h
+
+        vault write auth/kubernetes/role/rlroi-des-rats \
+        bound_service_account_names=roi-des-rats \
+        bound_service_account_namespaces=default \
+        policies=plcroi-des-rats \
+        audience=vault \
+        ttl=1h
 
         vault write auth/kubernetes/role/rltandoor \
         bound_service_account_names=default \

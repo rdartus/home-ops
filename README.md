@@ -153,6 +153,7 @@ graph TD;
   default__rabbitmq["rabbitmq"]
   default__rabbitmq_resources["rabbitmq-resources"]
   default__radarr["radarr"]
+  default__roi_des_rats["roi-des-rats"]
   default__sonarr["sonarr"]
   gpu__store_relay["store-relay"]
   network__tailscale["tailscale"]
@@ -242,6 +243,7 @@ graph TD;
   longhorn_system__longhorn_restore --> database__pg_dump
   longhorn_system__longhorn_restore --> database__pg_restore_test
   longhorn_system__longhorn_restore --> default__authentik
+  longhorn_system__longhorn_restore --> default__roi_des_rats
   longhorn_system__longhorn_restore --> default__valkey
   longhorn_system__longhorn_restore --> gpu__automate_wx
   longhorn_system__longhorn_restore --> gpu__store_relay
@@ -289,7 +291,7 @@ graph TD;
   class cert_manager__cert_manager,cert_manager__cert_manager_issuers,cert_manager__cert_manager_selfsigned,cert_manager__cert_manager_webhook cls_cert_manager;
   class coder__coder cls_coder;
   class database__cnpg,database__cnpg_resources,database__pg_dump,database__pg_restore,database__pg_restore_test,database__pgadmin cls_database;
-  class default__authentik,default__autobrr,default__books,default__christmas,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
+  class default__authentik,default__autobrr,default__books,default__christmas,default__dawarich,default__endlessh,default__filebrowser,default__flaresolverr,default__hajimari,default__immich,default__jellyfin,default__kavita,default__livres,default__mealie,default__onlyoffice,default__paperless,default__prowlarr,default__rabbitmq,default__rabbitmq_resources,default__radarr,default__roi_des_rats,default__sonarr,default__test_christmas,default__trek,default__valkey cls_default;
   class flux_system__cluster_apps,flux_system__cluster_meta,flux_system__flux_instance,flux_system__flux_operator cls_flux_system;
   class gpu__automate_wx,gpu__gpu_vnc,gpu__store_relay cls_gpu;
   class home_automation__home_assistant,home_automation__matter_server,home_automation__mosquitto,home_automation__otbr,home_automation__zigbee2mqtt cls_home_automation;

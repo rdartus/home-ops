@@ -1,0 +1,230 @@
+[server]
+bind_addr = "0.0.0.0:8080"
+metrics_addr = "0.0.0.0:9090"
+admin_addr = "127.0.0.1:9091"
+# Internal cluster HTTP (Traefik/Ingress or in-cluster ClusterIP).
+# To enable direct TLS on :8080, mount a cert-manager Secret at /etc/proxy/tls:
+# tls_cert_path = "/etc/proxy/tls/tls.crt"
+# tls_key_path = "/etc/proxy/tls/tls.key"
+max_upload_size_mib = 160
+max_concurrent_rs_ops = 2
+range_direct_threshold_kib = 1024
+rclone_op_timeout_secs = 300
+emergency_restore_mode = false
+
+[vault]
+addr = "https://vault.dartus.fr"
+auth_mount = "kubernetes"
+auth_role = "rlroi-des-rats"
+kv_mount = "kv-v2"
+rclone_secret_prefix = "roi-des-rats/rclone"
+internal_secret_path = "roi-des-rats/internal"
+token_sync_debounce_ms = 500
+token_sync_poll_secs = 30
+sa_token_path = "/var/run/secrets/vault/token"
+
+[cache]
+lru_dir = "/var/cache/proxy/lru"
+lru_max_size_gib = 3.0
+staging_dir = "/var/cache/proxy/staging"
+
+[quotas]
+soft_limit_ratio = 0.85
+hard_limit_ratio = 0.95
+background_job_budget_cap = 0.80
+heal_p2_budget_cap = 0.85
+
+[maintenance]
+scrub_interval_hours = 24
+deep_scrub_monthly_budget_gib = 20.0
+keepalive_interval_days = 20
+db_backup_interval_hours = 6
+db_backup_retention_count = 4
+heal_max_parallel_jobs = 2
+scheduler_poll_interval_ms = 1000
+drain_intra_provider_jitter_min_secs = 30
+drain_intra_provider_jitter_max_secs = 120
+suspend_error_threshold = 5
+scrub_gc_dry_run = false
+
+[recovery]
+state_providers = ["drive", "pcloud"]
+sync_restic_client_cache = false
+restic_cache_max_mib = 512
+max_parallel_restores = 1
+
+[repositories.critical]
+policy_mode = "HYBRID_RS"
+append_only = true
+primary_rs = { k = 4, m = 2, min_tier_a_shards = 2, prefer_parity_on_tier_a = true }
+fallback_rs = { k = 3, m = 3, min_tier_a_shards = 0 }
+
+[repositories.bulk]
+policy_mode = "TIER_B_RS"
+append_only = false
+primary_rs = { k = 4, m = 3, min_tier_a_shards = 0 }
+
+# --- Tier A (stable anchors) ---
+
+[[providers]]
+id = "drive"
+tier = "A"
+max_concurrency = 2
+rate_limit_rps = 5.0
+tier_a_meta_reserve = 0.20
+
+[[providers]]
+id = "pcloud"
+tier = "A"
+max_concurrency = 2
+rate_limit_rps = 5.0
+tier_a_meta_reserve = 0.20
+
+# --- Tier B (elastic pool) ---
+
+[[providers]]
+id = "box"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+[[providers]]
+id = "dosya"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+[[providers]]
+id = "drime"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+[[providers]]
+id = "filelu"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+[[providers]]
+id = "filen"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+# Note: Koofr blocks downloads of `.bin` files (`FileBlocked` 403), which does not
+# affect roi-des-rats shards (named without `.bin`).
+[[providers]]
+id = "koofr"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+[[providers]]
+id = "mega1"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+[[providers]]
+id = "opendrive"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+[[providers]]
+id = "jottacloud"
+tier = "B"
+max_concurrency = 2
+rate_limit_rps = 5.0
+
+# --- Accounts (quotas conservatively floored to ~95% of observed free space) ---
+
+[[accounts]]
+id = "drive-main"
+provider_id = "drive"
+rclone_remote = "drive"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 10000000000
+quota_reset_day = 1
+
+[[accounts]]
+id = "pcloud-main"
+provider_id = "pcloud"
+rclone_remote = "pcloud"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 2900000000
+quota_reset_day = 1
+
+[[accounts]]
+id = "box-main"
+provider_id = "box"
+rclone_remote = "box"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 10200547328
+quota_reset_day = 1
+
+[[accounts]]
+id = "dosya-main"
+provider_id = "dosya"
+rclone_remote = "dosya"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 5100273664
+quota_reset_day = 1
+
+[[accounts]]
+id = "drime-main"
+provider_id = "drime"
+rclone_remote = "drime"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 20401094656
+quota_reset_day = 1
+
+[[accounts]]
+id = "filelu-main"
+provider_id = "filelu"
+rclone_remote = "filelu"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 1020054732
+quota_reset_day = 1
+
+[[accounts]]
+id = "filen-main"
+provider_id = "filen"
+rclone_remote = "filen"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 10200547328
+quota_reset_day = 1
+
+[[accounts]]
+id = "koofr-main"
+provider_id = "koofr"
+rclone_remote = "koofr"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 10200547328
+quota_reset_day = 1
+
+[[accounts]]
+id = "mega1-main"
+provider_id = "mega1"
+rclone_remote = "mega1"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 20400051594
+rolling_24h_egress_bytes = 4294967296
+quota_reset_day = 1
+
+[[accounts]]
+id = "opendrive-main"
+provider_id = "opendrive"
+rclone_remote = "opendrive"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 5100273664
+quota_reset_day = 1
+
+[[accounts]]
+id = "jottacloud-main"
+provider_id = "jottacloud"
+rclone_remote = "jottacloud"
+rclone_base_path = "jeangruge"
+quota_total_bytes = 4750000000
+quota_reset_day = 1

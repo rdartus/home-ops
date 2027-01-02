@@ -28,3 +28,4 @@ resources:
   - ./dawarich/ks.yaml
   - ./trek/ks.yaml
   - ./onlyoffice/ks.yaml
+  - ./roi-des-rats/ks.yaml

@@ -1,0 +1,74 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.bjw-s.dev/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: roi-des-rats-alerts
+  namespace: default
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: roi-des-rats.critical
+      rules:
+        - alert: BackupProxyUnrecoverableObjects
+          expr: sum(backup_proxy_objects_total{state="UNRECOVERABLE"}) > 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Objets Restic irrécupérables détectés (> m shards perdus)."
+        - alert: BackupProxyAccountSuspended
+          expr: sum(backup_proxy_accounts_total{status="SUSPENDED"}) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Un ou plusieurs comptes cloud sont SUSPENDED : vérifier puis mark-dead ou réparer."
+        - alert: BackupProxyDegradedObjects
+          expr: sum(backup_proxy_objects_total{state="DEGRADED"}) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Objets RS dégradés en attente de reconstruction."
+        - alert: BackupProxyHealThrottledByQuota
+          expr: backup_proxy_heal_throttled_by_quota > 0
+          for: 6h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Healing Priorité 2 bridé par le plafond quota 85%."
+        - alert: BackupProxyFallbackRsActive
+          expr: increase(backup_proxy_fallback_rs_objects_total{repo="critical"}[1h]) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "Le dépôt critical bascule sur fallback_rs (100% Tier B) : quota Tier A saturé."
+        - alert: BackupProxyJobsWaitingCapacity
+          expr: sum(backup_proxy_jobs_total{status="WAITING_CAPACITY"}) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Healing bloqué : ajouter un nouveau provider pour restaurer la redondance."
+        - alert: BackupProxyCatalogBackupStale
+          expr: time() - backup_proxy_db_backup_last_success_timestamp_seconds > 43200
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Aucun backup réussi de catalog.db depuis plus de 12 heures."
+        - alert: BackupProxyVaultSyncErrors
+          expr: increase(backup_proxy_vault_sync_errors_total[15m]) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "Échec de synchronisation OAuth2 ou d'auth vers HashiCorp Vault."
+        - alert: BackupProxyScrubGcDryRunActive
+          expr: backup_proxy_scrub_gc_dry_run == 1
+          for: 24h
+          labels:
+            severity: warning
+          annotations:
+            summary: "GC d'orphelins toujours en dry-run post-Cold-Start (vérifier puis réactiver)."

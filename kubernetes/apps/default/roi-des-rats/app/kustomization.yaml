@@ -1,0 +1,21 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./roi-des-rats-auth.yaml
+  - ./roi-des-rats-secret.yaml
+  - ./pvc-roi-des-rats-db.yaml
+  - ./prometheus-rule.yaml
+  - ./helmrelease.yaml
+configMapGenerator:
+  - name: roi-des-rats-helm-values
+    files:
+      - values.yaml=./helm-values.yaml
+  - name: roi-des-rats-config
+    options:
+      disableNameSuffixHash: true
+    files:
+      - config.toml=./config.toml
+configurations:
+  - kustomizeconfig.yaml
