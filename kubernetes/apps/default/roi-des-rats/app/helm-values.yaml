@@ -39,12 +39,15 @@ controllers:
           - --rc-serve
           - --config=/run/rclone/rclone.conf
           - --cache-dir=/tmp/rclone-cache
+          - --bind=0.0.0.0
           - --retries=1
           - --low-level-retries=3
           - --rc-job-expire-duration=10m
           - --buffer-size=8M
           - --transfers=8
           - --drive-use-trash=false
+          - --mega-hard-delete
+          - --jottacloud-hard-delete
         envFrom:
           - secretRef:
               name: roi-des-rats-rclone-rc
@@ -81,7 +84,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/rdartus/roi-des-rats
-          tag: "0.1.0@sha256:d3e9987ddac6e345c5a2c4a302e2d623d60f24c0210fef08055305a580c3aca1"
+          tag: "0.1.1@sha256:b33cfa3b4a563114e2b6455453d282e4dcf8b78f7689417759f20c72a6b503e0"
           pullPolicy: IfNotPresent
         env:
           RUST_LOG: info
