@@ -84,7 +84,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/rdartus/roi-des-rats
-          tag: "0.1.1@sha256:b33cfa3b4a563114e2b6455453d282e4dcf8b78f7689417759f20c72a6b503e0"
+          tag: "0.1.1@sha256:7e43e9251361ee1a03824eb31088ba2ada98c2af70ff5b9910108d5430750cf4"
           pullPolicy: IfNotPresent
         env:
           RUST_LOG: info
